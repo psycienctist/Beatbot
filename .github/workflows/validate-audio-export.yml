@@ -37,8 +37,8 @@ jobs:
             console.error('Missing export implementation:', missing.join(', '));
             process.exit(1);
           }
-          const scripts = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script\\s*>/gi)]
-            .filter(match => !/\\bsrc\\s*=/.test(match[1]) && match[2].trim())
+          const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\\S]*?)<\/script\s*>/gi)]
+            .filter(match => !/\bsrc\s*=/.test(match[1]) && match[2].trim())
             .map(match => match[2]);
           if (!scripts.length) throw new Error('No inline JavaScript found.');
           fs.writeFileSync('/tmp/beat-bot-inline.js', scripts.join('\\n;\\n'));
