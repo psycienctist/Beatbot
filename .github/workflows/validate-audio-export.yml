@@ -1,0 +1,46 @@
+name: Validate Beat Bot
+
+on:
+  push:
+    branches:
+      - feature/audio-export
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Validate export controls and implementation
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const html = fs.readFileSync('index.html', 'utf8');
+          const required = [
+            'id="mixdownBtn"',
+            'id="exportFormatSelect"',
+            'id="exportStatus"',
+            'async function renderOfflineAudio',
+            'async function audioBufferToMp3Blob',
+            'async function exportTrack',
+            'function downloadExportBlob'
+          ];
+          const missing = required.filter(item => !html.includes(item));
+          if (missing.length) {
+            console.error('Missing export implementation:', missing.join(', '));
+            process.exit(1);
+          }
+          const scripts = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script\\s*>/gi)]
+            .filter(match => !/\\bsrc\\s*=/.test(match[1]) && match[2].trim())
+            .map(match => match[2]);
+          if (!scripts.length) throw new Error('No inline JavaScript found.');
+          fs.writeFileSync('/tmp/beat-bot-inline.js', scripts.join('\\n;\\n'));
+          NODE
+          node --check /tmp/beat-bot-inline.js
