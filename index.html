@@ -426,6 +426,11 @@
     cursor:pointer; text-align:center; flex-shrink:0;
   }
   .side-btn:active { background: var(--bg); }
+  .export-format-wrap { display:flex; flex-direction:column; gap:4px; padding:4px 2px; color:var(--sub); font-size:0.62rem; text-align:center; }
+  .export-format-wrap select { width:100%; min-width:0; font-size:0.68rem; padding:5px 3px; }
+  .export-credit { font-size:0.52rem; line-height:1.25; overflow-wrap:anywhere; }
+  .export-credit a { color:var(--sub); }
+  #exportStatus { min-height:1.2em; font-size:0.58rem; line-height:1.2; overflow-wrap:anywhere; }
   .settings-toggle {
     border:1px solid var(--key-white-edge); background:var(--card); border-radius:9px;
     font-size:1rem; padding:6px 10px; cursor:pointer; color:var(--ink); flex-shrink:0;
@@ -614,6 +619,12 @@
   <div class="zone zone-topleft" id="zoneTopLeft">
     <button class="side-btn" id="saveSongBtn" title="Save or load a song">💾<br>Song</button>
     <button class="side-btn" id="mixdownBtn" title="Export a mixdown of currently-playing loops">🎚️⬇<br>Mixdown</button>
+    <div class="export-format-wrap">
+      <label for="exportFormatSelect">Export format</label>
+      <select id="exportFormatSelect" aria-label="Export format"><option value="wav">WAV</option><option value="mp3">MP3</option></select>
+      <div class="export-credit">MP3 by <a href="https://github.com/zhuker/lamejs" target="_blank" rel="noopener">lamejs</a> (LGPL-3.0); <a href="https://lame.sourceforge.io/" target="_blank" rel="noopener">LAME</a>.</div>
+      <div id="exportStatus" role="status" aria-live="polite"></div>
+    </div>
     <button class="side-btn" id="newProjectBtn" title="Start a new project">📄+<br>New</button>
     <button class="side-btn" id="tunerBtn" title="Guitar tuner — listens through your mic">🎸<br>Tuner</button>
     <button class="side-btn" id="importAudioBtn" title="Import an audio file as a new loop">📥<br>Import</button>
@@ -875,6 +886,8 @@
   // EQ/volume/pan chain without threading a dest param through every
   // synthesis helper. Always restore activeDest right after the call.
   let activeDest = null;
+  let renderOffsetTime = 0;
+  function audioNow(){ return audioCtx.currentTime + renderOffsetTime; }
   function currentDest(){ return activeDest || masterGain; }
   let currentInstrument = "drums";
   let octaveShift = 0;
@@ -1105,7 +1118,7 @@
   // that glides every oscillator to baseFreq * 2^(semitones/12).
   function makeBender(oscList){
     return function setBend(semitones){
-      const t = audioCtx.currentTime;
+      const t = audioNow();
       const factor = Math.pow(2, semitones / 12);
       oscList.forEach(({osc, baseFreq}) => {
         try { osc.frequency.setTargetAtTime(baseFreq * factor, t, 0.015); } catch(e){}
@@ -1115,7 +1128,7 @@
 
   function playToneOneShot(freq, kind, presetIdx){
     const v = (kind === "classical" ? CLASSICAL_VARIANTS : PIANO_VARIANTS)[presetIdx || 0];
-    const now = audioCtx.currentTime;
+    const now = audioNow();
     const g = audioCtx.createGain(); g.gain.value = 0;
     const filter = audioCtx.createBiquadFilter();
     filter.type = "lowpass";
@@ -1153,7 +1166,7 @@
 
   function synthLeadOn(freq, presetIdx){
     const v = LEAD_VARIANTS[presetIdx || 0];
-    const now = audioCtx.currentTime;
+    const now = audioNow();
     const osc = audioCtx.createOscillator(); osc.type = v.waveType; osc.frequency.value = freq;
     const filter = audioCtx.createBiquadFilter(); filter.type = "lowpass";
     filter.frequency.setValueAtTime(v.filterStart, now);
@@ -1172,7 +1185,7 @@
     g.connect(currentDest());
     osc.start(now);
     return { osc, g, filter, setBend: makeBender([{osc, baseFreq:freq}]), release(){
-      const t = audioCtx.currentTime;
+      const t = audioNow();
       g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t);
       g.gain.linearRampToValueAtTime(0.0001, t + v.releaseTime);
       filter.frequency.cancelScheduledValues(t); filter.frequency.setValueAtTime(filter.frequency.value, t);
@@ -1183,7 +1196,7 @@
 
   function synthPadOn(freq, presetIdx){
     const v = PAD_VARIANTS[presetIdx || 0];
-    const now = audioCtx.currentTime;
+    const now = audioNow();
     const g = audioCtx.createGain();
     g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(0.32, now + v.attack);
     const filter = audioCtx.createBiquadFilter(); filter.type = "lowpass"; filter.frequency.value = v.filterFreq; filter.Q.value = v.filterQ;
@@ -1195,7 +1208,7 @@
       o.connect(og); og.connect(g); o.start(now); oscs.push(o);
     });
     return { oscs, g, setBend: makeBender(oscs.map(o => ({osc:o, baseFreq:freq}))), release(){
-      const t = audioCtx.currentTime;
+      const t = audioNow();
       g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t);
       g.gain.linearRampToValueAtTime(0.0001, t + v.release);
       oscs.forEach(o => o.stop(t + v.release + 0.05));
@@ -1204,7 +1217,7 @@
 
   function grimeBassOn(freq, presetIdx){
     const v = GRIME_VARIANTS[presetIdx || 0];
-    const now = audioCtx.currentTime;
+    const now = audioNow();
     const subFreq = freq / 2;
 
     const osc1 = audioCtx.createOscillator(); osc1.type = "sawtooth"; osc1.frequency.value = freq;
@@ -1250,7 +1263,7 @@
       osc1, osc2, sub, lfo, g, filter,
       setBend: makeBender([{osc:osc1, baseFreq:freq}, {osc:osc2, baseFreq:freq}, {osc:sub, baseFreq:subFreq}]),
       release(){
-        const t = audioCtx.currentTime;
+        const t = audioNow();
         g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t);
         g.gain.linearRampToValueAtTime(0.0001, t + 0.15);
         osc1.stop(t + 0.2); osc2.stop(t + 0.2); sub.stop(t + 0.2); if (lfo) lfo.stop(t + 0.2);
@@ -1260,7 +1273,7 @@
 
   // ---------- Generic percussion synthesis ----------
   function genTone(o){
-    const t0 = o.t0 !== undefined ? o.t0 : audioCtx.currentTime;
+    const t0 = o.t0 !== undefined ? o.t0 : audioNow();
     const osc = audioCtx.createOscillator(); osc.type = o.wave || "sine";
     osc.frequency.setValueAtTime(o.freq, t0);
     if (o.pitchTo){ osc.frequency.exponentialRampToValueAtTime(o.pitchTo, t0 + o.decay*0.5); }
@@ -1271,7 +1284,7 @@
     osc.start(t0); osc.stop(t0 + o.decay + 0.05);
   }
   function genNoiseHit(o){
-    const t0 = o.t0 !== undefined ? o.t0 : audioCtx.currentTime;
+    const t0 = o.t0 !== undefined ? o.t0 : audioNow();
     const noise = audioCtx.createBufferSource(); noise.buffer = noiseBuffer(o.duration);
     const f = audioCtx.createBiquadFilter(); f.type = o.filterType || "highpass"; f.frequency.value = o.filterFreq || 5000; f.Q.value = o.Q || 1;
     const g = audioCtx.createGain();
@@ -1281,13 +1294,13 @@
     noise.start(t0);
   }
   function genMultiHit(o){
-    const t0 = o.t0 !== undefined ? o.t0 : audioCtx.currentTime;
+    const t0 = o.t0 !== undefined ? o.t0 : audioNow();
     for (let i = 0; i < o.count; i++){
       genNoiseHit(Object.assign({}, o, { t0: t0 + i*o.spacing }));
     }
   }
   function genKickLike(o){
-    const t0 = o.t0 !== undefined ? o.t0 : audioCtx.currentTime;
+    const t0 = o.t0 !== undefined ? o.t0 : audioNow();
     const osc = audioCtx.createOscillator(); osc.type = "sine";
     osc.frequency.setValueAtTime(o.freqStart, t0);
     osc.frequency.exponentialRampToValueAtTime(o.freqEnd, t0 + o.decay*0.4);
@@ -1298,7 +1311,7 @@
     osc.start(t0); osc.stop(t0 + o.decay + 0.05);
   }
   function genSnareLike(o){
-    const t0 = o.t0 !== undefined ? o.t0 : audioCtx.currentTime;
+    const t0 = o.t0 !== undefined ? o.t0 : audioNow();
     const noise = audioCtx.createBufferSource(); noise.buffer = noiseBuffer(o.noiseDecay);
     const nf = audioCtx.createBiquadFilter(); nf.type = "highpass"; nf.frequency.value = o.filterFreq;
     const ng = audioCtx.createGain();
@@ -1311,7 +1324,7 @@
   }
 
   function playClick(accent){
-    const now = audioCtx.currentTime;
+    const now = audioNow();
     const osc = audioCtx.createOscillator(); osc.type = "square"; osc.frequency.value = accent ? 1500 : 1000;
     const g = audioCtx.createGain(); g.gain.setValueAtTime(0.18, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
     osc.connect(g); g.connect(currentDest()); osc.start(now); osc.stop(now + 0.05);
@@ -1320,7 +1333,7 @@
   // ---------- Drum kits (5 presets x 12 pads, keyed A S D F G H J K W E T Y) ----------
   // Metallic cymbal/hat voice: six inharmonic square oscillators through band+high-pass.
   function genMetal(o){
-    const t0 = o.t0 !== undefined ? o.t0 : audioCtx.currentTime;
+    const t0 = o.t0 !== undefined ? o.t0 : audioNow();
     const base = o.base || 100;
     const ratios = o.ratios || [2, 3, 4.16, 5.43, 6.79, 8.21];
     const bp = audioCtx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = o.bp || 10000; bp.Q.value = o.q || 0.8;
@@ -1415,7 +1428,7 @@
       {name:"Talking Drum",build:()=>genTone({freq:250,pitchTo:330,decay:.25,gain:.5})},
     ],
     aux: [
-      {name:"Tambourine", build:()=>{ genNoiseHit({duration:.12,filterFreq:7000,filterType:"bandpass",Q:1,gain:.45}); genNoiseHit({t0:audioCtx.currentTime+0.015,duration:.1,filterFreq:9000,filterType:"bandpass",Q:1,gain:.35}); }},
+      {name:"Tambourine", build:()=>{ genNoiseHit({duration:.12,filterFreq:7000,filterType:"bandpass",Q:1,gain:.45}); genNoiseHit({t0:audioNow()+0.015,duration:.1,filterFreq:9000,filterType:"bandpass",Q:1,gain:.35}); }},
       {name:"Triangle",   build:()=>genTone({freq:2800,decay:.7,gain:.35})},
       {name:"Claves",     build:()=>genTone({freq:2500,decay:.06,wave:"square",gain:.4})},
       {name:"Woodblock",  build:()=>genTone({freq:1200,decay:.05,wave:"square",gain:.45})},
@@ -1458,7 +1471,7 @@
     conga_lo:       {label:"Conga (Lo)",      cat:"Aux",        build:()=>genTone({freq:200,decay:.25,gain:.65})},
     bongo_hi:       {label:"Bongo (Hi)",      cat:"Aux",        build:()=>genTone({freq:400,decay:.12,gain:.55})},
     bongo_lo:       {label:"Bongo (Lo)",      cat:"Aux",        build:()=>genTone({freq:280,decay:.15,gain:.6})},
-    tambourine:     {label:"Tambourine",      cat:"Aux",        build:()=>{ genNoiseHit({duration:.12,filterFreq:7000,filterType:"bandpass",Q:1,gain:.45}); genNoiseHit({t0:audioCtx.currentTime+0.015,duration:.1,filterFreq:9000,filterType:"bandpass",Q:1,gain:.35}); }},
+    tambourine:     {label:"Tambourine",      cat:"Aux",        build:()=>{ genNoiseHit({duration:.12,filterFreq:7000,filterType:"bandpass",Q:1,gain:.45}); genNoiseHit({t0:audioNow()+0.015,duration:.1,filterFreq:9000,filterType:"bandpass",Q:1,gain:.35}); }},
     triangle:       {label:"Triangle",        cat:"Aux",        build:()=>genTone({freq:2800,decay:.7,gain:.35})},
     claves:         {label:"Claves",          cat:"Aux",        build:()=>genTone({freq:2500,decay:.06,wave:"square",gain:.4})},
     woodblock:      {label:"Woodblock",       cat:"Aux",        build:()=>genTone({freq:1200,decay:.05,wave:"square",gain:.45})},
@@ -2483,7 +2496,7 @@
   }
   function playRefTone(hz){
     ensureAudio();
-    const t = audioCtx.currentTime;
+    const t = audioNow();
     const o = audioCtx.createOscillator(), g = audioCtx.createGain();
     o.type = "triangle"; o.frequency.value = hz;
     g.gain.setValueAtTime(0.0001, t);
@@ -2907,78 +2920,226 @@
     renderSongsList();
   });
 
-  // ---------- Mixdown export: currently-playing loops, summed, one cycle of the longest ----------
+  // ---------- Offline audio export (mixdown, loop, and individual track) ----------
   const mixdownBtn = document.getElementById("mixdownBtn");
-  async function mixdownExport(btnEl){
-    ensureAudio();
-    if (!streamDest || typeof MediaRecorder === "undefined"){
-      const original = btnEl.textContent; btnEl.textContent = "N/A";
-      setTimeout(() => { btnEl.textContent = original; }, 1500);
-      return;
-    }
-    const downloads = await getDownloadsCap();
-    if (!downloads){
-      const original = btnEl.textContent; btnEl.textContent = "N/A";
-      setTimeout(() => { btnEl.textContent = original; }, 1500);
-      return;
-    }
-    const playingIds = Array.from(playbackState.keys());
-    const playingLoops = playingIds.map(id => loops.find(l => l.id === id)).filter(Boolean);
-    if (playingLoops.length === 0){
-      const original = btnEl.innerHTML; btnEl.textContent = "Nothing playing";
-      setTimeout(() => { btnEl.innerHTML = original; }, 1500);
-      return;
-    }
+  const exportFormatSelect = document.getElementById("exportFormatSelect");
+  const exportStatusEl = document.getElementById("exportStatus");
+  let mp3EncoderPromise = null;
 
-    stopAllLoopPlayback();
-    renderLoopList();
-    btnEl.disabled = true;
-    const original = btnEl.innerHTML;
-    btnEl.textContent = "…";
+  function safeExportName(name){
+    return (name || "beat-bot").replace(/[^a-z0-9 _-]/gi, "").trim().replace(/\s+/g, "-").slice(0, 80) || "beat-bot";
+  }
+
+  function downloadExportBlob(blob, filename){
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    link.style.display = "none";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+
+  // lamejs is loaded only when MP3 is selected. It remains a separate LGPL-3.0
+  // library and is not merged into this application's source.
+  function loadMp3Encoder(){
+    if (window.lamejs && window.lamejs.Mp3Encoder) return Promise.resolve(window.lamejs);
+    if (!mp3EncoderPromise){
+      mp3EncoderPromise = new Promise((resolve, reject) => {
+        const urls = [
+          "https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js",
+          "https://cdnjs.cloudflare.com/ajax/libs/lamejs/1.2.1/lame.min.js"
+        ];
+        let index = 0;
+        function tryNext(){
+          if (index >= urls.length){ reject(new Error("MP3 encoder could not be loaded. WAV export is still available.")); return; }
+          const script = document.createElement("script");
+          script.src = urls[index++];
+          script.async = true;
+          script.onload = () => {
+            if (window.lamejs && window.lamejs.Mp3Encoder) resolve(window.lamejs);
+            else tryNext();
+          };
+          script.onerror = tryNext;
+          document.head.appendChild(script);
+        }
+        tryNext();
+      });
+    }
+    return mp3EncoderPromise;
+  }
+
+  async function audioBufferToMp3Blob(buffer){
+    const lame = await loadMp3Encoder();
+    const channels = Math.min(2, buffer.numberOfChannels);
+    const encoder = new lame.Mp3Encoder(channels, buffer.sampleRate, 192);
+    const left = new Int16Array(buffer.length);
+    const right = channels === 2 ? new Int16Array(buffer.length) : null;
+    const leftData = buffer.getChannelData(0);
+    const rightData = channels === 2 ? buffer.getChannelData(1) : null;
+    for (let i = 0; i < buffer.length; i++){
+      const l = Math.max(-1, Math.min(1, leftData[i]));
+      left[i] = l < 0 ? l * 0x8000 : l * 0x7FFF;
+      if (right){
+        const r = Math.max(-1, Math.min(1, rightData[i]));
+        right[i] = r < 0 ? r * 0x8000 : r * 0x7FFF;
+      }
+    }
+    const chunks = [];
+    const blockSize = 1152;
+    for (let i = 0; i < buffer.length; i += blockSize){
+      const lChunk = left.subarray(i, Math.min(i + blockSize, buffer.length));
+      const encoded = right
+        ? encoder.encodeBuffer(lChunk, right.subarray(i, Math.min(i + blockSize, buffer.length)))
+        : encoder.encodeBuffer(lChunk);
+      if (encoded && encoded.length) chunks.push(new Uint8Array(encoded));
+    }
+    const finalChunk = encoder.flush();
+    if (finalChunk && finalChunk.length) chunks.push(new Uint8Array(finalChunk));
+    return new Blob(chunks, {type:"audio/mpeg"});
+  }
+
+  // Each loop is rendered once. Mixdown preserves the existing behavior:
+  // only loops already playing at the time of the request are included.
+  async function renderOfflineAudio(loopSpecs){
+    ensureAudio();
+    await Promise.all(loopSpecs.map(spec => ensureAllClipsLoaded(spec.loop)));
+    const OfflineCtor = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if (!OfflineCtor) throw new Error("This browser does not support offline audio rendering.");
+
+    const liveCtx = audioCtx;
+    const liveMasterGain = masterGain;
+    const liveCompressor = compressor;
+    const liveStreamDest = streamDest;
+    const liveActiveDest = activeDest;
+    const liveRenderOffset = renderOffsetTime;
+    const sampleRate = 44100;
+    const tailSeconds = 4.25;
+    let maxContentSeconds = 0;
+    const prepared = loopSpecs.map(spec => {
+      const loop = spec.loop;
+      const scale = loop.bpm / currentBPM();
+      const cycleSeconds = Math.max(0.2, (loop.duration || 0) * scale / 1000);
+      let contentEnd = cycleSeconds;
+      const tracks = spec.tracks || loop.tracks;
+      tracks.forEach(track => {
+        if (track.type === "audio" && track.clipId){
+          const buffer = audioBufferCache.get(track.clipId);
+          if (buffer){
+            const rate = currentBPM() / (track.recordedBpm || currentBPM());
+            const startAt = Math.max(0, (track.startOffsetMs || 0) * scale / 1000);
+            contentEnd = Math.max(contentEnd, startAt + buffer.duration / (rate > 0 ? rate : 1));
+          }
+        }
+      });
+      maxContentSeconds = Math.max(maxContentSeconds, contentEnd);
+      return {spec, loop, scale, cycleSeconds, tracks};
+    });
+    const renderSeconds = Math.max(0.25, maxContentSeconds + tailSeconds);
+    const offlineCtx = new OfflineCtor(2, Math.ceil(renderSeconds * sampleRate), sampleRate);
+    const graphs = [];
+    let rendered;
 
     try {
-      await Promise.all(playingLoops.map(l => ensureAllClipsLoaded(l)));
-      let mimeType = "audio/webm;codecs=opus";
-      if (!MediaRecorder.isTypeSupported(mimeType)) mimeType = "audio/webm";
-      const recorder = new MediaRecorder(streamDest.stream, { mimeType });
-      const chunks = [];
-      recorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
-      const stopped = new Promise((resolve) => { recorder.onstop = resolve; });
-      recorder.start();
+      // Temporarily route the existing synthesis helpers into the offline context.
+      // All scheduling is synchronous; globals are restored before rendering begins,
+      // so live playing and instrument input remain attached to the live context.
+      audioCtx = offlineCtx;
+      masterGain = offlineCtx.createGain();
+      masterGain.gain.value = 0.7;
+      compressor = offlineCtx.createDynamicsCompressor();
+      compressor.threshold.value = -12;
+      compressor.ratio.value = 6;
+      masterGain.connect(compressor);
+      compressor.connect(offlineCtx.destination);
+      streamDest = null;
+      activeDest = null;
+      renderOffsetTime = 0;
 
-      let longestCycleMs = 0;
-      const mixGraphs = [];
-      playingLoops.forEach(loop => {
-        const scale = loop.bpm / currentBPM();
-        const cycleMs = Math.max(200, loop.duration * scale);
-        longestCycleMs = Math.max(longestCycleMs, cycleMs);
-        const mixGraph = buildLoopMixGraph(loop);
-        mixGraphs.push(mixGraph);
-        const voices = new Map();
-        loop.tracks.forEach(track => {
-          if (track.muted) return;
-          const trackBus = ensureTrackBus(mixGraph, track);
+      prepared.forEach(item => {
+        const {spec, loop, scale, cycleSeconds, tracks} = item;
+        const graph = buildLoopMixGraph(loop, offlineCtx, masterGain);
+        graphs.push(graph);
+        const actions = [];
+        tracks.forEach(track => {
+          if (track.muted && !spec.ignoreMute) return;
+          const bus = ensureTrackBus(graph, track);
           if (track.type === "audio"){
-            setTimeout(() => fireAudioTrack(track, voices, trackBus.input), (track.startOffsetMs || 0) * scale);
-            return;
+            actions.push({
+              at: Math.max(0, (track.startOffsetMs || 0) * scale / 1000),
+              kind:"audio", track, bus
+            });
+          } else {
+            (track.events || []).forEach(ev => {
+              actions.push({at:Math.max(0, (ev.t || 0) * scale / 1000), kind:"event", track, ev, bus});
+            });
           }
-          track.events.forEach(ev => {
-            setTimeout(() => fireTrackEvent(track, ev, voices, trackBus.input), ev.t * scale);
-          });
+        });
+        actions.sort((a,b) => a.at - b.at);
+        const voicesByTrack = new Map();
+        actions.forEach(action => {
+          renderOffsetTime = action.at;
+          let voices = voicesByTrack.get(action.track.id);
+          if (!voices){ voices = new Map(); voicesByTrack.set(action.track.id, voices); }
+          if (action.kind === "audio"){
+            fireAudioTrack(action.track, voices, action.bus.input, action.at);
+          } else {
+            fireTrackEvent(action.track, action.ev, voices, action.bus.input, false);
+          }
+        });
+        // Release any sustained synth notes at the end of the loop cycle.
+        voicesByTrack.forEach((voices, trackId) => {
+          const track = tracks.find(t => t.id === trackId);
+          if (!track || track.type === "audio") return;
+          renderOffsetTime = cycleSeconds;
+          voices.forEach(voice => { if (voice && voice.release) voice.release(); });
         });
       });
-      setTimeout(() => { recorder.stop(); mixGraphs.forEach(teardownMixGraph); }, longestCycleMs + 1200);
-
-      await stopped;
-      const blob = new Blob(chunks, { type: "audio/webm" });
-      try { await downloads.save({ filename: "mixdown.webm", data: blob }); } catch(e){}
-    } catch(e){
-      // leave gracefully — nothing more to do
     } finally {
-      btnEl.disabled = false;
-      btnEl.innerHTML = original;
-      playingLoops.forEach(l => playLoop(l)); // resume playback, freshly re-synced
+      audioCtx = liveCtx;
+      masterGain = liveMasterGain;
+      compressor = liveCompressor;
+      streamDest = liveStreamDest;
+      activeDest = liveActiveDest;
+      renderOffsetTime = liveRenderOffset;
     }
+
+    try {
+      rendered = await offlineCtx.startRendering();
+    } finally {
+      graphs.forEach(teardownMixGraph);
+    }
+    return rendered;
+  }
+
+  async function performAudioExport(specs, baseName, btnEl){
+    const original = btnEl ? btnEl.innerHTML : "";
+    const format = exportFormatSelect ? exportFormatSelect.value : "wav";
+    if (btnEl){ btnEl.disabled = true; btnEl.textContent = "…"; }
+    if (exportStatusEl) exportStatusEl.textContent = "Rendering " + format.toUpperCase() + "…";
+    try {
+      const rendered = await renderOfflineAudio(specs);
+      const blob = format === "mp3" ? await audioBufferToMp3Blob(rendered) : audioBufferToWavBlob(rendered);
+      const extension = format === "mp3" ? "mp3" : "wav";
+      downloadExportBlob(blob, safeExportName(baseName) + "." + extension);
+      if (exportStatusEl) exportStatusEl.textContent = format.toUpperCase() + " export ready.";
+    } catch(error){
+      if (exportStatusEl) exportStatusEl.textContent = error && error.message ? error.message : "Export failed.";
+    } finally {
+      if (btnEl){ btnEl.disabled = false; btnEl.innerHTML = original; }
+    }
+  }
+
+  async function mixdownExport(btnEl){
+    const playingLoops = Array.from(playbackState.keys())
+      .map(id => loops.find(loop => loop.id === id)).filter(Boolean);
+    if (!playingLoops.length){
+      if (exportStatusEl) exportStatusEl.textContent = "Start one or more loops before exporting a mixdown.";
+      return;
+    }
+    await performAudioExport(playingLoops.map(loop => ({loop})), "Beat-Bot-Mixdown", btnEl);
   }
   mixdownBtn.addEventListener("click", () => mixdownExport(mixdownBtn));
 
@@ -3666,15 +3827,16 @@
   // loop's master EQ/vol/pan chain, which feeds into the global masterGain.
   const activeMixGraphs = new Map(); // loopId -> mixGraph, for live slider updates while playing
 
-  function buildMixerChain(data, destNode){
+  function buildMixerChain(data, destNode, ctx){
+    ctx = ctx || audioCtx;
     const eq = (data && data.eq) || {};
-    const low = audioCtx.createBiquadFilter(); low.type = "lowshelf"; low.frequency.value = 320; low.gain.value = eq.low || 0;
-    const mid = audioCtx.createBiquadFilter(); mid.type = "peaking"; mid.frequency.value = 1000; mid.Q.value = 0.9; mid.gain.value = eq.mid || 0;
-    const high = audioCtx.createBiquadFilter(); high.type = "highshelf"; high.frequency.value = 3200; high.gain.value = eq.high || 0;
-    const gain = audioCtx.createGain(); gain.gain.value = (data && data.volume != null) ? data.volume : 1;
+    const low = ctx.createBiquadFilter(); low.type = "lowshelf"; low.frequency.value = 320; low.gain.value = eq.low || 0;
+    const mid = ctx.createBiquadFilter(); mid.type = "peaking"; mid.frequency.value = 1000; mid.Q.value = 0.9; mid.gain.value = eq.mid || 0;
+    const high = ctx.createBiquadFilter(); high.type = "highshelf"; high.frequency.value = 3200; high.gain.value = eq.high || 0;
+    const gain = ctx.createGain(); gain.gain.value = (data && data.volume != null) ? data.volume : 1;
     let panner = null;
-    if (typeof audioCtx.createStereoPanner === "function"){
-      panner = audioCtx.createStereoPanner();
+    if (typeof ctx.createStereoPanner === "function"){
+      panner = ctx.createStereoPanner();
       panner.pan.value = (data && data.pan) || 0;
     }
     low.connect(mid); mid.connect(high); high.connect(gain);
@@ -3683,11 +3845,12 @@
     return { input: low, low, mid, high, gain, panner };
   }
 
-  function buildLoopMixGraph(loop){
-    ensureAudio();
-    const loopBus = buildMixerChain(loop, masterGain);
+  function buildLoopMixGraph(loop, ctx, output){
+    ctx = ctx || audioCtx;
+    output = output || masterGain;
+    const loopBus = buildMixerChain(loop, output, ctx);
     const trackBuses = new Map();
-    loop.tracks.forEach(track => { trackBuses.set(track.id, buildMixerChain(track, loopBus.input)); });
+    loop.tracks.forEach(track => { trackBuses.set(track.id, buildMixerChain(track, loopBus.input, ctx)); });
     return { loopBus, trackBuses };
   }
 
@@ -3759,30 +3922,32 @@
 
   const openMixerPanels = new Set(); // "loop:<id>" / "track:<id>" — survives re-renders
 
-  function fireTrackEvent(track, ev, voices, trackDest){
+  function fireTrackEvent(track, ev, voices, trackDest, visual){
+    const shouldFlash = visual !== false;
     if (ev.kind === "off"){
-      // releasing doesn't create new audio — the sustaining voice is already
-      // connected to whatever dest was active when it was created
       const key = track.id + "::" + ev.id;
-      const v = voices.get(key);
-      if (v && v.release) v.release();
+      const voice = voices.get(key);
+      if (voice && voice.release) voice.release();
       voices.delete(key);
-      unflashKeyById(ev.id);
+      if (shouldFlash) unflashKeyById(ev.id);
       return;
     }
-    const prevDest = activeDest;
+    const previousDest = activeDest;
     activeDest = trackDest || masterGain;
-    if (ev.kind === "hit"){
-      const kit = DRUM_KITS[drumKitKey(track.preset != null ? track.preset : 0)] || DRUM_KITS.rock;
-      if (ev.variant && DRUM_VARIANTS[ev.variant]) DRUM_VARIANTS[ev.variant]();
-      else kit[ev.padIdx].build();
-      flashPad(ev.padIdx, ev.variant);
-    } else if (ev.kind === "on"){
-      const voice = startVoice(track.instrument, ev.freq, track.preset || 0);
-      voices.set(track.id + "::" + ev.id, voice);
-      flashKeyById(ev.id);
+    try {
+      if (ev.kind === "hit"){
+        const kit = DRUM_KITS[drumKitKey(track.preset != null ? track.preset : 0)] || DRUM_KITS.rock;
+        if (ev.variant && DRUM_VARIANTS[ev.variant]) DRUM_VARIANTS[ev.variant]();
+        else if (kit[ev.padIdx]) kit[ev.padIdx].build();
+        if (shouldFlash) flashPad(ev.padIdx, ev.variant);
+      } else if (ev.kind === "on"){
+        const voice = startVoice(track.instrument, ev.freq, track.preset || 0);
+        voices.set(track.id + "::" + ev.id, voice);
+        if (shouldFlash) flashKeyById(ev.id);
+      }
+    } finally {
+      activeDest = previousDest;
     }
-    activeDest = prevDest;
   }
 
   function stopLoopPlayback(loopId){
@@ -3875,7 +4040,7 @@
   // Plays a recorded mic-audio clip from the in-memory decode cache (populated
   // by ensureAllClipsLoaded before playback starts). playbackRate compensates
   // for any difference between the live tempo and the tempo it was recorded at.
-  function fireAudioTrack(track, voices, trackDest){
+  function fireAudioTrack(track, voices, trackDest, whenSeconds){
     const buffer = audioBufferCache.get(track.clipId);
     if (!buffer) return;
     const src = audioCtx.createBufferSource();
@@ -3883,7 +4048,8 @@
     const rate = currentBPM() / (track.recordedBpm || currentBPM());
     src.playbackRate.value = rate > 0 ? rate : 1;
     src.connect(trackDest || masterGain);
-    src.start();
+    if (whenSeconds == null) src.start();
+    else src.start(Math.max(0, whenSeconds));
     voices.set(track.id + "::audio", { release: () => { try { src.stop(); } catch(e){} } });
   }
 
@@ -3929,66 +4095,12 @@
   }
 
   async function exportLoop(loop, btnEl){
-    ensureAudio();
-    if (!streamDest || typeof MediaRecorder === "undefined"){
-      const original = btnEl.textContent;
-      btnEl.textContent = "N/A";
-      setTimeout(() => { btnEl.textContent = original; }, 1500);
-      return;
-    }
-    const downloads = await getDownloadsCap();
-    if (!downloads){
-      const original = btnEl.textContent;
-      btnEl.textContent = "N/A";
-      setTimeout(() => { btnEl.textContent = original; }, 1500);
-      return;
-    }
+    await performAudioExport([{loop}], loop.name || "loop", btnEl);
+  }
 
-    stopAllLoopPlayback();
-    renderLoopList();
-    btnEl.disabled = true;
-    const original = btnEl.textContent;
-    btnEl.textContent = "…";
-
-    try {
-      await ensureAllClipsLoaded(loop);
-      let mimeType = "audio/webm;codecs=opus";
-      if (!MediaRecorder.isTypeSupported(mimeType)) mimeType = "audio/webm";
-      const recorder = new MediaRecorder(streamDest.stream, { mimeType });
-      const chunks = [];
-      recorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
-      const stopped = new Promise((resolve) => { recorder.onstop = resolve; });
-      recorder.start();
-
-      const scale = loop.bpm / currentBPM();
-      const voices = new Map();
-      const exportMixGraph = buildLoopMixGraph(loop);
-      loop.tracks.forEach(track => {
-        if (track.muted) return;
-        const trackBus = ensureTrackBus(exportMixGraph, track);
-        if (track.type === "audio"){
-          setTimeout(() => fireAudioTrack(track, voices, trackBus.input), (track.startOffsetMs || 0) * scale);
-          return;
-        }
-        track.events.forEach(ev => {
-          setTimeout(() => fireTrackEvent(track, ev, voices, trackBus.input), ev.t * scale);
-        });
-      });
-      const cycleDuration = Math.max(200, loop.duration * scale);
-      setTimeout(() => { recorder.stop(); teardownMixGraph(exportMixGraph); }, cycleDuration + 1200);
-
-      await stopped;
-      const blob = new Blob(chunks, { type: "audio/webm" });
-      const safeName = (loop.name || "loop").replace(/[^a-z0-9\-_ ]/gi, "").trim() || "loop";
-      try {
-        await downloads.save({ filename: safeName + ".webm", data: blob });
-      } catch (e) {
-        // viewer declined or save failed — nothing more to do
-      }
-    } finally {
-      btnEl.disabled = false;
-      btnEl.textContent = original;
-    }
+  async function exportTrack(loop, track, btnEl){
+    const label = track.type === "audio" ? "audio-track" : (track.instrument || "track");
+    await performAudioExport([{loop, tracks:[track], ignoreMute:true}], (loop.name || "loop") + "-" + label, btnEl);
   }
 
   function deleteLoop(loopId){
@@ -4122,7 +4234,11 @@
           const label = document.createElement("div");
           label.className = "track-audio-label";
           label.textContent = "🎤 Mic take · " + fmtTime(track.durationMs || 0);
-          row.appendChild(muteBtn); row.appendChild(label); row.appendChild(makeTrackMixBtn()); row.appendChild(delTrackBtn);
+          const audioExportBtn = document.createElement("button");
+          audioExportBtn.className = "loop-export"; audioExportBtn.textContent = "⬇";
+          audioExportBtn.title = "Export this audio track";
+          audioExportBtn.addEventListener("click", () => exportTrack(loop, track, audioExportBtn));
+          row.appendChild(muteBtn); row.appendChild(label); row.appendChild(audioExportBtn); row.appendChild(makeTrackMixBtn()); row.appendChild(delTrackBtn);
           tracksWrap.appendChild(row);
           appendTrackMixPanelIfOpen();
           return;
@@ -4169,8 +4285,12 @@
         editBtn.className = "loop-export"; editBtn.textContent = "✎";
         editBtn.title = "Edit this track in the grid";
         editBtn.addEventListener("click", () => loadTrackIntoGrid(loop, track));
+        const trackExportBtn = document.createElement("button");
+        trackExportBtn.className = "loop-export"; trackExportBtn.textContent = "⬇";
+        trackExportBtn.title = "Export this track";
+        trackExportBtn.addEventListener("click", () => exportTrack(loop, track, trackExportBtn));
 
-        row.appendChild(muteBtn); row.appendChild(instSel); row.appendChild(presetSel); row.appendChild(editBtn); row.appendChild(makeTrackMixBtn()); row.appendChild(delTrackBtn);
+        row.appendChild(muteBtn); row.appendChild(instSel); row.appendChild(presetSel); row.appendChild(editBtn); row.appendChild(trackExportBtn); row.appendChild(makeTrackMixBtn()); row.appendChild(delTrackBtn);
         tracksWrap.appendChild(row);
         appendTrackMixPanelIfOpen();
       });
