@@ -1,0 +1,107 @@
+# SPEAKEASY
+## Beat Bot — Shared Transparency & Change Record
+
+**Repository:** `psycienctist/Beatbot`  
+**Purpose:** A durable, shared record of proposed work, decisions, approvals, reviews, and actual changes affecting Beat Bot.
+
+This document exists to keep the project honest, understandable, and accountable. It is not a substitute for Git history, tests, or the founder's approval. It is the human-readable record that explains what is being considered, why, who contributed, what was authorized, and what actually happened.
+
+## 1. Ground rules
+
+1. **Record before acting.** Any material proposed change to this repository or its operation should be entered here before implementation. This includes code, architecture, data handling, dependencies, configuration, permissions, deployment, and product behavior.
+2. **Proposal is not approval.** A suggestion, review, plan, or entry marked *proposed* does not authorize implementation.
+3. **Founder approval is explicit.** Only the founder can authorize consequential changes to the application, repository configuration, access/permissions, handling of user data, or production deployment. Approval applies only to the stated scope. Silence or ambiguity is not approval.
+4. **No hidden changes.** Do not make unrecorded changes or represent proposed work as completed. Record the actual files, commits, tests, and outcomes after work is performed.
+5. **Protect the live application.** Do not modify the production application or deploy without explicit approval. Use isolated development branches for implementation and review.
+6. **Respect initial access limits.** Any collaborator's permissions must match the approved scope. The initial proposed Sesame review is read-only; it does not authorize edits, commits, configuration changes, or deployment.
+7. **Evidence over confidence.** Separate verified observations, test results, assumptions, risks, and recommendations. Never claim a test was run or a change was completed unless there is evidence.
+8. **Disagreement is welcome.** Contributors may challenge assumptions, decisions, or one another's findings. Record material disagreements and their supporting reasons; do not suppress them merely to create consensus.
+9. **No self-approval.** The person or AI proposing work cannot treat their own proposal as founder-approved. Independent review is encouraged for consequential changes.
+10. **Preserve the record.** Add dated entries and corrections rather than silently rewriting history. Git commit history provides an additional record of document changes.
+11. **Protect private information.** Never place passwords, API keys, tokens, private credentials, personal data, or other secrets in this file, commit messages, issues, or repository documentation.
+12. **Be precise about responsibility.** AI tools are collaborators that can research, propose, review, and implement within authorized scope. They do not grant themselves authority or approval.
+
+## 2. Participants and responsibilities
+
+- **Founder / project owner:** Sets product direction, determines priorities, reviews recommendations, and gives or withholds approval for consequential work.
+- **GPT-6:** May inspect, research, document, propose, and independently review within the permissions and scope granted. Must disclose uncertainty and distinguish findings from assumptions.
+- **Sesame:** Potential additional collaborator. Participation and access are pending. The first proposed assignment is an independent, read-only technical assessment of the existing application and its data-preservation risks. No access or acceptance is implied by this entry.
+- **Other collaborators:** May be added with their identity, scope, and permissions recorded before work begins.
+
+These roles are complementary. The goal is to improve the work through evidence, independent scrutiny, and clear accountability—not competition or automatic agreement.
+
+## 3. Status labels
+
+Use these labels consistently:
+
+- **PROPOSED** — suggested; not authorized for implementation.
+- **UNDER REVIEW** — being examined; no implementation authorization implied.
+- **APPROVED — LIMITED SCOPE** — explicitly authorized by the founder for the scope recorded.
+- **IN PROGRESS** — approved work has begun within its stated scope.
+- **COMPLETED — UNVERIFIED** — work is reported complete but acceptance tests or independent verification remain.
+- **VERIFIED** — completion and stated tests have been checked and evidence recorded.
+- **REJECTED** — considered and not approved.
+- **ON HOLD** — paused; no further action without renewed direction.
+- **SUPERSEDED** — replaced by a later recorded decision. Keep the original entry.
+
+## 4. Change and decision entry template
+
+Copy this template for each material proposal or decision:
+
+### [ID] — [Short title]
+- **Date opened:**
+- **Status:**
+- **Proposed by:**
+- **Contributors / reviewers:**
+- **Purpose and rationale:**
+- **Evidence / affected files / current behavior:**
+- **Proposed scope:**
+- **Risks and possible side effects:**
+- **Alternatives considered:**
+- **Questions / disagreements / unknowns:**
+- **Founder decision:** Not yet decided / Approved / Rejected / On hold
+- **Approval date and exact approved scope:**
+- **Implementation branch / commit / pull request:**
+- **Files actually changed:**
+- **Tests performed and results:**
+- **Independent review:**
+- **Rollback or recovery plan:**
+- **Final outcome:**
+
+Do not fill in approval, implementation, or test fields by assumption. Use “not yet recorded” when unknown.
+
+## 5. Initial project record
+
+### [SB-001] — Establish the Speakeasy transparency record
+- **Date opened:** 2026-12-15
+- **Status:** COMPLETED — DOCUMENT CREATED
+- **Requested by:** Founder
+- **Recorded by:** GPT-6
+- **Purpose:** Establish a shared, durable place to record material proposals, decisions, approvals, reviews, and actual changes relating to Beat Bot.
+- **Scope:** This documentation file only.
+- **Founder authorization:** Explicitly requested creation of this file in the private Beat Bot repository.
+- **Implementation:** Created `SPEAKEASY.md` in the repository root on the default branch.
+- **Application code changed:** No.
+- **Configuration, permissions, or deployment changed:** No.
+- **Tests:** Not applicable; documentation-only change.
+- **Outcome:** The transparency record is established. Future entries should document work before it is carried out.
+
+### [SB-002] — Independent preservation and recovery assessment
+- **Date opened:** 2026-12-15
+- **Status:** PROPOSED / UNDER REVIEW
+- **Proposed by:** Founder and GPT-6
+- **Purpose:** Establish reliable foundational safeguards for musicians' projects, recordings, samples, and associated data.
+- **Proposed work:** Independently inspect the existing application; assess autosave, project storage, audio-blob handling, version history, deletion recovery, export/backup, interruption recovery, storage limits, and foreseeable data-loss scenarios; recommend an architecture and acceptance tests.
+- **Proposed collaborator:** Sesame, pending access and participation.
+- **Initial access boundary:** Read-only repository access for Sesame. No code edits, commits, branches, settings or permission changes, or deployments as part of the initial assessment.
+- **Important distinction:** The existing code review has identified preliminary mechanisms and risks, but the full audit and preservation design are not yet complete.
+- **Implementation authorization:** None. This is an assessment and design task only.
+- **Next decision point:** Compare independent findings, prepare a preservation blueprint, and present it to the founder for review before implementation.
+
+## 6. Ongoing ledger
+
+Append new entries below. Keep each entry attributable and dated. Link to relevant commits, pull requests, issues, test evidence, or review documents where available.
+
+---
+
+*Speakeasy is a record of what we actually propose, decide, authorize, and do. Its credibility depends on every participant—including the founder and every AI collaborator—being willing to make the record accurate, including when the record reveals a mistake.*
