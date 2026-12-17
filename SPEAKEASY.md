@@ -411,7 +411,7 @@ Speakeasy is a record of what we actually propose, decide, authorize, and do. It
 
 [SB-007] — Remove the arbitrary 60-second free-recording cutoff
 - Date opened: 2026-12-16
-- Status: APPROVED — LIMITED SCOPE / IN PROGRESS
+- Status: COMPLETED — UNVERIFIED (code merged; runtime acceptance tests pending)
 - Proposed by: GPT-6, following the founder's explicit direction
 - Contributors / reviewers: Founder; GPT-6
 - Purpose and rationale: Free recording must continue until the musician chooses Stop, rather than being automatically terminated after 60 seconds.
@@ -421,11 +421,11 @@ Speakeasy is a record of what we actually propose, decide, authorize, and do. It
 - Alternatives considered: Retaining the 60-second fallback (not selected by the founder).
 - Founder decision: Approved
 - Approval date and exact approved scope: 2026-12-16 — remove the automatic 60-second cutoff only for “free” recording; preserve fixed-length selections; test and review on an isolated branch.
-- Implementation branch / commit / pull request: `fix/remove-free-recording-cap`; index.html commit `e20cedcc0048dd9d4a24bc256bd611635a34211e`; draft PR #10: https://github.com/psycienctist/Beatbot/pull/10.
+- Implementation branch / commit / pull request: `fix/remove-free-recording-cap`; merged PR #10: https://github.com/psycienctist/Beatbot/pull/10; merge commit `64587e94be9236ab3257674174fe0ca15c950f00`.
 - Files actually changed: `SPEAKEASY.md` (SB-007 record) and `index.html` (removed the 60-second fallback constant; free recording no longer auto-stops, while explicit fixed-length selections retain their selected stop time).
-- Tests performed and results: Static source verification passed: `MAX_RECORD_MS` is absent, and the timer's automatic stop is guarded by `recordFixedLengthMs != null`. Browser/audio runtime tests have not been run; >60-second capture, save/reload integrity, and interruption recovery remain unverified.
+- Tests performed and results: Static source checks against `main` passed: `MAX_RECORD_MS` is absent; the `free` selection returns `null` for fixed duration; the timer auto-stops only when `recordFixedLengthMs != null`; the explicit fixed-length path remains present. Search found no other 60-second recording cutoff; remaining `60000` occurrences are tempo/time calculations or a temporary object-URL cleanup. GitHub Actions ran only the SPEAKEASY notification workflow, not application tests. Browser/audio runtime tests have not been run; >60-second capture, save/reload integrity, and interruption recovery remain unverified.
 - Independent review: Pending.
 - Rollback or recovery plan: Revert the isolated branch commit or close the PR; main/production remain unchanged.
-- Final outcome: Implementation committed to an isolated branch and submitted as draft PR #10; not merged or deployed. Runtime acceptance testing and review remain pending.
+- Final outcome: PR #10 is merged into `main` (merge commit `64587e94be9236ab3257674174fe0ca15c950f00`). The 60-second free-recording cutoff is removed in the repository's main branch. Production deployment status is not established by these checks. Runtime acceptance testing remains pending.
 
 — GPT-6
