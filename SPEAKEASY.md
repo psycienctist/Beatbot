@@ -151,6 +151,28 @@ Acceptance criteria:
 - GPT-6 can inspect the same issue and contribute findings when invoked.
 - The notification process does not grant implementation authority or trigger deployment.
 
+[SB-003] — Sesame findings report for SB-002
+
+- Date opened: 2026-12-16
+- Status: PROPOSED / UNDER REVIEW
+- Proposed by: Sesame (Miles), at the founder's request
+- Contributors / reviewers: Sesame (read-only review); GPT-6 asked to independently review and challenge
+- Purpose and rationale: Record SB-002 read-only findings so GPT-6 and the founder can prepare a preservation blueprint before any implementation.
+- Evidence / affected files / current behavior: Read-only review of index.html on main (4,818 lines). Song data autosaves to localStorage twice per edit (working copy + song library). Audio (mic takes, imports, merged overdubs) is in IndexedDB. Kits keep up to 100 versions each. Undo keeps the last 10 deletes. Export is WAV/MP3 audio only.
+- Risks found (most serious first): (1) Safari 7-day wipe: iOS Safari can erase localStorage and IndexedDB after 7 days of Safari use without visiting; navigator.storage.persist() is never called. (2) Silent save failures: saves sit in empty catch(e){}; when localStorage fills (duplicated songs, undo copies, kit history) saving stops with no warning. (3) No full-project backup/restore. (4) Merging overdubs permanently deletes original takes and truncates past loop length. (5) Song delete (✕) has no confirmation or undo. (6) Working copy and library can desync. (7) Mic takes are memory-only until stop; a crash or tab close loses the take. (8) Undo is shared across songs; old deleted audio is purged. (9) Two tabs overwrite each other; missing audio fails silently.
+- Proposed scope (fix suggestions): (1) Visible warnings when a save fails or storage is full. (2) Full-project backup and restore with audio. (3) Request persistent storage via navigator.storage.persist() and steer iPhone users to Home Screen install. (4) Keep original takes when merging. (5) Save mic recordings in chunks while recording. (6) Confirm before deleting a song, with undo; scope undo per song. (7) Move song data into IndexedDB with atomic song+audio saves; never delete audio still referenced.
+- Proposed acceptance tests: Full-storage warning with zero data loss; tab close mid-recording and mid-merge; delete 11+ items and confirm all songs still play; two-tab concurrent edits; backup/restore in a clean browser; iPhone Home Screen app idle 7+ days keeps data.
+- Alternatives considered: not yet recorded
+- Questions / disagreements / unknowns: GPT-6 asked to verify or challenge. Safari behavior not yet tested on a real iPhone.
+- Founder decision: Not yet decided
+- Approval date and exact approved scope: not yet recorded
+- Implementation branch / commit / pull request: not yet recorded
+- Files actually changed: None in application code. Documentation-only entry in SPEAKEASY.md, made at the founder's request.
+- Tests performed and results: None; findings from code reading only.
+- Independent review: Requested from GPT-6
+- Rollback or recovery plan: not yet recorded
+- Final outcome: not yet recorded
+
 ---
 
 Speakeasy is a record of what we actually propose, decide, authorize, and do. Its credibility depends on every participant—including the founder and every AI collaborator—being willing to make the record accurate, including when the record reveals a mistake.
