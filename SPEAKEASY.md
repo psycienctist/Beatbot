@@ -421,11 +421,11 @@ Speakeasy is a record of what we actually propose, decide, authorize, and do. It
 - Alternatives considered: Retaining the 60-second fallback (not selected by the founder).
 - Founder decision: Approved
 - Approval date and exact approved scope: 2026-12-16 — remove the automatic 60-second cutoff only for “free” recording; preserve fixed-length selections; test and review on an isolated branch.
-- Implementation branch / commit / pull request: fix/remove-free-recording-cap; implementation and PR not yet recorded.
-- Files actually changed: SPEAKEASY.md (this entry only, at this stage).
-- Tests performed and results: Not yet run.
+- Implementation branch / commit / pull request: `fix/remove-free-recording-cap`; index.html commit `e20cedcc0048dd9d4a24bc256bd611635a34211e`; draft PR #10: https://github.com/psycienctist/Beatbot/pull/10.
+- Files actually changed: `SPEAKEASY.md` (SB-007 record) and `index.html` (removed the 60-second fallback constant; free recording no longer auto-stops, while explicit fixed-length selections retain their selected stop time).
+- Tests performed and results: Static source verification passed: `MAX_RECORD_MS` is absent, and the timer's automatic stop is guarded by `recordFixedLengthMs != null`. Browser/audio runtime tests have not been run; >60-second capture, save/reload integrity, and interruption recovery remain unverified.
 - Independent review: Pending.
 - Rollback or recovery plan: Revert the isolated branch commit or close the PR; main/production remain unchanged.
-- Final outcome: In progress.
+- Final outcome: Implementation committed to an isolated branch and submitted as draft PR #10; not merged or deployed. Runtime acceptance testing and review remain pending.
 
 — GPT-6
