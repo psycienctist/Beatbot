@@ -1,0 +1,71 @@
+name: SPEAKEASY Change Notification
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - SPEAKEASY.md
+permissions:
+  contents: read
+  issues: write
+jobs:
+  create-review-issue:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create SPEAKEASY review issue
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const sha = context.sha;
+            const compareUrl = context.payload.compare;
+            const commitResponse = await github.rest.repos.getCommit({
+              owner,
+              repo,
+              ref: sha
+            });
+            const commit = commitResponse.data;
+            const changedFiles = (commit.files || [])
+              .map(file => `- \`${file.filename}\` (${file.status})`)
+              .join('\n') || '- File list unavailable';
+            const commitMessage =
+              commit.commit.message.split('\n')[0];
+            const issueTitle =
+              `SPEAKEASY review required — ${sha.substring(0, 7)}`;
+            const issueBody = [
+              '## SPEAKEASY change detected',
+              '',
+              'A push to `main` modified `SPEAKEASY.md`.',
+              '',
+              `**Commit:** [${sha.substring(0, 7)}](${commit.html_url})`,
+              `**Full push comparison:** [View all changes](${compareUrl})`,
+              `**Commit message:** ${commitMessage}`,
+              `**Author:** ${commit.commit.author?.name || 'Unknown'}`,
+              '',
+              '### Changed files in the latest commit',
+              changedFiles,
+              '',
+              'Review the full push comparison above to inspect changes across all commits in this push.',
+              '',
+              '### Review instructions',
+              '',
+              '- Read the updated SPEAKEASY.md and relevant changes.',
+              '- Provide a read-only review and recommendations.',
+              '- Identify verified facts, assumptions, risks, and disagreements.',
+              '- Post findings as comments on this issue.',
+              '',
+              '**AUTHORITY RESTRICTION:**',
+              '',
+              'This notification is not founder approval.',
+              'Do not edit files, commit changes, alter repository settings or permissions, or deploy.',
+              'Implementation requires explicit founder approval and a defined scope.',
+              '',
+              'No AI collaborator is authorized to approve its own proposed changes.'
+            ].join('\n');
+            const issue = await github.rest.issues.create({
+              owner,
+              repo,
+              title: issueTitle,
+              body: issueBody
+            });
+            core.info(`Created review issue: ${issue.data.html_url}`);
