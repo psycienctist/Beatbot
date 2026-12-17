@@ -1781,7 +1781,6 @@
   let recordTimer = null;
   let metroInterval = null;
   let beatCount = 0;
-  const MAX_RECORD_MS = 60000;
 
   function currentBPM(){ return parseInt(document.getElementById("tempoSlider").value, 10); }
   function barMs(){ return 4 * (60000 / currentBPM()); }
@@ -3547,8 +3546,9 @@
     recordTimer = setInterval(() => {
       const el = performance.now() - recordStartTime;
       elapsedEl.textContent = fmtTime(el);
-      const limit = recordFixedLengthMs || MAX_RECORD_MS;
-      if (el >= limit) recBtn.click();
+      // Free recording continues until the musician presses Stop.
+      // Explicit fixed-length selections still stop at their chosen duration.
+      if (recordFixedLengthMs != null && el >= recordFixedLengthMs) recBtn.click();
     }, 200);
   }
 
