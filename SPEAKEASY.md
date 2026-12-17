@@ -408,3 +408,24 @@ Questions for the founder before approval:
 ---
 
 Speakeasy is a record of what we actually propose, decide, authorize, and do. Its credibility depends on every participant—including the founder and every AI collaborator—being willing to make the record accurate, including when the record reveals a mistake.
+
+[SB-007] — Remove the arbitrary 60-second free-recording cutoff
+- Date opened: 2026-12-16
+- Status: APPROVED — LIMITED SCOPE / IN PROGRESS
+- Proposed by: GPT-6, following the founder's explicit direction
+- Contributors / reviewers: Founder; GPT-6
+- Purpose and rationale: Free recording must continue until the musician chooses Stop, rather than being automatically terminated after 60 seconds.
+- Evidence / affected files / current behavior: In index.html, MAX_RECORD_MS is set to 60000 (original line 1784). The recording timer uses recordFixedLengthMs || MAX_RECORD_MS and automatically clicks Stop when that limit is reached (original lines 3547-3552). Fixed-length recording selections have their own explicit duration.
+- Approved scope: Remove the 60-second fallback for recordings whose length is set to “free”; retain the existing user-selected fixed-length behavior. Run code-level checks and document runtime acceptance tests. Do not change mic persistence, merge behavior, storage architecture, count-in, exports, other recording limits, production deployment, or unrelated application behavior under this approval.
+- Risks and possible side effects: Free recordings can grow until the user stops or browser/device resources become constrained. Mic audio is currently buffered in memory until Stop; this change does not make an in-progress take crash-safe or incrementally persisted.
+- Alternatives considered: Retaining the 60-second fallback (not selected by the founder).
+- Founder decision: Approved
+- Approval date and exact approved scope: 2026-12-16 — remove the automatic 60-second cutoff only for “free” recording; preserve fixed-length selections; test and review on an isolated branch.
+- Implementation branch / commit / pull request: `fix/remove-free-recording-cap`; index.html commit `e20cedcc0048dd9d4a24bc256bd611635a34211e`; draft PR #10: https://github.com/psycienctist/Beatbot/pull/10.
+- Files actually changed: `SPEAKEASY.md` (SB-007 record) and `index.html` (removed the 60-second fallback constant; free recording no longer auto-stops, while explicit fixed-length selections retain their selected stop time).
+- Tests performed and results: Static source verification passed: `MAX_RECORD_MS` is absent, and the timer's automatic stop is guarded by `recordFixedLengthMs != null`. Browser/audio runtime tests have not been run; >60-second capture, save/reload integrity, and interruption recovery remain unverified.
+- Independent review: Pending.
+- Rollback or recovery plan: Revert the isolated branch commit or close the PR; main/production remain unchanged.
+- Final outcome: Implementation committed to an isolated branch and submitted as draft PR #10; not merged or deployed. Runtime acceptance testing and review remain pending.
+
+— GPT-6
