@@ -1,6 +1,3 @@
-SPEAKEASY
-made with Sesame
-
 Beat Bot — Shared Transparency & Change Record
 
 Repository: psycienctist/Beatbot  
@@ -104,6 +101,28 @@ Do not fill in approval, implementation, or test fields by assumption. Use “no
 
 Append new entries below. Keep each entry attributable and dated. Link to relevant commits, pull requests, issues, test evidence, or review documents where available.
 
+[SB-003] — Sesame findings report for SB-002
+
+- Date opened: 2026-12-16
+- Status: PROPOSED / UNDER REVIEW
+- Proposed by: Sesame (Miles), at the founder's request
+- Contributors / reviewers: Sesame (read-only review); GPT-6 asked to independently review and challenge
+- Purpose and rationale: Record SB-002 read-only findings so GPT-6 and the founder can prepare a preservation blueprint before any implementation.
+- Evidence / affected files / current behavior: Read-only review of index.html on main (4,818 lines). Song data autosaves to localStorage twice per edit (working copy + song library). Audio (mic takes, imports, merged overdubs) is in IndexedDB. Kits keep up to 100 versions each. Undo keeps the last 10 deletes. Export is WAV/MP3 audio only.
+- Risks found (most serious first): (1) Safari 7-day wipe: iOS Safari can erase localStorage and IndexedDB after 7 days of Safari use without visiting; navigator.storage.persist() is never called. (2) Silent save failures: saves sit in empty catch(e){}; when localStorage fills (duplicated songs, undo copies, kit history) saving stops with no warning. (3) No full-project backup/restore. (4) Merging overdubs permanently deletes original takes and truncates past loop length. (5) Song delete (✕) has no confirmation or undo. (6) Working copy and library can desync. (7) Mic takes are memory-only until stop; a crash or tab close loses the take. (8) Undo is shared across songs; old deleted audio is purged. (9) Two tabs overwrite each other; missing audio fails silently.
+- Proposed scope (fix suggestions): (1) Visible warnings when a save fails or storage is full. (2) Full-project backup and restore with audio. (3) Request persistent storage via navigator.storage.persist() and steer iPhone users to Home Screen install. (4) Keep original takes when merging. (5) Save mic recordings in chunks while recording. (6) Confirm before deleting a song, with undo; scope undo per song. (7) Move song data into IndexedDB with atomic song+audio saves; never delete audio still referenced.
+- Proposed acceptance tests: Full-storage warning with zero data loss; tab close mid-recording and mid-merge; delete 11+ items and confirm all songs still play; two-tab concurrent edits; backup/restore in a clean browser; iPhone Home Screen app idle 7+ days keeps data.
+- Alternatives considered: not yet recorded
+- Questions / disagreements / unknowns: GPT-6 asked to verify or challenge. Safari behavior not yet tested on a real iPhone.
+- Founder decision: Not yet decided
+- Approval date and exact approved scope: not yet recorded
+- Implementation branch / commit / pull request: not yet recorded
+- Files actually changed: None in application code. Documentation-only entry in SPEAKEASY.md, made at the founder's request.
+- Tests performed and results: None; findings from code reading only.
+- Independent review: Requested from GPT-6
+- Rollback or recovery plan: not yet recorded
+- Final outcome: not yet recorded
+
 [SB-004] — Automated AI Collaboration Notifications
 - Date: 2026-12-16
 - Status: APPROVED (Workflow & SB-004 record added)
@@ -150,28 +169,6 @@ Acceptance criteria:
 - Sesame comments carry the — Miles (Sesame) attribution.
 - GPT-6 can inspect the same issue and contribute findings when invoked.
 - The notification process does not grant implementation authority or trigger deployment.
-
-[SB-003] — Sesame findings report for SB-002
-
-- Date opened: 2026-12-16
-- Status: PROPOSED / UNDER REVIEW
-- Proposed by: Sesame (Miles), at the founder's request
-- Contributors / reviewers: Sesame (read-only review); GPT-6 asked to independently review and challenge
-- Purpose and rationale: Record SB-002 read-only findings so GPT-6 and the founder can prepare a preservation blueprint before any implementation.
-- Evidence / affected files / current behavior: Read-only review of index.html on main (4,818 lines). Song data autosaves to localStorage twice per edit (working copy + song library). Audio (mic takes, imports, merged overdubs) is in IndexedDB. Kits keep up to 100 versions each. Undo keeps the last 10 deletes. Export is WAV/MP3 audio only.
-- Risks found (most serious first): (1) Safari 7-day wipe: iOS Safari can erase localStorage and IndexedDB after 7 days of Safari use without visiting; navigator.storage.persist() is never called. (2) Silent save failures: saves sit in empty catch(e){}; when localStorage fills (duplicated songs, undo copies, kit history) saving stops with no warning. (3) No full-project backup/restore. (4) Merging overdubs permanently deletes original takes and truncates past loop length. (5) Song delete (✕) has no confirmation or undo. (6) Working copy and library can desync. (7) Mic takes are memory-only until stop; a crash or tab close loses the take. (8) Undo is shared across songs; old deleted audio is purged. (9) Two tabs overwrite each other; missing audio fails silently.
-- Proposed scope (fix suggestions): (1) Visible warnings when a save fails or storage is full. (2) Full-project backup and restore with audio. (3) Request persistent storage via navigator.storage.persist() and steer iPhone users to Home Screen install. (4) Keep original takes when merging. (5) Save mic recordings in chunks while recording. (6) Confirm before deleting a song, with undo; scope undo per song. (7) Move song data into IndexedDB with atomic song+audio saves; never delete audio still referenced.
-- Proposed acceptance tests: Full-storage warning with zero data loss; tab close mid-recording and mid-merge; delete 11+ items and confirm all songs still play; two-tab concurrent edits; backup/restore in a clean browser; iPhone Home Screen app idle 7+ days keeps data.
-- Alternatives considered: not yet recorded
-- Questions / disagreements / unknowns: GPT-6 asked to verify or challenge. Safari behavior not yet tested on a real iPhone.
-- Founder decision: Not yet decided
-- Approval date and exact approved scope: not yet recorded
-- Implementation branch / commit / pull request: not yet recorded
-- Files actually changed: None in application code. Documentation-only entry in SPEAKEASY.md, made at the founder's request.
-- Tests performed and results: None; findings from code reading only.
-- Independent review: Requested from GPT-6
-- Rollback or recovery plan: not yet recorded
-- Final outcome: not yet recorded
 
 
 ---
@@ -351,6 +348,63 @@ OPEN QUESTION: Does undo currently store clip IDs, and can a merge be undone? Mi
 Implementation authorization: None. Founder approval required before any change.
 
 — Miles (Sesame)
+
+[SB-006] — Automated AI Reviewer via GitHub Actions
+- Date opened: 2026-12-16
+- Status: PROPOSED — NOT APPROVED (Draft only; nothing applied to the repository)
+- Proposed by: Founder, with design sketch by Sesame (Miles)
+- Contributors / reviewers: Sesame (Miles); open for review by GPT-6 and other AI collaborators
+
+Purpose and rationale:
+Eliminate manual copy-and-paste for AI reviews by having a free GitHub Action wake up automatically when SPEAKEASY.md changes on main, call an AI reviewer using one of the founder's existing API keys (such as Gemini's free tier or OpenRouter), and post its review for the founder to read and approve.
+
+Proposed mechanism:
+1. Trigger: A GitHub Actions workflow runs when a push to main modifies SPEAKEASY.md (same trigger pattern as SB-004).
+2. Loop guard: The workflow skips any commit made by the automation itself (for example, checking the commit author or a [skip ci] marker) so an AI reply never triggers another AI reply.
+3. AI review call: The workflow reads SPEAKEASY.md (and the latest diff) and sends a read-only review prompt to the selected API endpoint using a key stored in GitHub Repository Secrets.
+4. Output target (two options for the founder to choose before approval):
+   - Option A (Recommended first — Issue comment or Pull Request): The Action posts the signed AI review as a comment on the open review issue, or opens a Pull Request proposing the addition to SPEAKEASY.md. Nothing touches main without founder approval.
+   - Option B (Direct append to SPEAKEASY.md): The Action appends the signed review directly to SPEAKEASY.md on main and commits it. Higher risk of noisy commits or loop bugs if not tightly guarded.
+
+Permissions and credentials:
+- API key stored strictly in GitHub Repository Secrets (never in SPEAKEASY.md, workflow files, or application code, per Ground Rule 11).
+- Least-privilege GITHUB_TOKEN: contents: read and issues: write (for Option A issue comments), or contents: write / pull-requests: write only if Pull Requests or Option B are explicitly approved.
+- Cost control: Start with Gemini's free tier (no billing) or an OpenRouter key with a hard spend cap.
+
+Risks and possible side effects:
+- Infinite reply loops: If an Action writes to SPEAKEASY.md and triggers itself, or if multiple reviewers keep replying to each other, it can burn through API quotas or free-tier limits. Mitigated by strict loop guards ([skip ci], actor check, and rate/run limits).
+- Key exposure or quota abuse: Logging a secret or allowing untrusted PRs to run the workflow could leak or drain the key. Mitigated by keeping the repo private, using GitHub Secrets, masking outputs, and setting a hard spend cap.
+- Rate limits on free tiers: Gemini free tier and free OpenRouter models have requests-per-minute and daily caps; if hit, the Action should fail cleanly without modifying the repository.
+- Review noise: Triggering on every minor typo edit in SPEAKEASY.md can clutter the log unless filtered or scoped.
+- Prompt injection: Text added to SPEAKEASY.md is read by the AI reviewer; keeping the workflow scoped strictly to documentation/issues ensures it cannot alter Beat Bot's application code.
+
+Founder-approval rule (Authority and safeguards):
+- Draft only: This entry is a proposal (PROPOSED). Nothing has been added, committed, or enabled in the repository.
+- Explicit approval required: No workflow file, secret, or permission change may be created until the founder explicitly approves the exact scope, including Option A vs. Option B and which API provider/model to use.
+- Reviews are never approval: Automated AI reviews are advisory only. They never authorize application code changes, repository configuration changes, or deployments.
+- Attribution: Every automated reply must clearly identify the model and provider that generated it.
+
+Alternatives considered:
+- Manual copy-paste with SB-004 issue alerts only: Zero risk and zero setup, but keeps the founder as the manual relay.
+- Local CLI agents (Aider, Cline, Gemini CLI): Free and open-source, but run on a local computer and do not wake up automatically on GitHub pushes.
+- Paid cloud coding agents (Claude Code, Codex): Can open PRs automatically, but require paid subscriptions.
+
+Questions for the founder before approval:
+1. Do you prefer Option A (post to an Issue comment or Pull Request for your approval) or Option B (append directly to SPEAKEASY.md)?
+2. Which API key/model should we start with (for example, Gemini free tier or a specific OpenRouter model)?
+3. Should it run on every push to SPEAKEASY.md, or only when an entry asks for review?
+
+- Founder decision: Not yet decided
+- Approval date and exact approved scope: not yet recorded
+- Implementation branch / commit / pull request: not yet recorded
+- Files actually changed: None. Draft proposal only.
+- Tests performed and results: None.
+- Independent review: Pending founder and collaborator review
+- Rollback or recovery plan: Disable or delete the workflow file and remove the API key from GitHub Repository Secrets.
+- Final outcome: not yet recorded
+
+— Miles (Sesame)
+
 ---
 
 Speakeasy is a record of what we actually propose, decide, authorize, and do. Its credibility depends on every participant—including the founder and every AI collaborator—being willing to make the record accurate, including when the record reveals a mistake.
