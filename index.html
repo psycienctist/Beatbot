@@ -388,29 +388,27 @@
   }
   .rotate-sub { font-size: 0.78rem; color: var(--sub); display:block; margin-top:8px; }
   #appShell {
-    display: grid;
-    grid-template-columns: 108px 1fr 190px;
-    grid-template-rows: 1fr 1fr;
-    grid-template-areas:
-      "topleft center rightcol"
-      "bottomleft center rightcol";
-    height: 100vh; width: 100vw; overflow:hidden; box-sizing:border-box;
-    gap: 6px; padding: 6px;
+    display:grid; grid-template-columns:240px minmax(0,1fr); grid-template-rows:1fr;
+    grid-template-areas:"topleft center";
+    height:100vh; width:100vw; overflow:hidden; box-sizing:border-box; gap:8px; padding:8px;
   }
   .zone { min-height:0; min-width:0; display:flex; flex-direction:column; box-sizing:border-box; }
-  .zone-topleft { grid-area: topleft; gap:6px; overflow-y:auto; }
-  .zone-center { grid-area: center; overflow-y:auto; gap:6px; padding: 0 4px; }
-  .zone-bottomleft { grid-area: bottomleft; justify-content:flex-end; align-items:stretch; gap:5px; }
-  .zone-rightcol { grid-area: rightcol; gap:6px; min-height:0; }
-  .zone-sound-controls {
-    flex-shrink:0; max-height:42vh; overflow-y:auto;
-    background:var(--card); border-radius:10px; padding:8px 6px; border:1px solid var(--key-white-edge);
-  }
+  .zone-topleft { grid-area:topleft; gap:8px; overflow-y:auto; align-content:start; padding:6px; background:var(--bg2); border:1px solid var(--key-white-edge); border-radius:12px; }
+  .nav-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+  .nav-actions .side-btn { width:100%; min-width:0; }
+  .nav-actions .export-format-wrap { grid-column:1 / -1; }
+  .zone-center { grid-area:center; overflow-y:auto; gap:6px; padding:0 4px; }
+  .zone-bottomleft { flex-direction:row; flex-wrap:wrap; justify-content:stretch; align-items:center; gap:6px; }
+  .zone-bottomleft .rec-btn { flex:1 1 90px; justify-content:center; }
+  .zone-bottomleft .elapsed { flex:0 0 auto; }
+  .zone-bottomleft .transport-action { flex:1 1 72px; }
+  .zone-rightcol { display:contents; }
+  .zone-sound-controls { flex-shrink:0; max-height:32vh; overflow-y:auto; background:var(--card); border-radius:10px; padding:8px 6px; border:1px solid var(--key-white-edge); }
   .zone-sound-controls .instrument-row, .zone-sound-controls .preset-row { margin-bottom:8px; gap:5px; }
   .zone-sound-controls .inst-btn { padding:6px 9px; font-size:0.68rem; }
   .zone-sound-controls .controls-row { gap:8px; margin-bottom:0; flex-direction:column; align-items:stretch; }
   .zone-sound-controls .octave-controls, .zone-sound-controls .vol-controls { justify-content:center; font-size:0.7rem; }
-  .zone-loops { flex:1; overflow-y:auto; gap:4px; background:var(--card); border-radius:10px; padding:6px; border:1px solid var(--key-white-edge); min-height:0; }
+  .zone-loops { flex:1; overflow-y:auto; gap:4px; background:var(--card); border-radius:10px; padding:6px; border:1px solid var(--key-white-edge); min-height:140px; max-height:38vh; }
   .zone-loopbtn { flex-shrink:0; }
   .loops-header { font-size:0.72rem; color:var(--sub); padding:2px 2px 4px; display:flex; align-items:center; justify-content:space-between; }
   .kit-lib-row { display:flex; gap:6px; margin-bottom:10px; align-items:center; }
@@ -440,8 +438,8 @@
     background: var(--card); border: 1px solid var(--key-white-edge); border-radius: 10px;
     box-shadow: 0 6px 24px var(--shadow); padding: 10px; max-height: 80vh; overflow-y:auto;
   }
-  .songs-panel { top: 6px; left: 116px; width: 230px; }
-  .transport-panel { bottom: 6px; left: 116px; width: min(560px, 72vw); }
+  .songs-panel { top:6px; left:250px; width:230px; }
+  .transport-panel { bottom:6px; left:250px; width:min(560px,72vw); }
   .songs-panel-row { display:flex; gap:6px; margin-bottom:8px; }
   .songs-panel-row input { flex:1; min-width:0; }
   .songs-list { display:flex; flex-direction:column; gap:4px; }
@@ -465,12 +463,7 @@
   .grid-drawer.open { transform: translateY(0); }
 
   /* ---------- Help mode ---------- */
-  #helpBtn {
-    position: fixed; top: 6px; right: 6px; z-index: 700;
-    width: 30px; height: 30px; border-radius: 50%;
-    border: 1px solid var(--key-white-edge); background: var(--card); color: var(--ink);
-    font-size: 0.85rem; cursor: pointer; box-shadow: 0 2px 8px var(--shadow);
-  }
+  #helpBtn { width:100%; min-height:36px; border-radius:9px; border:1px solid var(--key-white-edge); background:var(--card); color:var(--ink); font-size:0.78rem; font-weight:700; cursor:pointer; }
   #helpBtn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
   #helpBanner {
     display: none; position: fixed; top: 42px; right: 6px; z-index: 700;
@@ -494,20 +487,20 @@
   }
 
   /* ---------- Portrait studio layout (everything stacked, scrolls) ---------- */
-  @media (orientation: portrait) {
-    #appShell { display: flex; flex-direction: column; height: 100vh; overflow-y: auto; gap: 8px; }
-    .zone-topleft { flex-direction: row; flex-wrap: wrap; overflow: visible; flex-shrink: 0; }
-    .zone-topleft .side-btn { flex: 1 1 70px; }
-    .zone-rightcol { display: contents; }
-    .zone-sound-controls { order: 2; max-height: none; flex-shrink: 0; }
-    .zone-center { order: 3; overflow: visible; flex-shrink: 0; }
-    .zone-loops { order: 4; flex: none; min-height: 140px; max-height: 240px; }
-    .zone-loopbtn { display: none; }
-    .zone-bottomleft { order: 5; flex-direction: row; align-items: center; position: sticky; bottom: 0; z-index: 5; background: var(--bg); padding: 6px 0; }
-    .zone-bottomleft .rec-btn { flex: 1; }
-    .songs-panel { left: 6px; right: 6px; width: auto; }
-    .transport-panel { left: 6px; right: 6px; width: auto; bottom: 64px; }
-    #drumKit { height: 50vh; }
+  @media (orientation:portrait) {
+    #appShell { display:flex; flex-direction:column; height:100vh; overflow-y:auto; gap:8px; padding:6px; }
+    .zone-topleft { flex-direction:column; overflow:visible; flex-shrink:0; width:100%; }
+    .nav-actions { grid-template-columns:repeat(3,minmax(0,1fr)); }
+    .nav-actions .export-format-wrap { grid-column:1 / -1; }
+    .zone-bottomleft { flex-direction:row; align-items:center; position:static; z-index:auto; background:transparent; padding:0; }
+    .zone-bottomleft .rec-btn { flex:1 1 90px; }
+    .zone-sound-controls { max-height:none; flex-shrink:0; }
+    .zone-loops { flex:none; min-height:140px; max-height:220px; }
+    .zone-loopbtn { display:none; }
+    .zone-center { overflow:visible; flex-shrink:0; }
+    .songs-panel { left:6px; right:6px; width:auto; }
+    .transport-panel { left:6px; right:6px; width:auto; bottom:6px; }
+    #drumKit { height:50vh; }
   }
   /* ---------- Pad stage ---------- */
   #padStage { position: fixed; inset: 0; z-index: 450; background: var(--bg); flex-direction: column; touch-action: none;
@@ -602,7 +595,6 @@
 <body>
 
 <div id="bendBar" data-help="Pitch bend — drag up or down while you play. It springs back to centre when you let go."><div id="bendTrack"><div id="bendThumb"></div></div></div>
-<button id="helpBtn" title="Help">❓</button>
 <div id="undoToast"><span id="undoToastText"></span><button id="undoToastBtn">Undo</button></div>
 <div id="helpBanner">Help mode — tap anything to see what it does. Tap ❓ again (or Esc) to exit.</div>
 <div id="helpTooltip" style="display:none;">
@@ -617,18 +609,59 @@
 <div id="appShell">
 
   <div class="zone zone-topleft" id="zoneTopLeft">
-    <button class="side-btn" id="saveSongBtn" title="Save or load a song">💾<br>Song</button>
-    <button class="side-btn" id="mixdownBtn" title="Export a mixdown of currently-playing loops">🎚️⬇<br>Mixdown</button>
-    <div class="export-format-wrap">
-      <label for="exportFormatSelect">Export format</label>
-      <select id="exportFormatSelect" aria-label="Export format"><option value="wav">WAV</option><option value="mp3">MP3</option></select>
-      <div class="export-credit">MP3 by <a href="https://github.com/zhuker/lamejs" target="_blank" rel="noopener">lamejs</a> (LGPL-3.0); <a href="https://lame.sourceforge.io/" target="_blank" rel="noopener">LAME</a>.</div>
-      <div id="exportStatus" role="status" aria-live="polite"></div>
+    <div class="nav-actions">
+      <button id="helpBtn" title="Help" data-help="Help — tap this, then tap any control to learn what it does.">❓ Help</button>
+      <button class="side-btn" id="saveSongBtn" title="Save or load a song">💾<br>Song</button>
+      <button class="side-btn" id="mixdownBtn" title="Export a mixdown of currently-playing loops">🎚️⬇<br>Mixdown</button>
+      <div class="export-format-wrap">
+        <label for="exportFormatSelect">Export format</label>
+        <select id="exportFormatSelect" aria-label="Export format"><option value="wav">WAV</option><option value="mp3">MP3</option></select>
+        <div class="export-credit">MP3 by <a href="https://github.com/zhuker/lamejs" target="_blank" rel="noopener">lamejs</a> (LGPL-3.0); <a href="https://lame.sourceforge.io/" target="_blank" rel="noopener">LAME</a>.</div>
+        <div id="exportStatus" role="status" aria-live="polite"></div>
+      </div>
+      <button class="side-btn" id="newProjectBtn" title="Start a new project">📄+<br>New</button>
+      <button class="side-btn" id="tunerBtn" title="Guitar tuner — listens through your mic">🎸<br>Tuner</button>
+      <button class="side-btn" id="importAudioBtn" title="Import an audio file as a new loop">📥<br>Import</button>
+      <input type="file" id="importAudioInput" accept="audio/*" hidden>
     </div>
-    <button class="side-btn" id="newProjectBtn" title="Start a new project">📄+<br>New</button>
-    <button class="side-btn" id="tunerBtn" title="Guitar tuner — listens through your mic">🎸<br>Tuner</button>
-    <button class="side-btn" id="importAudioBtn" title="Import an audio file as a new loop">📥<br>Import</button>
-    <input type="file" id="importAudioInput" accept="audio/*" hidden>
+    <div class="zone zone-bottomleft" id="zoneBottomLeft">
+      <button class="rec-btn" id="recBtn" data-help="Record — after a 4-beat count-in, captures what you play (or your mic, if Mic Input is on) as a new loop or track.">
+        <span class="dot"></span><span id="recBtnLabel">Record</span>
+      </button>
+      <span class="elapsed" id="elapsed">0:00</span>
+      <button class="side-btn transport-action" id="arrangementPlayBtn" data-help="Play or stop all saved loops together as one arrangement. Individual loop playback remains in the Loops section.">▶ Play</button>
+      <button class="side-btn transport-action" id="saveSongQuickBtn" data-help="Save the current song. The first save creates a named song; later saves update it.">💾 Save</button>
+      <button class="settings-toggle" id="transportSettingsToggle" data-help="Recording settings — tempo, bar length, metronome, and mic-input options that apply to your next recording.">⚙ Settings</button>
+    </div>
+  <div class="zone zone-rightcol" id="zoneRightCol">
+    <div class="zone-sound-controls" id="zoneSoundControls">
+      <div class="instrument-row" id="instrumentRow" data-help="Choose an instrument: Piano, Classical Piano, Synth Lead, Synth Pad, Grimey Bass, or Drums."></div>
+      <div class="preset-row" id="presetRow" data-help="Presets for the selected instrument, including a Custom slot you can shape yourself."></div>
+      <div class="drum-view-row" id="drumViewRow" style="display:none;"><button class="inst-btn preset-btn" id="viewPadsBtn" title="Eight-pad layout">▦ Pads</button><button class="inst-btn preset-btn" id="viewKitBtn" title="Drawn drum kit layout">🥁 Kit</button></div>
+      <div class="controls-row">
+        <div class="octave-controls" id="octaveControls" data-help="Shift the on-screen keyboard up or down an octave.">
+          <button class="oct-btn" id="octDown">−</button>
+          <span id="octLabel">Octave 4</span>
+          <button class="oct-btn" id="octUp">+</button>
+        </div>
+        <div class="vol-controls" data-help="Overall volume.">
+          <span>Vol</span>
+          <input type="range" id="volSlider" min="0" max="100" value="70">
+        </div>
+        <button class="inst-btn preset-btn" id="keysLockBtn" data-help="Keys scroll — slide a finger across the keyboard to pan it and reach higher or lower keys. Tap to lock the keyboard in place; the button then reads Keys locked.">↔ Keys scroll</button>
+      </div>
+    </div>
+
+    <div class="zone-loops" id="zoneLoops" data-help="Your saved loops. ▶ plays, 🎚️ opens EQ/volume/pan, ⬇ exports, ✕ deletes.">
+      <div class="loops-header"><span>Loops <span id="loopsCountBadge"></span></span><button id="undoBtn" class="loops-undo" disabled title="Undo the last delete — restores the loop or track you just removed.">↩ Undo</button></div>
+      <div class="loop-list" id="loopList"></div>
+      <div class="empty-note" id="emptyNote">No saved loops yet — hit Record, play something, then Stop to save it. Recording while a loop plays lets you merge the new take into it, synced to its timing.</div>
+    </div>
+
+    <div class="zone-loopbtn" id="zoneLoopBtn">
+      <button class="rec-btn" id="loopQuickBtn" data-help="Loop — quick shortcut that jumps straight into recording a brand-new loop.">Loop</button>
+    </div>
+  </div>
   </div>
 
   <div class="songs-panel" id="songsPanel" style="display:none;">
@@ -670,13 +703,7 @@
     </div>
   </div>
 
-  <div class="zone zone-bottomleft" id="zoneBottomLeft">
-    <button class="settings-toggle" id="transportSettingsToggle" data-help="Recording settings — tempo, bar length, metronome, and mic-input options that apply to your next recording.">⚙</button>
-    <button class="rec-btn" id="recBtn" data-help="Record — after a 4-beat count-in, captures what you play (or your mic, if Mic Input is on) as a new loop or track.">
-      <span class="dot"></span><span id="recBtnLabel">Record</span>
-    </button>
-    <span class="elapsed" id="elapsed">0:00</span>
-  </div>
+
 
   <div class="transport-panel" id="transportPanel" style="display:none;">
     <div class="sticky-row-controls">
@@ -733,35 +760,7 @@
     </div>
   </div>
 
-  <div class="zone zone-rightcol" id="zoneRightCol">
-    <div class="zone-sound-controls" id="zoneSoundControls">
-      <div class="instrument-row" id="instrumentRow" data-help="Choose an instrument: Piano, Classical Piano, Synth Lead, Synth Pad, Grimey Bass, or Drums."></div>
-      <div class="preset-row" id="presetRow" data-help="Presets for the selected instrument, including a Custom slot you can shape yourself."></div>
-      <div class="drum-view-row" id="drumViewRow" style="display:none;"><button class="inst-btn preset-btn" id="viewPadsBtn" title="Eight-pad layout">▦ Pads</button><button class="inst-btn preset-btn" id="viewKitBtn" title="Drawn drum kit layout">🥁 Kit</button></div>
-      <div class="controls-row">
-        <div class="octave-controls" id="octaveControls" data-help="Shift the on-screen keyboard up or down an octave.">
-          <button class="oct-btn" id="octDown">−</button>
-          <span id="octLabel">Octave 4</span>
-          <button class="oct-btn" id="octUp">+</button>
-        </div>
-        <div class="vol-controls" data-help="Overall volume.">
-          <span>Vol</span>
-          <input type="range" id="volSlider" min="0" max="100" value="70">
-        </div>
-        <button class="inst-btn preset-btn" id="keysLockBtn" data-help="Keys scroll — slide a finger across the keyboard to pan it and reach higher or lower keys. Tap to lock the keyboard in place; the button then reads Keys locked.">↔ Keys scroll</button>
-      </div>
-    </div>
 
-    <div class="zone-loops" id="zoneLoops" data-help="Your saved loops. ▶ plays, 🎚️ opens EQ/volume/pan, ⬇ exports, ✕ deletes.">
-      <div class="loops-header"><span>Loops <span id="loopsCountBadge"></span></span><button id="undoBtn" class="loops-undo" disabled title="Undo the last delete — restores the loop or track you just removed.">↩ Undo</button></div>
-      <div class="loop-list" id="loopList"></div>
-      <div class="empty-note" id="emptyNote">No saved loops yet — hit Record, play something, then Stop to save it. Recording while a loop plays lets you merge the new take into it, synced to its timing.</div>
-    </div>
-
-    <div class="zone-loopbtn" id="zoneLoopBtn">
-      <button class="rec-btn" id="loopQuickBtn" data-help="Loop — quick shortcut that jumps straight into recording a brand-new loop.">Loop</button>
-    </div>
-  </div>
 
 </div>
 
@@ -2692,6 +2691,8 @@
 
   // ---------- Loop recording, storage & playback ----------
   const recBtn = document.getElementById("recBtn");
+  const arrangementPlayBtn = document.getElementById("arrangementPlayBtn");
+  const saveSongQuickBtn = document.getElementById("saveSongQuickBtn");
   const recBtnLabel = document.getElementById("recBtnLabel");
   const elapsedEl = document.getElementById("elapsed");
   const tempoSlider = document.getElementById("tempoSlider");
@@ -2904,19 +2905,30 @@
     }
   });
   songsCloseBtn.addEventListener("click", () => { songsPanel.style.display = "none"; });
-  songSaveBtn.addEventListener("click", () => {
-    const name = (songNameInput.value || "").trim() || "Untitled Song";
+  function saveCurrentSong(name){
     const projects = loadProjects();
     const existingIdx = currentProjectId ? projects.findIndex(p => p.id === currentProjectId) : -1;
     const snapshot = JSON.parse(JSON.stringify(loops));
-    if (existingIdx >= 0){
-      projects[existingIdx] = { id: currentProjectId, name, loops: snapshot, savedAt: Date.now() };
-    } else {
+    if (existingIdx >= 0) projects[existingIdx] = { id:currentProjectId, name, loops:snapshot, savedAt:Date.now() };
+    else {
       setCurrentProject("song_" + Date.now() + "_" + Math.floor(Math.random()*1000));
-      projects.push({ id: currentProjectId, name, loops: snapshot, savedAt: Date.now() });
+      projects.push({ id:currentProjectId, name, loops:snapshot, savedAt:Date.now() });
     }
     persistProjects(projects);
     renderSongsList();
+  }
+  songSaveBtn.addEventListener("click", () => {
+    const name = (songNameInput.value || "").trim() || "Untitled Song";
+    saveCurrentSong(name);
+  });
+  saveSongQuickBtn.addEventListener("click", () => {
+    const projects = loadProjects();
+    const existing = projects.find(p => p.id === currentProjectId);
+    const name = existing ? existing.name : ("Song " + (projects.length + 1));
+    songNameInput.value = name;
+    saveCurrentSong(name);
+    saveSongQuickBtn.textContent = "✓ Saved";
+    setTimeout(() => { saveSongQuickBtn.textContent = "💾 Save"; }, 1400);
   });
 
   // ---------- Offline audio export (mixdown, loop, and individual track) ----------
@@ -3960,8 +3972,15 @@
     playbackState.delete(loopId);
   }
 
+  function syncArrangementPlayButton(){
+    if (!arrangementPlayBtn) return;
+    const playing = playbackState.size > 0;
+    arrangementPlayBtn.textContent = playing ? "■ Stop" : "▶ Play";
+    arrangementPlayBtn.disabled = !playing && loops.length === 0;
+  }
   function stopAllLoopPlayback(){
     Array.from(playbackState.keys()).forEach(stopLoopPlayback);
+    syncArrangementPlayButton();
   }
 
   // ---------- Mic take merging (overdub two audio clips into one track) ----------
@@ -4093,6 +4112,18 @@
     scheduleLoopCycle(loop);
     renderLoopList();
   }
+  arrangementPlayBtn.addEventListener("click", async () => {
+    if (playbackState.size > 0){
+      stopAllLoopPlayback();
+      renderLoopList();
+      return;
+    }
+    if (!loops.length) return;
+    ensureAudio();
+    syncArrangementPlayButton();
+    await Promise.all(loops.map(loop => playLoop(loop)));
+    renderLoopList();
+  });
 
   async function exportLoop(loop, btnEl){
     await performAudioExport([{loop}], loop.name || "loop", btnEl);
@@ -4116,6 +4147,7 @@
 
   function renderLoopList(){
     loopListEl.innerHTML = "";
+    syncArrangementPlayButton();
     emptyNote.style.display = loops.length === 0 ? "block" : "none";
     const badge = document.getElementById("loopsCountBadge");
     if (badge) badge.textContent = loops.length > 0 ? "(" + loops.length + ")" : "";
