@@ -672,7 +672,7 @@
 
   <div class="zone zone-bottomleft" id="zoneBottomLeft">
     <button class="settings-toggle" id="transportSettingsToggle" data-help="Recording settings — tempo, bar length, metronome, and mic-input options that apply to your next recording.">⚙</button>
-    <button class="rec-btn" id="recBtn" data-help="Record — after a 4-beat count-in, captures what you play (or your mic, if Mic Input is on) as a new loop or track.">
+    <button class="rec-btn" id="recBtn" data-help="Record — the first take gets a 4-beat count-in. Once a loop exists, Record arms and starts on your first note (mic takes start at once), in time with the playing loop. Tap again to stop.">
       <span class="dot"></span><span id="recBtnLabel">Record</span>
     </button>
     <span class="elapsed" id="elapsed">0:00</span>
@@ -798,7 +798,7 @@
 
 <div id="padStage" style="display:none;">
   <div class="stage-bar">
-    <button class="rec-btn stage-rec" id="stageRecBtn" data-help="Record — four-count in, then captures your playing as a loop that starts repeating the moment you stop."><span class="dot"></span><span id="stageRecLabel">Record</span></button>
+    <button class="rec-btn stage-rec" id="stageRecBtn" data-help="Record — first take: four-count in. Later takes: arms and starts on your first note, in time with the loop. Tap again to stop."><span class="dot"></span><span id="stageRecLabel">Record</span></button>
     <span class="stage-elapsed" id="stageElapsed">0:00</span>
     <span class="stage-spacer"></span>
     <button class="stage-mini" id="stageTunerBtn" data-help="Tuner — a guitar and chromatic tuner that listens through your mic.">🎸</button>
@@ -1776,6 +1776,8 @@
 
   // ---------- Recording state ----------
   let isRecording = false;
+  // Armed: a later take waits for the first pad/key note, then starts recording.
+  let isArmed = false;
   let recordStartTime = 0;
   let recordedEvents = [];
   let recordTimer = null;
@@ -1791,6 +1793,13 @@
   }
 
   function recordEvent(ev){
+    // First note of an armed take starts the recording. The take's timing is
+    // placed against the playing loop by beginActualRecording, so a late first
+    // note leaves silence at the loop's start instead of shifting the loop.
+    if (isArmed && (ev.kind === "on" || ev.kind === "hit")){
+      isArmed = false;
+      beginActualRecording();
+    }
     if (!isRecording) return;
     ev.t = performance.now() - recordStartTime;
     recordedEvents.push(ev);
@@ -3552,6 +3561,23 @@
     }, 200);
   }
 
+  // Later takes (a loop already exists): no count-in, wait for the first note.
+  function armForFirstNote(){
+    ensureAudio();
+    isArmed = true;
+    lengthSelect.disabled = true;
+    recBtn.classList.add("recording");
+    recBtnLabel.textContent = "Armed";
+    elapsedEl.textContent = "…";
+  }
+  function cancelArm(){
+    isArmed = false;
+    recBtn.classList.remove("recording");
+    recBtnLabel.textContent = "Record";
+    lengthSelect.disabled = false;
+    elapsedEl.textContent = "0:00";
+  }
+
   function startCountIn(){
     ensureAudio();
     isCountingIn = true;
@@ -3583,6 +3609,10 @@
       cancelCountIn();
       return;
     }
+    if (isArmed){
+      cancelArm();
+      return;
+    }
     if (!isRecording){
       showMicStatus("");
       if (micToggle.checked){
@@ -3603,7 +3633,17 @@
           stopAllLoopPlayback();
         }
       }
-      startCountIn();
+      if (loops.length === 0){
+        // First take: four-beat count-in.
+        startCountIn();
+      } else if (micToggle.checked){
+        // Later mic take: no count-in. Capture starts now, in time with the
+        // playing loop, so the start of the first sung/played note isn't cut off.
+        beginActualRecording();
+      } else {
+        // Later pad/keys take: armed, starts on the first note.
+        armForFirstNote();
+      }
     } else {
       isRecording = false;
       clearInterval(recordTimer); recordTimer = null;
