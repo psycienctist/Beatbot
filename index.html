@@ -4825,13 +4825,16 @@
     @media (orientation: portrait) {
       .top-transport { flex-direction: row; align-items: stretch; flex: 1 1 100%; padding-right: 40px; }
       .top-transport .side-btn, .top-transport .rec-btn { flex: 1 1 0; min-width: 0; }
-      .top-transport .rec-btn { flex-grow: 1.5; gap: 4px; padding: 8px 4px; font-size: 0.78rem; }
+      .top-transport .rec-btn { flex-grow: 1; gap: 4px; padding: 8px 4px; font-size: 0.78rem; }
       .top-transport .elapsed { align-self: center; flex: 0 0 auto; }
     }
     .songs-panel[data-mode="load"] #songNameInput, .songs-panel[data-mode="load"] #songSaveBtn { display: none; }
     .songs-panel[data-mode="load"] .songs-panel-row { justify-content: flex-end; }
     .songs-panel[data-mode="save"] .songs-list { display: none; }
     .stage-bar { flex-wrap: wrap; }
+    .top-transport .rec-btn.rec-idle { gap: 0; }
+    .top-transport .rec-btn.rec-idle #recBtnLabel, .stage-bar .rec-btn.rec-idle #stageRecLabel { display: none; }
+    .stage-bar .rec-btn.rec-idle { width: 36px; height: 36px; padding: 0; gap: 0; justify-content: center; }
     body.stage-on .songs-panel { top: 54px; }
   `;
   document.head.appendChild(topTransportStyle);
@@ -4892,6 +4895,15 @@
   stageLoadBtn.addEventListener("click", () => openSongsIn("load"));
   stageMixBtn.addEventListener("click", () => mixdownExport(stageMixBtn));
   updatePlayAllLabels();
+  // Record shows only its dot while idle, so it matches the size of its neighbours.
+  // The count-in and Stop still show as text while recording.
+  const syncRecIdle = () => {
+    const idle = recBtnLabel.textContent.trim() === "Record";
+    recBtn.classList.toggle("rec-idle", idle);
+    stageRecBtn.classList.toggle("rec-idle", idle);
+  };
+  new MutationObserver(syncRecIdle).observe(recBtnLabel, { childList: true, characterData: true, subtree: true });
+  syncRecIdle();
 })();
 </script>
 </body>
