@@ -4813,6 +4813,85 @@
   loadLoops();
   renderLoopList();
   selectInstrument("drums");
+
+  // ---------- Top-left transport: Record, Play, Save, Load, Mixdown ----------
+  // Studio screen: these buttons sit first in the top-left zone. Pad screen: the stage
+  // bar gets matching buttons. Play starts every loop together, or stops them all.
+  // Save and Load open the existing song panel in a save-only or load-only view.
+  const topTransportStyle = document.createElement("style");
+  topTransportStyle.textContent = `
+    .top-transport { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
+    .top-transport .rec-btn { justify-content: center; padding: 8px 6px; }
+    @media (orientation: portrait) {
+      .top-transport { flex-direction: row; align-items: stretch; flex: 1 1 100%; padding-right: 40px; }
+      .top-transport .side-btn, .top-transport .rec-btn { flex: 1 1 0; min-width: 0; }
+      .top-transport .rec-btn { flex-grow: 1.5; gap: 4px; padding: 8px 4px; font-size: 0.78rem; }
+      .top-transport .elapsed { align-self: center; flex: 0 0 auto; }
+    }
+    .songs-panel[data-mode="load"] #songNameInput, .songs-panel[data-mode="load"] #songSaveBtn { display: none; }
+    .songs-panel[data-mode="load"] .songs-panel-row { justify-content: flex-end; }
+    .songs-panel[data-mode="save"] .songs-list { display: none; }
+    .stage-bar { flex-wrap: wrap; }
+    body.stage-on .songs-panel { top: 54px; }
+  `;
+  document.head.appendChild(topTransportStyle);
+
+  function makeTopBtn(id, cls, html, help){
+    const b = document.createElement("button");
+    b.className = cls;
+    b.id = id;
+    b.innerHTML = html;
+    b.setAttribute("data-help", help);
+    return b;
+  }
+  const playAllBtn = makeTopBtn("playAllBtn", "side-btn", "▶<br>Play", "Play — starts all your loops together. Tap again to stop them all.");
+  const saveOnlyBtn = makeTopBtn("saveOnlyBtn", "side-btn", "💾<br>Save", "Save — name and save the current song.");
+  const loadOnlyBtn = makeTopBtn("loadOnlyBtn", "side-btn", "📂<br>Load", "Load — open one of your saved songs.");
+  const topTransport = document.createElement("div");
+  topTransport.className = "top-transport";
+  topTransport.id = "topTransport";
+  topTransport.append(recBtn, playAllBtn, saveOnlyBtn, loadOnlyBtn, mixdownBtn, document.getElementById("elapsed"));
+  document.getElementById("zoneTopLeft").prepend(topTransport);
+  saveSongBtn.style.display = "none";
+  new MutationObserver(syncRec).observe(topTransport,
+    { attributes: true, attributeFilter: ["class"], childList: true, subtree: true, characterData: true });
+
+  const stagePlayBtn = makeTopBtn("stagePlayBtn", "stage-mini", "▶", "Play — starts all your loops together. Tap again to stop them all.");
+  const stageSaveBtn = makeTopBtn("stageSaveBtn", "stage-mini", "💾", "Save — name and save the current song.");
+  const stageLoadBtn = makeTopBtn("stageLoadBtn", "stage-mini", "📂", "Load — open one of your saved songs.");
+  const stageMixBtn = makeTopBtn("stageMixBtn", "stage-mini", "🎚️", "Mixdown — export the loops that are playing as one audio file.");
+  stageRecBtn.after(stagePlayBtn, stageSaveBtn, stageLoadBtn, stageMixBtn);
+
+  function updatePlayAllLabels(){
+    const playing = playbackState.size > 0;
+    playAllBtn.innerHTML = playing ? "■<br>Stop" : "▶<br>Play";
+    stagePlayBtn.textContent = playing ? "■" : "▶";
+  }
+  function togglePlayAll(){
+    if (playbackState.size > 0){ stopAllLoopPlayback(); renderLoopList(); }
+    else { loops.forEach(l => playLoop(l)); }
+    updatePlayAllLabels();
+  }
+  new MutationObserver(updatePlayAllLabels).observe(loopListEl, { childList: true });
+
+  function openSongsIn(mode){
+    const open = songsPanel.style.display !== "none";
+    if (open && songsPanel.dataset.mode === mode){ songsPanel.style.display = "none"; return; }
+    songsPanel.dataset.mode = mode;
+    if (!open) saveSongBtn.click();
+  }
+  songSaveBtn.addEventListener("click", () => {
+    if (songsPanel.dataset.mode === "save") songsPanel.style.display = "none";
+  });
+
+  playAllBtn.addEventListener("click", togglePlayAll);
+  stagePlayBtn.addEventListener("click", togglePlayAll);
+  saveOnlyBtn.addEventListener("click", () => openSongsIn("save"));
+  stageSaveBtn.addEventListener("click", () => openSongsIn("save"));
+  loadOnlyBtn.addEventListener("click", () => openSongsIn("load"));
+  stageLoadBtn.addEventListener("click", () => openSongsIn("load"));
+  stageMixBtn.addEventListener("click", () => mixdownExport(stageMixBtn));
+  updatePlayAllLabels();
 })();
 </script>
 </body>
