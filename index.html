@@ -552,9 +552,15 @@
   @media (orientation: landscape) { #stageGrid { grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(2, 1fr); } }
   body.stage-on .grid-drawer-tab { display: none; }
   .drum-view-row { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 8px; }
-  #assignMenu, #confirmModal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.55); align-items: center; justify-content: center; padding: 16px; }
+  #assignMenu, #confirmModal, #tempoModal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.55); align-items: center; justify-content: center; padding: 16px; }
   #assignMenu { z-index: 800; }
   #confirmModal { z-index: 950; }
+  #tempoModal { z-index: 940; }
+  .tempo-bars { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px; }
+  .tempo-bars .assign-opt:disabled { opacity: 0.4; cursor: default; }
+  .tempo-nudge { display: flex; gap: 5px; justify-content: center; align-items: center; flex-wrap: wrap; margin-top: 12px; font-size: 0.74rem; color: var(--sub); }
+  .tempo-nudge button { border: 1px solid var(--key-white-edge); background: var(--bg); color: var(--ink); border-radius: 8px; padding: 6px 8px; font-size: 0.74rem; cursor: pointer; }
+  #tempoLenText { width: 100%; text-align: center; margin-top: 2px; }
   .assign-panel, .confirm-panel { background: var(--card); color: var(--ink); border-radius: 14px; padding: 14px; width: min(340px, 100%); max-height: 82vh; overflow-y: auto; box-shadow: 0 10px 30px var(--shadow); }
   .assign-title { font-size: 0.8rem; color: var(--sub); margin-bottom: 8px; text-align: center; }
   #assignMenuList { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
@@ -815,7 +821,7 @@
 
   <div class="zone zone-bottomleft" id="zoneBottomLeft">
     <button class="settings-toggle" id="transportSettingsToggle" data-help="Recording settings — tempo, bar length, metronome, and mic-input options that apply to your next recording.">⚙</button>
-    <button class="rec-btn" id="recBtn" data-help="Record — the first take gets a 4-beat count-in. Once a loop exists, Record arms and starts on your first note (mic takes start at once), in time with the playing loop. Tap again to stop.">
+    <button class="rec-btn" id="recBtn" data-help="Record — the first take gets a 4-beat count-in. A first mic take with Length on Free starts at once with no click: when you stop, you pick how many bars you played and the tempo is set from the take. Once a loop exists, Record arms and starts on your first note (mic takes start at once), in time with the playing loop. Tap again to stop.">
       <span class="dot"></span><span id="recBtnLabel">Record</span>
     </button>
     <span class="elapsed" id="elapsed">0:00</span>
@@ -966,6 +972,13 @@
   <div class="songs-panel-row"><strong id="historyTitle" style="flex:1;font-size:0.85rem;">History</strong><button class="btn ghost" id="historyClearBtn">Delete all</button><button class="btn ghost" id="historyCloseBtn">✕</button></div>
   <div id="historyList"></div>
 </div>
+<div id="tempoModal"><div class="confirm-panel">
+  <div><strong>How many bars did you play?</strong></div>
+  <div class="assign-sub" id="tempoModalSub" style="margin:6px 0 0;"></div>
+  <div class="tempo-bars" id="tempoBars"></div>
+  <div class="tempo-nudge" data-help="Moves the loop point a few milliseconds if the loop hiccups. The recording itself isn't changed."><span>Nudge end</span><button data-nudge="-50">−50 ms</button><button data-nudge="-10">−10 ms</button><button data-nudge="10">+10 ms</button><button data-nudge="50">+50 ms</button><div id="tempoLenText"></div></div>
+  <div class="confirm-row"><button class="btn ghost" id="tempoKeepFree">Keep as free loop</button><button class="btn primary" id="tempoDone">Done</button></div>
+</div></div>
 <div id="confirmModal"><div class="confirm-panel"><div id="confirmText"></div><div class="confirm-row"><button class="btn ghost" id="confirmNo">Cancel</button><button class="btn primary" id="confirmYes">Delete</button></div></div></div>
 
 <button id="escBtn" style="display:none;" title="Close">✕ Close</button>
@@ -1443,10 +1456,10 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   const LIVE_PREFIX = "live_";
   let liveTake = null;   // { id, seq, pending: Promise }
   function liveChunkKey(takeId, seq){ return LIVE_PREFIX + takeId + "_" + String(seq).padStart(6, "0"); }
-  function startLiveTake(mimeType, bpm){
+  function startLiveTake(mimeType, bpm, free){
     const id = Date.now() + "" + Math.floor(Math.random()*1000);
     liveTake = { id, seq: 0, pending: Promise.resolve(), failed: false };
-    try { localStorage.setItem(LIVE_TAKE_KEY, JSON.stringify({ id, mimeType, bpm, startedAt: Date.now() })); } catch(e){}
+    try { localStorage.setItem(LIVE_TAKE_KEY, JSON.stringify({ id, mimeType, bpm, startedAt: Date.now(), free: !!free })); } catch(e){}
     return liveTake;
   }
   function saveLiveChunk(blob){
@@ -1497,6 +1510,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       const clipId = "clip_" + Date.now() + "_" + Math.floor(Math.random()*1000);
       try { await saveClipBlob(clipId, blob); } catch(e){ warnSaveFailed("a recovered mic take", e); continue; }
       let durationMs = ks.length * 1000;
+      let takeStartMs = 0;
       const blobBuf = await blob.arrayBuffer();
       try {
         const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
@@ -1504,11 +1518,21 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
           const p = new OAC(1, 1, 44100).decodeAudioData(blobBuf.slice(0), res, rej);
           if (p && p.then) p.then(res, rej);
         });
-        if (buf && buf.duration) durationMs = Math.round(buf.duration * 1000);
+        if (buf && buf.duration){ durationMs = Math.round(buf.duration * 1000); if (m.free) takeStartMs = findTakeStartMs(buf); }
       } catch(e){}
       const bpm = m.bpm || currentBPM();
       const barMs = (60000 / bpm) * 4;
       const when = m.startedAt ? new Date(m.startedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
+      if (m.free){
+        // A free-time first take: keep its exact length; the bars pop-up opens
+        // the next time it's played (or from its ♩ button).
+        loops.push(makeFreeTakeLoop("Recovered take" + (when ? " " + when : ""), clipId, bpm, durationMs, takeStartMs));
+        if (persistLoops()){
+          for (const k of ks){ try { await deleteClipBlob(k); } catch(e){} }
+        }
+        recovered++;
+        continue;
+      }
       loops.push({
         id: "loop_" + Date.now() + "_" + Math.floor(Math.random()*1000),
         name: "Recovered take" + (when ? " " + when : ""),
@@ -1523,7 +1547,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     try { localStorage.removeItem(LIVE_TAKE_KEY); } catch(e){}
     if (recovered){
       renderLoopList();
-      showMicStatus("Recovered " + recovered + " mic take" + (recovered === 1 ? "" : "s") + " that didn't finish saving — see \"Recovered take\" in Loops.");
+      showMicStatus("Recovered " + recovered + " mic take" + (recovered === 1 ? "" : "s") + " that didn't finish saving — see \"Recovered take\" in Loops." + (loops.some(l => l.freeTake && l.freeTake.pending) ? " Play it, or tap ♩, to set its bars and tempo." : ""));
     }
   }
 
@@ -2476,7 +2500,14 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     return 1;
   }
 
-  function currentBPM(){ return parseInt(document.getElementById("tempoSlider").value, 10); }
+  // A free-time mic take can set a tempo with decimals (e.g. 92.4 BPM) so the
+  // take loops exactly; the slider shows it rounded. Moving the slider clears it.
+  let exactTempo = null;
+  function currentBPM(){
+    const v = parseInt(document.getElementById("tempoSlider").value, 10);
+    return (exactTempo && Math.round(exactTempo) === v) ? exactTempo : v;
+  }
+  function fmtBpm(b){ return Math.abs(b - Math.round(b)) < 0.05 ? String(Math.round(b)) : b.toFixed(1); }
   function barMs(){ return 4 * (60000 / currentBPM()); }
   function fixedLengthMs(){
     const v = lengthSelect.value;
@@ -4459,13 +4490,26 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     return m + ":" + (r<10?"0":"") + r;
   }
 
+  function setExactTempo(b){
+    exactTempo = (b && Math.abs(b - Math.round(b)) > 1e-6) ? b : null;
+    tempoSlider.value = String(Math.round(b));
+    tempoLabel.textContent = fmtBpm(currentBPM()) + " BPM";
+    try {
+      localStorage.setItem("web_instrument_tempo", tempoSlider.value);
+      if (exactTempo) localStorage.setItem("web_instrument_tempo_exact", String(exactTempo));
+      else localStorage.removeItem("web_instrument_tempo_exact");
+    } catch(e){}
+  }
   tempoSlider.addEventListener("input", () => {
+    exactTempo = null;
     tempoLabel.textContent = tempoSlider.value + " BPM";
-    try { localStorage.setItem("web_instrument_tempo", tempoSlider.value); } catch(e){}
+    try { localStorage.setItem("web_instrument_tempo", tempoSlider.value); localStorage.removeItem("web_instrument_tempo_exact"); } catch(e){}
   });
   try {
     const t = parseInt(localStorage.getItem("web_instrument_tempo"), 10);
     if (t >= 40 && t <= 220){ tempoSlider.value = String(t); tempoLabel.textContent = t + " BPM"; }
+    const ex = parseFloat(localStorage.getItem("web_instrument_tempo_exact"));
+    if (ex && Math.round(ex) === parseInt(tempoSlider.value, 10)){ exactTempo = ex; tempoLabel.textContent = fmtBpm(ex) + " BPM"; }
     const lv = localStorage.getItem("web_instrument_length");
     if (lv && Array.from(lengthSelect.options).some(o => o.value === lv)) lengthSelect.value = lv;
   } catch(e){}
@@ -4494,6 +4538,9 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   let isCountingIn = false;
   let countInTimeouts = [];
   let recordFixedLengthMs = null;
+  // First take with Mic on and Length on Free: no count-in, no click; the
+  // take's own length sets the tempo once you say how many bars it held.
+  let freeTempoTake = false;
 
   function cancelCountIn(){
     isCountingIn = false;
@@ -4556,7 +4603,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
         }
         if (!MediaRecorder.isTypeSupported(mimeType)) mimeType = "audio/webm";
         micRecorder = new MediaRecorder(micStream, { mimeType });
-        startLiveTake(mimeType, currentBPM());
+        startLiveTake(mimeType, currentBPM(), freeTempoTake);
         micRecorder.ondataavailable = (e) => { if (e.data && e.data.size > 0){ micChunks.push(e.data); saveLiveChunk(e.data); } };
         // 1-second slices: each one is saved to the device as it arrives.
         micRecorder.start(1000);
@@ -4567,8 +4614,9 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       }
     }
 
+    if (!micModeActive) freeTempoTake = false;
     if (!micModeActive) startLiveEvents();
-    if (metroToggle.checked) startMetronome();
+    if (metroToggle.checked && !freeTempoTake) startMetronome();
     recordTimer = setInterval(() => {
       const el = performance.now() - recordStartTime;
       elapsedEl.textContent = fmtTime(el);
@@ -4650,7 +4698,13 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
           stopAllLoopPlayback();
         }
       }
-      if (loops.length === 0){
+      freeTempoTake = false;
+      if (loops.length === 0 && micToggle.checked && lengthSelect.value === "free"){
+        // First mic take on Free: starts now, silently. Its length sets the tempo.
+        freeTempoTake = true;
+        elapsedEl.textContent = "0:00";
+        beginActualRecording();
+      } else if (loops.length === 0){
         // First take: four-beat count-in.
         startCountIn();
       } else if (micToggle.checked){
@@ -4663,6 +4717,8 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       }
     } else {
       isRecording = false;
+      const wasFreeTempo = freeTempoTake;
+      freeTempoTake = false;
       clearInterval(recordTimer); recordTimer = null;
       stopMetronome();
       setSpeakerConnected(true);
@@ -4701,12 +4757,16 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
 
           if (!merged){
             if (wantsMerge) showMicStatus("Couldn't merge — saved as a new take instead.");
+            if (wasFreeTempo && !recordOverdubTarget){
+              await commitFreeTempoTake(rawClipId, duration);
+            } else {
             const track = {
               id: newTrackId(), type: "audio", muted: false,
               clipId: rawClipId, recordedBpm: currentBPM(),
               durationMs: duration, startOffsetMs: 0
             };
             commitTake([track], duration, currentBPM(), recordOverdubTarget);
+            }
           }
         } catch(e){
           showMicStatus("Mic take couldn't be saved.");
@@ -4813,6 +4873,159 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     playLoop(loop);
     return ok;
   }
+
+  // ---------- Free-time mic take: the take sets the tempo ----------
+  // The recording is never edited. Only the loop's tempo, its length and the
+  // point in the recording where it starts change, so the choice can be redone.
+  function findTakeStartMs(buf){
+    try {
+      const sr = buf.sampleRate, n = buf.length;
+      const win = Math.max(1, Math.round(sr * 0.01));
+      const chans = [];
+      for (let c = 0; c < buf.numberOfChannels; c++) chans.push(buf.getChannelData(c));
+      const rms = [];
+      for (let i = 0; i < n; i += win){
+        let s = 0, k = 0;
+        for (let j = i; j < Math.min(n, i + win); j++){
+          let v = 0;
+          for (let c = 0; c < chans.length; c++) v += chans[c][j];
+          v /= chans.length; s += v * v; k++;
+        }
+        rms.push(Math.sqrt(s / Math.max(1, k)));
+      }
+      let peak = 0;
+      rms.forEach(r => { if (r > peak) peak = r; });
+      if (peak < 0.005) return 0;                    // near-silent take: don't trim
+      const thr = Math.max(0.01, peak * 0.12);
+      const first = rms.findIndex(r => r >= thr);
+      if (first <= 0) return 0;
+      // Start 20 ms before the first sound so its attack isn't clipped, and
+      // always leave at least half a second of take.
+      const ms = Math.max(0, first * win / sr * 1000 - 20);
+      return Math.round(Math.min(ms, Math.max(0, buf.duration * 1000 - 500)));
+    } catch(e){ return 0; }
+  }
+  function makeFreeTakeLoop(name, clipId, bpm, fullMs, startMs){
+    const lenMs = Math.max(200, fullMs - (startMs || 0));
+    return {
+      id: "loop_" + Date.now() + "_" + Math.floor(Math.random()*1000),
+      name, bpm, duration: lenMs,
+      freeTake: { pending: true, rawMs: lenMs, bars: null },
+      tracks: [{ id: newTrackId(), type: "audio", muted: false, clipId, recordedBpm: bpm,
+        durationMs: lenMs, startOffsetMs: 0, clipStartMs: startMs || 0, playLenMs: lenMs }]
+    };
+  }
+  async function commitFreeTempoTake(clipId, timedMs){
+    let buf = null;
+    try { buf = await ensureClipLoaded(clipId); } catch(e){}
+    const fullMs = buf && buf.duration ? buf.duration * 1000 : timedMs;
+    const startMs = buf ? findTakeStartMs(buf) : 0;
+    const loop = makeFreeTakeLoop("Loop " + (loops.length + 1), clipId, currentBPM(), fullMs, startMs);
+    loops.push(loop);
+    const ok = persistLoops();
+    renderLoopList();
+    playLoop(loop);
+    openFreeTempo(loop.id);
+    return ok;
+  }
+
+  const tempoModal = document.getElementById("tempoModal");
+  const tempoBarsEl = document.getElementById("tempoBars");
+  const tempoModalSub = document.getElementById("tempoModalSub");
+  const tempoLenText = document.getElementById("tempoLenText");
+  let tempoEdit = null; // { loopId, prevSlider, prevExact }
+  function freeTakeLoop(){ return tempoEdit ? loops.find(l => l.id === tempoEdit.loopId) : null; }
+  function barsToBpm(bars, lenMs){ return bars * 4 / (lenMs / 60000); }
+  function fmtSec(ms){ return (ms / 1000).toFixed(2) + " s"; }
+  function openFreeTempo(loopId){
+    const loop = loops.find(l => l.id === loopId);
+    if (!loop || !loop.freeTake) return;
+    tempoEdit = { loopId, prevSlider: parseInt(tempoSlider.value, 10), prevExact: exactTempo };
+    renderFreeTempo();
+    tempoModal.style.display = "flex";
+  }
+  function renderFreeTempo(){
+    const loop = freeTakeLoop();
+    if (!loop) return;
+    const len = loop.duration;
+    tempoModalSub.textContent = "Your take is " + fmtSec(len) + " long. Pick the bars (4 beats each) and the tempo is set to match.";
+    tempoBarsEl.innerHTML = "";
+    [1, 2, 4, 8, 16].forEach(bars => {
+      const b = barsToBpm(bars, len);
+      const btn = document.createElement("button");
+      btn.className = "assign-opt" + (loop.freeTake.bars === bars ? " active" : "");
+      btn.dataset.bars = String(bars);
+      const inRange = b >= 40 && b <= 220;
+      btn.textContent = bars + (bars === 1 ? " bar" : " bars") + " = " + fmtBpm(b) + " BPM" + (inRange ? "" : (b < 40 ? " (too slow)" : " (too fast)"));
+      btn.disabled = !inRange;
+      btn.addEventListener("click", () => applyFreeTempo(bars));
+      tempoBarsEl.appendChild(btn);
+    });
+    const d = Math.round(len - loop.freeTake.rawMs);
+    tempoLenText.textContent = "Loop length " + fmtSec(len) + (d ? " (" + (d > 0 ? "+" : "−") + Math.abs(d) + " ms)" : "");
+  }
+  // Sets the loop's tempo to bars / take length; the loop keeps its exact length.
+  function setFreeTakeTempo(loop, bpm){
+    loop.bpm = bpm;
+    loop.tracks.forEach(t => { if (t.type === "audio" && t.playLenMs > 0) t.recordedBpm = bpm; });
+  }
+  function restartIfPlaying(loop){
+    if (playbackState.has(loop.id)) playLoop(loop);
+  }
+  function applyFreeTempo(bars){
+    const loop = freeTakeLoop();
+    if (!loop) return;
+    const b = barsToBpm(bars, loop.duration);
+    if (b < 40 || b > 220) return;
+    loop.freeTake.bars = bars;
+    setFreeTakeTempo(loop, b);
+    setExactTempo(b);
+    persistLoops();
+    renderLoopList();
+    restartIfPlaying(loop);
+    renderFreeTempo();
+  }
+  function nudgeFreeTake(ms){
+    const loop = freeTakeLoop();
+    if (!loop) return;
+    const tr = loop.tracks.find(t => t.type === "audio" && t.playLenMs > 0);
+    const newLen = Math.max(200, loop.duration + ms);
+    if (newLen === loop.duration) return;
+    loop.duration = newLen;
+    if (tr){ tr.playLenMs = newLen; tr.durationMs = newLen; }
+    if (loop.freeTake.bars){
+      const b = barsToBpm(loop.freeTake.bars, newLen);
+      if (b >= 40 && b <= 220){ setFreeTakeTempo(loop, b); setExactTempo(b); }
+      else loop.freeTake.bars = null;
+    }
+    persistLoops();
+    renderLoopList();
+    restartIfPlaying(loop);
+    renderFreeTempo();
+  }
+  tempoModal.querySelectorAll("[data-nudge]").forEach(btn => {
+    btn.addEventListener("click", () => nudgeFreeTake(parseInt(btn.dataset.nudge, 10)));
+  });
+  function closeFreeTempo(){
+    const loop = freeTakeLoop();
+    if (loop){ loop.freeTake.pending = false; persistLoops(); renderLoopList(); }
+    tempoEdit = null;
+    tempoModal.style.display = "none";
+  }
+  document.getElementById("tempoDone").addEventListener("click", closeFreeTempo);
+  document.getElementById("tempoKeepFree").addEventListener("click", () => {
+    // No tempo from the take: put the slider back where it was and keep the
+    // loop's exact length, playing at its own speed.
+    const loop = freeTakeLoop();
+    if (loop && tempoEdit){
+      if (tempoEdit.prevExact) setExactTempo(tempoEdit.prevExact); else setExactTempo(tempoEdit.prevSlider);
+      loop.freeTake.bars = null;
+      setFreeTakeTempo(loop, currentBPM());
+      persistLoops();
+      restartIfPlaying(loop);
+    }
+    closeFreeTempo();
+  });
 
   saveLoopBtn.addEventListener("click", () => {
     if (!pendingDraft) return;
@@ -5074,16 +5287,18 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       const OfflineCtor = window.OfflineAudioContext || window.webkitOfflineAudioContext;
       if (!OfflineCtor) return false;
       const offlineCtx = new OfflineCtor(2, Math.ceil(lengthSec * sampleRate), sampleRate);
-      function schedule(buf, startMs, recordedBpm){
+      function schedule(buf, startMs, recordedBpm, clipStartMs, playLenMs){
         const src = offlineCtx.createBufferSource();
         src.buffer = buf;
         const rate = loop.bpm / (recordedBpm || loop.bpm);
         src.playbackRate.value = rate > 0 ? rate : 1;
         src.connect(offlineCtx.destination);
         const startSec = Math.max(0, ((startMs % loop.duration) + loop.duration) % loop.duration / 1000);
-        src.start(startSec);
+        const off = Math.max(0, (clipStartMs || 0) / 1000);
+        if (playLenMs > 0) src.start(startSec, off, playLenMs / 1000);
+        else src.start(startSec, off);
       }
-      schedule(existingBuf, existingTrack.startOffsetMs || 0, existingTrack.recordedBpm);
+      schedule(existingBuf, existingTrack.startOffsetMs || 0, existingTrack.recordedBpm, existingTrack.clipStartMs, existingTrack.playLenMs);
       schedule(newBuf, newStartOffsetMs, rawTrack.recordedBpm);
       const rendered = await offlineCtx.startRendering();
       const wavBlob = audioBufferToWavBlob(rendered);
@@ -5096,6 +5311,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       existingTrack.mergeHistory.push({
         clipId: existingTrack.clipId, recordedBpm: existingTrack.recordedBpm,
         durationMs: existingTrack.durationMs, startOffsetMs: existingTrack.startOffsetMs || 0,
+        clipStartMs: existingTrack.clipStartMs || 0, playLenMs: existingTrack.playLenMs || 0,
         take: { clipId: rawTrack.clipId, recordedBpm: rawTrack.recordedBpm,
                 durationMs: rawTrack.durationMs, startOffsetMs: newStartOffsetMs || 0 },
         mergedAt: Date.now()
@@ -5104,6 +5320,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       existingTrack.recordedBpm = loop.bpm;
       existingTrack.durationMs = loop.duration;
       existingTrack.startOffsetMs = 0;
+      delete existingTrack.clipStartMs; delete existingTrack.playLenMs;
       persistLoops();
       renderLoopList();
       return true;
@@ -5125,6 +5342,8 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     track.recordedBpm = prev.recordedBpm;
     track.durationMs = prev.durationMs;
     track.startOffsetMs = prev.startOffsetMs || 0;
+    if (prev.clipStartMs) track.clipStartMs = prev.clipStartMs; else delete track.clipStartMs;
+    if (prev.playLenMs) track.playLenMs = prev.playLenMs; else delete track.playLenMs;
     if (!track.mergeHistory.length) delete track.mergeHistory;
     if (prev.take && prev.take.clipId){
       const idx = loop.tracks.indexOf(track);
@@ -5149,8 +5368,14 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     const rate = currentBPM() / (track.recordedBpm || currentBPM());
     src.playbackRate.value = rate > 0 ? rate : 1;
     src.connect(trackDest || masterGain);
-    if (whenSeconds == null) src.start();
-    else src.start(Math.max(0, whenSeconds));
+    // clipStartMs skips the silence before a free take's first sound;
+    // playLenMs stops it at the loop point (both in the recording's own time).
+    const when = whenSeconds == null ? 0 : Math.max(0, whenSeconds);
+    const off = Math.max(0, (track.clipStartMs || 0) / 1000);
+    if (track.playLenMs > 0) src.start(when, off, track.playLenMs / 1000);
+    else if (off > 0) src.start(when, off);
+    else if (whenSeconds == null) src.start();
+    else src.start(when);
     voices.set(track.id + "::audio", { release: () => { try { src.stop(); } catch(e){} } });
   }
 
@@ -5506,7 +5731,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     }
     if (ok){
       parts.push("Length " + fmtTime(sec * 1000) + (segVal(exportEls.formatSeg) && !exportEls.loopReady.checked ? " + release tail" : ""));
-      parts.push(currentBPM() + " BPM");
+      parts.push(fmtBpm(currentBPM()) + " BPM");
       parts.push("A4 = " + refA + " Hz");
       parts.push(fmt === "mp3" ? "MP3 " + segVal(exportEls.qualitySeg) + " kbps" : "WAV 16-bit / 44.1 kHz");
     }
@@ -5713,7 +5938,10 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       toggle.title = "Play or stop this loop";
       toggle.addEventListener("click", () => {
         if (playbackState.has(loop.id)){ stopLoopPlayback(loop.id); renderLoopList(); }
-        else { playLoop(loop); }
+        else {
+          playLoop(loop);
+          if (loop.freeTake && loop.freeTake.pending) openFreeTempo(loop.id);
+        }
       });
       const info = document.createElement("div");
       info.className = "loop-info";
@@ -5722,7 +5950,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       const metaEl = document.createElement("div");
       metaEl.className = "loop-meta";
       const trackCount = loop.tracks.length;
-      metaEl.textContent = loop.bpm + " BPM · " + fmtTime(loop.duration) + " · " + trackCount + " track" + (trackCount === 1 ? "" : "s");
+      metaEl.textContent = fmtBpm(loop.bpm) + " BPM · " + fmtTime(loop.duration) + " · " + trackCount + " track" + (trackCount === 1 ? "" : "s");
       info.appendChild(nameEl); info.appendChild(metaEl);
       const loopMixKey = "loop:" + loop.id;
       const loopMixBtn = document.createElement("button");
@@ -5742,7 +5970,15 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       del.className = "loop-del"; del.textContent = "✕";
       del.title = "Delete loop";
       del.addEventListener("click", () => confirmDeleteLoop(loop.id));
-      header.appendChild(toggle); header.appendChild(info); header.appendChild(loopMixBtn); header.appendChild(exportBtn); header.appendChild(del);
+      header.appendChild(toggle); header.appendChild(info);
+      if (loop.freeTake){
+        const tempoBtn = document.createElement("button");
+        tempoBtn.className = "mixer-toggle"; tempoBtn.textContent = "♩";
+        tempoBtn.title = "Set this take's tempo from how many bars it holds";
+        tempoBtn.addEventListener("click", () => openFreeTempo(loop.id));
+        header.appendChild(tempoBtn);
+      }
+      header.appendChild(loopMixBtn); header.appendChild(exportBtn); header.appendChild(del);
       wrap.appendChild(header);
 
       if (openMixerPanels.has(loopMixKey)){
