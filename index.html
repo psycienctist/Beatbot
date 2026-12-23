@@ -4100,7 +4100,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   function deleteTrack(loopId, trackId){
     const loop = loops.find(l => l.id === loopId);
     if (!loop) return;
-    if (loop.tracks.length <= 1){ deleteLoop(loopId); return; }
+    if (loop.tracks.length <= 1){ confirmDeleteLoop(loopId); return; }
     const idx = loop.tracks.findIndex(t => t.id === trackId);
     if (idx < 0) return;
     const removed = loop.tracks[idx];
@@ -5401,6 +5401,13 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     renderLoopList();
   }
 
+  // Same confirm-then-Undo flow as deleting a saved song.
+  function confirmDeleteLoop(loopId){
+    const loop = loops.find(l => l.id === loopId);
+    if (!loop) return;
+    askConfirm('Delete the loop "' + loop.name + '"? You can bring it back with Undo.', () => deleteLoop(loopId), "Delete loop");
+  }
+
   function renderLoopList(){
     loopListEl.innerHTML = "";
     emptyNote.style.display = loops.length === 0 ? "block" : "none";
@@ -5447,7 +5454,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       const del = document.createElement("button");
       del.className = "loop-del"; del.textContent = "✕";
       del.title = "Delete loop";
-      del.addEventListener("click", () => deleteLoop(loop.id));
+      del.addEventListener("click", () => confirmDeleteLoop(loop.id));
       header.appendChild(toggle); header.appendChild(info); header.appendChild(loopMixBtn); header.appendChild(exportBtn); header.appendChild(del);
       wrap.appendChild(header);
 
