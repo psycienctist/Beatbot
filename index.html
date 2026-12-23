@@ -829,7 +829,7 @@
         <button class="tuning-quick" data-tune="432">432</button>
         <button class="tuning-quick" data-tune="440">440</button>
       </div>
-      <label class="metro-toggle" data-help="Plays a click track during count-in and recording."><input type="checkbox" id="metroToggle" checked> Metronome while recording</label>
+      <label class="metro-toggle" data-help="Plays a click track during count-in and recording. On for the first take; turns off by itself once you have a loop, so later takes play along to your loop instead. Tick it to keep the click on."><input type="checkbox" id="metroToggle" checked> Metronome while recording</label>
       <label class="metro-toggle" data-help="Snaps your recorded hits to the nearest grid line when you stop. Off keeps your timing exactly as played."><input type="checkbox" id="quantizeToggle"> Quantize</label>
       <div class="tempo-controls" data-help="Quantize grid size: quarter, eighth, or sixteenth notes.">
         <span>Grid</span>
@@ -5530,7 +5530,19 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     askConfirm('Delete the loop "' + loop.name + '"? You can bring it back with Undo.', () => deleteLoop(loopId), "Delete loop");
   }
 
+  // Metronome default: on for the first take (usually drums), off once a loop
+  // exists. Turning it back on by hand keeps it on for later takes; it comes
+  // back on by itself when the song is empty again.
+  let metroLoopCount = null;
+  function syncMetronomeDefault(){
+    const n = loops.length;
+    if (n > 0 && !metroLoopCount) metroToggle.checked = false;
+    else if (n === 0 && metroLoopCount > 0) metroToggle.checked = true;
+    metroLoopCount = n;
+  }
+
   function renderLoopList(){
+    syncMetronomeDefault();
     loopListEl.innerHTML = "";
     emptyNote.style.display = loops.length === 0 ? "block" : "none";
     const badge = document.getElementById("loopsCountBadge");
