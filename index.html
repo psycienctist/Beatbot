@@ -821,7 +821,7 @@
 
   <div class="zone zone-bottomleft" id="zoneBottomLeft">
     <button class="settings-toggle" id="transportSettingsToggle" data-help="Recording settings — tempo, bar length, metronome, and mic-input options that apply to your next recording.">⚙</button>
-    <button class="rec-btn" id="recBtn" data-help="Record — the first take gets a 4-beat count-in. A first mic take with Length on Free starts at once with no click: when you stop, you pick how many bars you played and the tempo is set from the take. Once a loop exists, Record arms and starts on your first note (mic takes start at once), in time with the playing loop. Tap again to stop.">
+    <button class="rec-btn" id="recBtn" data-help="Record — the first take gets a 4-beat count-in. A first mic take with Length on Free also gets the count-in, then records with no click: when you stop, you pick how many bars you played and the tempo is set from the take. Once a loop exists, Record arms and starts on your first note (mic takes start at once), in time with the playing loop. Tap again to stop.">
       <span class="dot"></span><span id="recBtnLabel">Record</span>
     </button>
     <span class="elapsed" id="elapsed">0:00</span>
@@ -4538,12 +4538,14 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   let isCountingIn = false;
   let countInTimeouts = [];
   let recordFixedLengthMs = null;
-  // First take with Mic on and Length on Free: no count-in, no click; the
-  // take's own length sets the tempo once you say how many bars it held.
+  // First take with Mic on and Length on Free: 4-beat count-in (audible, it
+  // ends before capture starts), no click during the take; the take's own
+  // length sets the tempo once you say how many bars it held.
   let freeTempoTake = false;
 
   function cancelCountIn(){
     isCountingIn = false;
+    freeTempoTake = false;
     countInTimeouts.forEach(clearTimeout);
     countInTimeouts = [];
     recBtn.classList.remove("recording");
@@ -4700,10 +4702,12 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       }
       freeTempoTake = false;
       if (loops.length === 0 && micToggle.checked && lengthSelect.value === "free"){
-        // First mic take on Free: starts now, silently. Its length sets the tempo.
+        // First mic take on Free: four-beat count-in you can hear, then the
+        // speakers mute as capture starts, so no click lands in the take.
+        // No click during the take; its length sets the tempo.
         freeTempoTake = true;
-        elapsedEl.textContent = "0:00";
-        beginActualRecording();
+        setSpeakerConnected(true);
+        startCountIn();
       } else if (loops.length === 0){
         // First take: four-beat count-in.
         startCountIn();
