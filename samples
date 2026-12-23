@@ -1,0 +1,5 @@
+mkdir -p assets/audio
+# Put your .wav file in assets/audio/
+git add assets/audio/your-file.wav
+git commit -m "Add audio file"
+git push
