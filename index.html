@@ -627,7 +627,41 @@
   body.tab-mix #mixView { display: flex !important; }
   body.tab-synths .inst-btn[data-id="drums"] { display: none; }
   body.tab-drums #instrumentRow { display: none; }
+  #mixView { display: none; flex-direction: column; gap: 8px; overflow-y: auto; min-height: 0; padding: 2px; grid-area: mix; }
   body.tab-loops #appShell { grid-template-areas: "topleft rightcol rightcol" "bottomleft rightcol rightcol"; }
+  body.tab-mix #appShell { grid-template-areas: "topleft mix mix" "bottomleft mix mix"; }
+  /* Mix tab: channel strips with vertical faders, four strips per bank. */
+  .mix-bank { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.74rem; color: var(--sub); }
+  .mix-bank button { min-width: 48px; height: 36px; border-radius: 10px; border: 1px solid var(--key-white-edge); background: var(--card); color: var(--ink); font-size: 1rem; cursor: pointer; }
+  .mix-bank button:disabled { opacity: 0.35; cursor: default; }
+  .mix-strips { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .mix-strip { --chan: #777; background: var(--card); border: 1px solid var(--key-white-edge); border-top: 5px solid var(--chan); border-radius: 10px;
+    padding: 5px 3px 6px; display: flex; flex-direction: column; align-items: stretch; gap: 5px; min-width: 0; }
+  .mix-strip.master { background: var(--bg); }
+  .mix-strip-head { text-align: center; min-height: 52px; }
+  .mix-emoji { display: block; font-size: 1rem; line-height: 1.2; }
+  .mix-name { font-size: 0.64rem; font-weight: 700; line-height: 1.2; color: var(--ink); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
+  .mix-sub { font-size: 0.56rem; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mix-mute { height: 30px; border-radius: 8px; border: 1px solid var(--key-white-edge); background: var(--bg); color: var(--ink); font-size: 0.85rem; cursor: pointer; padding: 0; }
+  .mix-mute.on { background: var(--danger); border-color: var(--danger); }
+  .mix-tag { height: 30px; display: flex; align-items: center; justify-content: center; font-size: 0.56rem; font-weight: 700; letter-spacing: 0.04em; color: var(--sub); }
+  .mix-strip.muted .vf-rail { opacity: 0.45; }
+  .mix-eq, .mix-main { display: flex; gap: 2px; align-items: flex-end; }
+  .vf { display: flex; flex-direction: column; align-items: center; gap: 2px; flex: 1 1 0; min-width: 0; }
+  .vf-big { flex: 2 1 0; }
+  .vf-lab { font-size: 0.56rem; font-weight: 600; color: var(--sub); }
+  .vf-val { font-size: 0.56rem; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .vf-rail { position: relative; width: 100%; height: 96px; touch-action: none; cursor: ns-resize; outline: none;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+  .vf-big .vf-rail { height: 200px; }
+  .vf-groove { position: absolute; left: 50%; top: 9px; bottom: 9px; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--key-white-edge); }
+  .vf-zero { position: absolute; left: 50%; top: 50%; width: 14px; height: 1px; margin-left: -7px; background: var(--sub); }
+  .vf-fill { position: absolute; left: 50%; bottom: 9px; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--chan, var(--accent)); }
+  .vf-cap { position: absolute; left: 50%; width: 22px; height: 18px; margin-left: -11px; border-radius: 5px; background: var(--key-white);
+    border: 1px solid var(--sub); box-shadow: 0 1px 3px var(--shadow); box-sizing: border-box; }
+  .vf-big .vf-cap { width: 36px; height: 22px; margin-left: -18px; }
+  .vf-big .vf-cap::after { content: ""; position: absolute; left: 4px; right: 4px; top: 50%; height: 2px; margin-top: -1px; background: var(--chan, var(--accent)); }
+  .vf-rail:focus-visible .vf-cap, .vf.drag .vf-cap { border-color: var(--accent); border-width: 2px; }
   @media (orientation: portrait) {
     #mixView { order: 3; flex-shrink: 0; }
     body.tab-loops .zone-loops { max-height: none; flex: 1 1 auto; min-height: 55vh; }
@@ -774,6 +808,8 @@
       <button class="btn ghost" id="discardLoopBtn">Discard</button>
     </div>
   </div>
+
+  <div id="mixView"></div>
 
   <div class="zone zone-rightcol" id="zoneRightCol">
     <div class="zone-sound-controls" id="zoneSoundControls">
@@ -3255,6 +3291,153 @@
   }
   document.querySelectorAll(".tab-btn").forEach(b => b.addEventListener("click", () => setTab(b.dataset.tab)));
 
+  // Mix tab: every loop and track with volume, pan and EQ visible at once.
+  function mixHandler(loop, track){
+    return (kind, value) => {
+      const o = track || loop;
+      if (kind === "low" || kind === "mid" || kind === "high"){ o.eq = o.eq || {low:0, mid:0, high:0}; o.eq[kind] = value; }
+      else if (kind === "volume") o.volume = value;
+      else if (kind === "pan") o.pan = value;
+      persistLoops();
+      applyLiveMixerUpdate(loop.id, track ? track.id : null, kind, value);
+    };
+  }
+  // A vertical fader built from plain elements, so it works the same on every phone.
+  // Drag up or down anywhere on its column (relative, so touching it never jumps the value);
+  // the column has touch-action: none, so dragging a fader never scrolls the page.
+  function makeVFader(o){
+    const wrap = document.createElement("div"); wrap.className = "vf" + (o.big ? " vf-big" : "");
+    const lab = document.createElement("span"); lab.className = "vf-lab"; lab.textContent = o.label;
+    const rail = document.createElement("div"); rail.className = "vf-rail"; rail.tabIndex = 0;
+    rail.setAttribute("role", "slider"); rail.setAttribute("aria-orientation", "vertical");
+    rail.setAttribute("aria-label", o.aria || o.label);
+    rail.setAttribute("aria-valuemin", o.min); rail.setAttribute("aria-valuemax", o.max);
+    rail.dataset.kind = o.kind;
+    const groove = document.createElement("div"); groove.className = "vf-groove"; rail.appendChild(groove);
+    let fill = null;
+    if (o.min < 0){ const z = document.createElement("div"); z.className = "vf-zero"; rail.appendChild(z); }
+    else { fill = document.createElement("div"); fill.className = "vf-fill"; rail.appendChild(fill); }
+    const cap = document.createElement("div"); cap.className = "vf-cap"; rail.appendChild(cap);
+    const val = document.createElement("span"); val.className = "vf-val";
+    const capH = o.big ? 22 : 18;
+    let v = o.value;
+    function draw(){
+      const f = (v - o.min) / (o.max - o.min);
+      cap.style.bottom = "calc(" + f + " * (100% - " + capH + "px))";
+      if (fill) fill.style.height = "calc(" + f + " * (100% - 18px))";
+      val.textContent = o.fmt(v);
+      rail.setAttribute("aria-valuenow", v); rail.setAttribute("aria-valuetext", o.fmt(v));
+    }
+    function set(nv){
+      nv = Math.round(nv / o.step) * o.step;
+      nv = Math.min(o.max, Math.max(o.min, parseFloat(nv.toFixed(4))));
+      if (nv === v) return;
+      v = nv; draw(); o.onInput(v);
+    }
+    let drag = null;
+    rail.addEventListener("pointerdown", e => {
+      e.preventDefault();
+      try { rail.setPointerCapture(e.pointerId); } catch(err){}
+      drag = { id: e.pointerId, y: e.clientY, v, span: Math.max(40, rail.clientHeight - capH) };
+      wrap.classList.add("drag");
+    });
+    rail.addEventListener("pointermove", e => {
+      if (!drag || e.pointerId !== drag.id) return;
+      e.preventDefault();
+      set(drag.v + (drag.y - e.clientY) / drag.span * (o.max - o.min));
+    });
+    const end = e => { if (drag && e.pointerId === drag.id){ drag = null; wrap.classList.remove("drag"); } };
+    rail.addEventListener("pointerup", end); rail.addEventListener("pointercancel", end);
+    rail.addEventListener("touchstart", e => e.preventDefault(), { passive: false });
+    rail.addEventListener("keydown", e => {
+      const k = e.key;
+      if (k === "ArrowUp" || k === "ArrowRight"){ set(v + o.step); e.preventDefault(); }
+      else if (k === "ArrowDown" || k === "ArrowLeft"){ set(v - o.step); e.preventDefault(); }
+    });
+    draw();
+    wrap.appendChild(lab); wrap.appendChild(rail); wrap.appendChild(val);
+    return wrap;
+  }
+
+  const MIX_PER_BANK = 4;
+  let mixBank = 0;
+  const MIX_LOOKS = {
+    drums: ["🥁", "#c98a1b"], piano: ["🎹", "#3d6fb5"], classical: ["🎼", "#6b4fa0"],
+    lead: ["🎛️", "#2d8f6a"], pad: ["🌫️", "#3a9bb0"], grime: ["🎸", "#8a3f8f"], audio: ["🎤", "#b5482d"],
+  };
+  function mixStrip(loop, track){
+    const o = track || loop;
+    const look = track ? (MIX_LOOKS[track.type === "audio" ? "audio" : track.instrument] || ["🎵", "#777"]) : ["🔁", "#555"];
+    const strip = document.createElement("div");
+    strip.className = "mix-strip" + (track ? "" : " master") + (track && track.muted ? " muted" : "");
+    strip.style.setProperty("--chan", look[1]);
+    const head = document.createElement("div"); head.className = "mix-strip-head";
+    const em = document.createElement("span"); em.className = "mix-emoji"; em.textContent = look[0];
+    const nm = document.createElement("span"); nm.className = "mix-name";
+    nm.textContent = track ? trackLabel(track).replace(/^🎤\s*/, "") : loop.name;
+    const sub = document.createElement("div"); sub.className = "mix-sub";
+    sub.textContent = track ? loop.name : "Loop master";
+    head.appendChild(em); head.appendChild(nm); head.appendChild(sub);
+    strip.appendChild(head);
+    if (track){
+      const mute = document.createElement("button");
+      mute.className = "mix-mute" + (track.muted ? " on" : "");
+      mute.textContent = track.muted ? "🔇" : "🔊";
+      mute.title = track.muted ? "Unmute this track" : "Mute this track";
+      mute.addEventListener("click", () => { track.muted = !track.muted; persistLoops(); renderLoopList(); });
+      strip.appendChild(mute);
+    } else {
+      const tag = document.createElement("div"); tag.className = "mix-tag"; tag.textContent = "LOOP";
+      strip.appendChild(tag);
+    }
+    const onChange = mixHandler(loop, track);
+    const who = (track ? nm.textContent : loop.name) + " ";
+    const eq = o.eq || {low:0, mid:0, high:0};
+    const eqRow = document.createElement("div"); eqRow.className = "mix-eq";
+    [["low", "Low"], ["mid", "Mid"], ["high", "High"]].forEach(([k, l]) => {
+      eqRow.appendChild(makeVFader({ kind: k, label: l, aria: who + l + " EQ", min: -12, max: 12, step: 1, value: eq[k] || 0,
+        fmt: x => fmtMixerVal(k, x), onInput: x => onChange(k, x) }));
+    });
+    strip.appendChild(eqRow);
+    const main = document.createElement("div"); main.className = "mix-main";
+    main.appendChild(makeVFader({ kind: "pan", label: "Pan", aria: who + "pan", min: -1, max: 1, step: 0.05, value: o.pan || 0,
+      fmt: x => fmtMixerVal("pan", x), onInput: x => onChange("pan", x) }));
+    main.appendChild(makeVFader({ kind: "volume", label: "Vol", aria: who + "volume", big: true, min: 0, max: 1.5, step: 0.01,
+      value: o.volume != null ? o.volume : 1, fmt: x => fmtMixerVal("volume", x), onInput: x => onChange("volume", x) }));
+    strip.appendChild(main);
+    return strip;
+  }
+  function renderMixView(){
+    const box = document.getElementById("mixView");
+    box.innerHTML = "";
+    if (!loops.length){
+      box.innerHTML = '<div class="song-empty">No loops yet — record something, then come back here to mix it.</div>';
+      return;
+    }
+    const chans = [];
+    loops.forEach(loop => { chans.push([loop, null]); loop.tracks.forEach(t => chans.push([loop, t])); });
+    const banks = Math.ceil(chans.length / MIX_PER_BANK);
+    mixBank = Math.min(Math.max(0, mixBank), banks - 1);
+    const first = mixBank * MIX_PER_BANK;
+    const shown = chans.slice(first, first + MIX_PER_BANK);
+    if (banks > 1){
+      const nav = document.createElement("div"); nav.className = "mix-bank";
+      const prev = document.createElement("button"); prev.textContent = "◀"; prev.title = "Previous four channels";
+      const next = document.createElement("button"); next.textContent = "▶"; next.title = "Next four channels";
+      prev.disabled = mixBank === 0; next.disabled = mixBank === banks - 1;
+      prev.addEventListener("click", () => { mixBank--; renderMixView(); });
+      next.addEventListener("click", () => { mixBank++; renderMixView(); });
+      const lab = document.createElement("span");
+      lab.textContent = "Channels " + (first + 1) + "–" + (first + shown.length) + " of " + chans.length;
+      nav.appendChild(prev); nav.appendChild(lab); nav.appendChild(next);
+      box.appendChild(nav);
+    }
+    const row = document.createElement("div"); row.className = "mix-strips";
+    shown.forEach(([loop, track]) => row.appendChild(mixStrip(loop, track)));
+    box.appendChild(row);
+  }
+
+
   // ---------- Help Mode ----------
   // Tap the ❓ button to enter a mode where tapping any control shows a
   // description overlay instead of performing the control's normal action.
@@ -4410,6 +4593,7 @@
     });
     renderGridTargetOptions();
     renderMicTargetOptions();
+    try { if (currentTab === "mix") renderMixView(); } catch(e){}
   }
 
   // ---------- Editable step grid ----------
