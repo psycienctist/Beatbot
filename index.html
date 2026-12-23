@@ -597,6 +597,16 @@
   .tuner-quick { border: 1px solid var(--key-white-edge); background: var(--card); color: var(--ink); border-radius: 10px; padding: 8px 18px; font-size: 0.9rem; cursor: pointer; }
   .tuner-quick.active { background: var(--accent); color: #fff; border-color: var(--accent); }
   #tunerStatus { font-size: 0.74rem; color: var(--sub); margin-top: 12px; min-height: 1.2em; }
+  .tuning-input { width:58px; font-size:0.76rem; padding:2px 4px; }
+  .tuning-quick { border:1px solid var(--key-white-edge); background:var(--card); color:var(--ink); border-radius:7px; font-size:0.7rem; padding:3px 7px; cursor:pointer; }
+  .tuning-quick.active { background:var(--accent); color:#fff; border-color:var(--accent); }
+
+  /* ---------- Tuning badge ---------- */
+  #tuneBadge { position: fixed; top: 8px; right: 44px; z-index: 700; height: 26px; padding: 0 10px; border-radius: 13px;
+    border: 1px solid var(--key-white-edge); background: var(--card); color: var(--sub); font-size: 0.72rem; font-weight: 600; cursor: pointer; }
+  #tuneBadge.off440 { background: var(--accent); color: #fff; border-color: var(--accent); }
+  #appShell { padding-top: 34px; }
+  .stage-bar { padding-top: 36px; }
 
   /* ---------- Tabs ---------- */
   #tabBar { position: fixed; left: 4px; top: 184px; width: 42px; z-index: 460; display: flex; flex-direction: column; gap: 4px; }
@@ -672,6 +682,7 @@
 <body>
 
 <div id="bendBar" data-help="Pitch bend — drag up or down while you play. It springs back to centre when you let go."><div id="bendTrack"><div id="bendThumb"></div></div></div>
+<button id="tuneBadge" title="Tuning reference for the whole app — tap to open the tuner">A = 440 Hz</button>
 <div id="tabBar">
   <button class="tab-btn" data-tab="synths" data-help="Synths tab — the instrument and preset picker, the five-octave keyboard, the pitch wheel, and the keys lock."><span>🎹</span><b>Synths</b></button>
   <button class="tab-btn" data-tab="drums" data-help="Drums tab — the eight drum pads and the kit switcher."><span>🥁</span><b>Drums</b></button>
@@ -770,6 +781,13 @@
           <option value="4" selected>4 bars</option>
           <option value="8">8 bars</option>
         </select>
+      </div>
+      <div class="tempo-controls" data-help="Tuning reference for A4. Every instrument, drum, loop playback and export follows it (e.g. 432 Hz). Saved as your default — the Tuner uses the same setting.">
+        <span>Tuning A4</span>
+        <input type="number" class="tuning-input" id="tuningInput" min="415" max="466" step="1" value="440">
+        <span>Hz</span>
+        <button class="tuning-quick" data-tune="432">432</button>
+        <button class="tuning-quick" data-tune="440">440</button>
       </div>
       <label class="metro-toggle" data-help="Plays a click track during count-in and recording."><input type="checkbox" id="metroToggle" checked> Metronome while recording</label>
       <label class="metro-toggle" data-help="Snaps your recorded hits to the nearest grid line when you stop. Off keeps your timing exactly as played."><input type="checkbox" id="quantizeToggle"> Quantize</label>
@@ -905,7 +923,7 @@
     <div id="tunerMeter" data-help="Tuning meter — the needle shows how many cents sharp or flat you are. It turns green when you're within 5 cents."><div id="tunerZone"></div><div id="tunerNeedle"></div></div>
     <div id="tunerHint"></div>
     <div id="tunerStrings" data-help="Guitar strings. Tap one to hear its reference tone. The one you're playing lights up."></div>
-    <div class="tuner-ref" data-help="Your reference pitch for A4. Whatever you set is saved as your default.">
+    <div class="tuner-ref" data-help="Your reference pitch for A4. Whatever you set is saved as your default, and every instrument, loop and export in the app is tuned to it.">
       <span>A4 =</span><button class="stage-mini" id="refDown">−</button><strong id="refVal">440</strong><span>Hz</span><button class="stage-mini" id="refUp">+</button>
     </div>
     <input type="range" id="refSlider" min="415" max="466" step="1" value="440">
@@ -958,6 +976,27 @@
   const CUSTOM_PRESET_IDX = 5;
 
   let audioCtx = null, masterGain = null, compressor = null, streamDest = null;
+  // ---------- Global tuning reference (A4) ----------
+  // Notes are stored at standard 440 Hz pitch so saved loops stay compatible;
+  // every sound is shifted by refA/440 when it is actually played or rendered.
+  let refA = 440, refFromLS = false;
+  try { const r = parseFloat(localStorage.getItem("web_instrument_ref_pitch")); if (r >= 415 && r <= 466){ refA = r; refFromLS = true; } } catch(e){}
+  // Second copy of the reference pitch in IndexedDB, so clearing one store can't silently reset the tuning.
+  function prefsDb(){
+    return new Promise((res, rej) => {
+      const r = indexedDB.open("web_instrument_prefs_v1", 1);
+      r.onupgradeneeded = () => r.result.createObjectStore("p");
+      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+    });
+  }
+  async function idbSetPref(k, v){ try { const db = await prefsDb(); db.transaction("p", "readwrite").objectStore("p").put(v, k); } catch(e){} }
+  async function idbGetPref(k){
+    try {
+      const db = await prefsDb();
+      return await new Promise(res => { const q = db.transaction("p").objectStore("p").get(k); q.onsuccess = () => res(q.result); q.onerror = () => res(undefined); });
+    } catch(e){ return undefined; }
+  }
+  function tuneRatio(){ return refA / 440; }
   // Voice-building code (startVoice, drum kit builders, etc.) connects its
   // output to currentDest() rather than a hardcoded node, so a single
   // synchronous swap of activeDest routes a voice through a track's own
@@ -1352,9 +1391,10 @@
   // ---------- Generic percussion synthesis ----------
   function genTone(o){
     const t0 = o.t0 !== undefined ? o.t0 : audioNow();
+    const tr = tuneRatio();
     const osc = audioCtx.createOscillator(); osc.type = o.wave || "sine";
-    osc.frequency.setValueAtTime(o.freq, t0);
-    if (o.pitchTo){ osc.frequency.exponentialRampToValueAtTime(o.pitchTo, t0 + o.decay*0.5); }
+    osc.frequency.setValueAtTime(o.freq * tr, t0);
+    if (o.pitchTo){ osc.frequency.exponentialRampToValueAtTime(o.pitchTo * tr, t0 + o.decay*0.5); }
     const g = audioCtx.createGain();
     g.gain.setValueAtTime(o.gain !== undefined ? o.gain : 0.7, t0);
     g.gain.exponentialRampToValueAtTime(0.001, t0 + o.decay);
@@ -1380,8 +1420,8 @@
   function genKickLike(o){
     const t0 = o.t0 !== undefined ? o.t0 : audioNow();
     const osc = audioCtx.createOscillator(); osc.type = "sine";
-    osc.frequency.setValueAtTime(o.freqStart, t0);
-    osc.frequency.exponentialRampToValueAtTime(o.freqEnd, t0 + o.decay*0.4);
+    osc.frequency.setValueAtTime(o.freqStart * tuneRatio(), t0);
+    osc.frequency.exponentialRampToValueAtTime(o.freqEnd * tuneRatio(), t0 + o.decay*0.4);
     const g = audioCtx.createGain();
     g.gain.setValueAtTime(o.gain !== undefined ? o.gain : 1, t0);
     g.gain.exponentialRampToValueAtTime(0.001, t0 + o.decay);
@@ -1395,7 +1435,7 @@
     const ng = audioCtx.createGain();
     ng.gain.setValueAtTime(1, t0); ng.gain.exponentialRampToValueAtTime(0.001, t0 + o.noiseDecay);
     noise.connect(nf); nf.connect(ng); ng.connect(currentDest()); noise.start(t0);
-    const osc = audioCtx.createOscillator(); osc.type = "triangle"; osc.frequency.value = o.toneFreq;
+    const osc = audioCtx.createOscillator(); osc.type = "triangle"; osc.frequency.value = o.toneFreq * tuneRatio();
     const og = audioCtx.createGain();
     og.gain.setValueAtTime(0.7, t0); og.gain.exponentialRampToValueAtTime(0.001, t0 + o.toneDecay);
     osc.connect(og); og.connect(currentDest()); osc.start(t0); osc.stop(t0 + o.toneDecay + 0.05);
@@ -1412,7 +1452,7 @@
   // Metallic cymbal/hat voice: six inharmonic square oscillators through band+high-pass.
   function genMetal(o){
     const t0 = o.t0 !== undefined ? o.t0 : audioNow();
-    const base = o.base || 100;
+    const base = (o.base || 100) * tuneRatio();
     const ratios = o.ratios || [2, 3, 4.16, 5.43, 6.79, 8.21];
     const bp = audioCtx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = o.bp || 10000; bp.Q.value = o.q || 0.8;
     const hp = audioCtx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = o.hp || 7000;
@@ -1842,6 +1882,7 @@
 
   function startVoice(instrument, freq, presetIdx){
     presetIdx = presetIdx || 0;
+    freq = freq * tuneRatio();
     if (instrument === "piano" || instrument === "classical"){
       const oscList = playToneOneShot(freq, instrument, presetIdx);
       return { oneShot:true, setBend: makeBender(oscList) };
@@ -2435,8 +2476,11 @@
   viewKitBtn.addEventListener("click", () => setDrumLayoutPref("kit"));
 
   // ---------- In-app confirmation ----------
-  function askConfirm(msg, cb){
-    confirmText.textContent = msg; confirmCb = cb; confirmModal.style.display = "flex";
+  function askConfirm(msg, cb, yesLabel, noLabel){
+    confirmText.textContent = msg; confirmCb = cb;
+    document.getElementById("confirmYes").textContent = yesLabel || "Delete";
+    document.getElementById("confirmNo").textContent = noLabel || "Cancel";
+    confirmModal.style.display = "flex";
   }
   document.getElementById("confirmYes").addEventListener("click", () => {
     confirmModal.style.display = "none"; const cb = confirmCb; confirmCb = null; if (cb) cb();
@@ -2540,8 +2584,6 @@
   const tunerOverlay = document.getElementById("tunerOverlay");
   const GUITAR_STRINGS = [{n:"E2",m:40},{n:"A2",m:45},{n:"D3",m:50},{n:"G3",m:55},{n:"B3",m:59},{n:"E4",m:64}];
   const NOTE_LABELS = ["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"];
-  let refA = 440;
-  try { const r = parseFloat(localStorage.getItem("web_instrument_ref_pitch")); if (r >= 415 && r <= 466) refA = r; } catch(e){}
   let tunerMode = "guitar", tunerStream = null, tunerSrc = null, tunerAnalyser = null, tunerTimer = null, tunerBuf = null;
   let tunerRecent = [], tunerLastGood = 0;
   const midiToHz = (m) => refA * Math.pow(2, (m - 69) / 12);
@@ -2593,12 +2635,25 @@
     o.connect(g); g.connect(masterGain);
     o.start(t); o.stop(t + 2.3);
   }
-  function setRefA(v){
+  function updateTuneBadge(){
+    const b = document.getElementById("tuneBadge");
+    if (!b) return;
+    b.textContent = "A = " + refA + " Hz";
+    b.classList.toggle("off440", refA !== 440);
+  }
+  function setRefA(v, noPersist){
     refA = Math.max(415, Math.min(466, Math.round(v)));
-    try { localStorage.setItem("web_instrument_ref_pitch", String(refA)); } catch(e){}
+    if (!noPersist){
+      try { localStorage.setItem("web_instrument_ref_pitch", String(refA)); } catch(e){}
+      idbSetPref("refA", refA);
+    }
+    updateTuneBadge();
     document.getElementById("refVal").textContent = refA;
     document.getElementById("refSlider").value = refA;
     document.querySelectorAll(".tuner-quick").forEach(b => b.classList.toggle("active", parseInt(b.dataset.ref, 10) === refA));
+    const ti = document.getElementById("tuningInput");
+    if (ti && document.activeElement !== ti) ti.value = refA;
+    document.querySelectorAll(".tuning-quick").forEach(b => b.classList.toggle("active", parseInt(b.dataset.tune, 10) === refA));
     renderTunerStrings();
   }
   function setTunerMode(m){
@@ -2694,7 +2749,21 @@
   document.getElementById("refUp").addEventListener("click", () => setRefA(refA + 1));
   document.getElementById("refSlider").addEventListener("input", (e) => setRefA(parseFloat(e.target.value)));
   document.querySelectorAll(".tuner-quick").forEach(b => b.addEventListener("click", () => setRefA(parseInt(b.dataset.ref, 10))));
-  setRefA(refA);
+  document.querySelectorAll(".tuning-quick").forEach(b => b.addEventListener("click", () => setRefA(parseInt(b.dataset.tune, 10))));
+  (function(){
+    const ti = document.getElementById("tuningInput");
+    if (!ti) return;
+    ti.addEventListener("change", () => { const v = parseFloat(ti.value); if (isFinite(v)) setRefA(v); ti.value = refA; });
+    ti.addEventListener("blur", () => { ti.value = refA; });
+  })();
+  setRefA(refA, true);
+  document.getElementById("tuneBadge").addEventListener("click", openTuner);
+  // If the browser lost its first copy, restore from the second; otherwise keep both in step.
+  idbGetPref("refA").then(v => {
+    const ok = v >= 415 && v <= 466;
+    if (!refFromLS && ok) setRefA(v);
+    else if (refFromLS && (!ok || v !== refA)) idbSetPref("refA", refA);
+  });
 
   function openToneMenu(padIdx){
     const kitKey = drumKitKey(currentPresets.drums);
@@ -2920,10 +2989,11 @@
     if (idx >= 0){
       projects[idx].loops = snapshot;
       projects[idx].savedAt = Date.now();
+      projects[idx].refA = refA;
     } else {
       const id = "song_" + Date.now() + "_" + Math.floor(Math.random()*1000);
       const stamp = new Date().toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-      projects.push({ id, name: "Session " + stamp, loops: snapshot, savedAt: Date.now() });
+      projects.push({ id, name: "Session " + stamp, loops: snapshot, savedAt: Date.now(), refA });
       setCurrentProject(id);
     }
     persistProjects(projects);
@@ -2970,6 +3040,10 @@
         persistLoops();
         renderLoopList();
         songsPanel.style.display = "none";
+        if (p.refA && p.refA !== refA){
+          setTimeout(() => askConfirm("This song was made at A = " + p.refA + " Hz, but the app is set to " + refA + " Hz. Switch to " + p.refA + " Hz so everything plays in tune together?",
+            () => setRefA(p.refA), "Switch to " + p.refA + " Hz", "Keep " + refA + " Hz"), 60);
+        }
       });
       const del = document.createElement("button");
       del.textContent = "✕"; del.title = "Delete this saved song";
@@ -2999,10 +3073,10 @@
     const existingIdx = currentProjectId ? projects.findIndex(p => p.id === currentProjectId) : -1;
     const snapshot = JSON.parse(JSON.stringify(loops));
     if (existingIdx >= 0){
-      projects[existingIdx] = { id: currentProjectId, name, loops: snapshot, savedAt: Date.now() };
+      projects[existingIdx] = { id: currentProjectId, name, loops: snapshot, savedAt: Date.now(), refA };
     } else {
       setCurrentProject("song_" + Date.now() + "_" + Math.floor(Math.random()*1000));
-      projects.push({ id: currentProjectId, name, loops: snapshot, savedAt: Date.now() });
+      projects.push({ id: currentProjectId, name, loops: snapshot, savedAt: Date.now(), refA });
     }
     persistProjects(projects);
     renderSongsList();
