@@ -4509,7 +4509,9 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
 
   // Renders existingTrack's audio + the just-recorded rawTrack's audio together,
   // each at its correct position/speed within one full loop cycle, into a single
-  // new clip — then that clip replaces existingTrack's audio (old clips are freed).
+  // new clip, which becomes existingTrack's audio. The original take and the
+  // new take are both kept (in track.mergeHistory and IndexedDB), so a merge
+  // can always be undone with the ↶ button and no recorded audio is lost.
   async function mergeAudioIntoTrack(loop, existingTrack, rawTrack, newStartOffsetMs){
     ensureAudio();
     try {
@@ -4537,9 +4539,16 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       const mergedClipId = "clip_" + Date.now() + "_" + Math.floor(Math.random()*1000);
       await saveClipBlob(mergedClipId, wavBlob);
       audioBufferCache.set(mergedClipId, rendered);
-      // free the superseded clips
-      audioBufferCache.delete(existingTrack.clipId); deleteClipBlob(existingTrack.clipId);
-      audioBufferCache.delete(rawTrack.clipId); deleteClipBlob(rawTrack.clipId);
+      // Keep the originals: record what the track was before this merge, and
+      // the new take on its own, so "Unmerge" can bring both back exactly.
+      existingTrack.mergeHistory = existingTrack.mergeHistory || [];
+      existingTrack.mergeHistory.push({
+        clipId: existingTrack.clipId, recordedBpm: existingTrack.recordedBpm,
+        durationMs: existingTrack.durationMs, startOffsetMs: existingTrack.startOffsetMs || 0,
+        take: { clipId: rawTrack.clipId, recordedBpm: rawTrack.recordedBpm,
+                durationMs: rawTrack.durationMs, startOffsetMs: newStartOffsetMs || 0 },
+        mergedAt: Date.now()
+      });
       existingTrack.clipId = mergedClipId;
       existingTrack.recordedBpm = loop.bpm;
       existingTrack.durationMs = loop.duration;
@@ -4550,6 +4559,32 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     } catch(e){
       return false;
     }
+  }
+
+  // Undo the most recent merge on a track: the track gets its pre-merge audio
+  // back, and the take that was merged in returns as its own separate track.
+  function unmergeTrack(loopId, trackId){
+    const loop = loops.find(l => l.id === loopId);
+    const track = loop && loop.tracks.find(t => t.id === trackId);
+    if (!track || !track.mergeHistory || !track.mergeHistory.length) return;
+    const prev = track.mergeHistory.pop();
+    const mergedClipId = track.clipId;
+    stopLoopPlayback(loopId);
+    track.clipId = prev.clipId;
+    track.recordedBpm = prev.recordedBpm;
+    track.durationMs = prev.durationMs;
+    track.startOffsetMs = prev.startOffsetMs || 0;
+    if (!track.mergeHistory.length) delete track.mergeHistory;
+    if (prev.take && prev.take.clipId){
+      const idx = loop.tracks.indexOf(track);
+      loop.tracks.splice(idx + 1, 0, { id: newTrackId(), type: "audio", muted: false,
+        clipId: prev.take.clipId, recordedBpm: prev.take.recordedBpm,
+        durationMs: prev.take.durationMs, startOffsetMs: prev.take.startOffsetMs || 0 });
+    }
+    audioBufferCache.delete(mergedClipId);
+    persistLoops();
+    renderLoopList();
+    showMicStatus("Unmerged: the original take and the new take are separate tracks again.");
   }
 
   // Plays a recorded mic-audio clip from the in-memory decode cache (populated
@@ -5214,8 +5249,16 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
         if (track.type === "audio"){
           const label = document.createElement("div");
           label.className = "track-audio-label";
-          label.textContent = "🎤 Mic take · " + fmtTime(track.durationMs || 0);
-          row.appendChild(muteBtn); row.appendChild(label); row.appendChild(trackExportBtn); row.appendChild(makeTrackMixBtn()); row.appendChild(delTrackBtn);
+          label.textContent = "🎤 Mic take · " + fmtTime(track.durationMs || 0) + (track.mergeHistory && track.mergeHistory.length ? " · merged" : "");
+          row.appendChild(muteBtn); row.appendChild(label);
+          if (track.mergeHistory && track.mergeHistory.length){
+            const unmergeBtn = document.createElement("button");
+            unmergeBtn.className = "loop-export track-unmerge"; unmergeBtn.textContent = "↶";
+            unmergeBtn.title = "Unmerge — split the last merged take back out; the original take returns unchanged";
+            unmergeBtn.addEventListener("click", () => unmergeTrack(loop.id, track.id));
+            row.appendChild(unmergeBtn);
+          }
+          row.appendChild(trackExportBtn); row.appendChild(makeTrackMixBtn()); row.appendChild(delTrackBtn);
           tracksWrap.appendChild(row);
           appendTrackMixPanelIfOpen();
           return;
