@@ -137,7 +137,9 @@
   .oct-btn:active { transform: scale(0.94); }
   input[type="range"] { width: 110px; accent-color: var(--accent); }
 
-  #pianoWrap { position: relative; width: 100%; overflow-x: auto; padding-bottom: 4px; }
+  #pianoWrap { position: relative; width: 100%; overflow-x: auto; padding-bottom: 4px;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  #pianoWrap * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   #whiteKeys { display: flex; height: 168px; position: relative; }
   .white-key {
     flex: 0 0 44px; min-width: 44px; touch-action: none;
@@ -2606,6 +2608,9 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   }
   whiteKeysEl.style.width = (kbWhiteCount * KB_WHITE_W) + "px";
   blackKeysEl.style.width = whiteKeysEl.style.width;
+  // Keys never select their note labels or open the press-and-hold menu while playing.
+  pianoWrapEl.addEventListener("contextmenu", (e) => e.preventDefault());
+  pianoWrapEl.addEventListener("selectstart", (e) => e.preventDefault());
 
   // Keys scroll lock: free = sliding pans the keyboard; locked = keyboard stays put.
   let keysLocked = false;
