@@ -5928,6 +5928,21 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   document.head.appendChild(fixedStyle);
   document.body.appendChild(topTransport);
 
+  // ---------- Top-right: History sits left of ❓, on every screen; ☰ is gone; Grid on every tab ----------
+  const topRightStyle = document.createElement("style");
+  topRightStyle.textContent = `
+    #stageHistoryBtn.top-history { position: fixed; top: 6px; right: 40px; z-index: 700; width: 30px; height: 30px; border-radius: 50%;
+      padding: 0; font-size: 0.85rem; box-shadow: 0 2px 8px var(--shadow); }
+    #tuneBadge { right: 76px; }
+    #stageStudioBtn { display: none !important; }
+    body.stage-on .grid-drawer-tab { display: block; }
+  `;
+  document.head.appendChild(topRightStyle);
+  const topHistoryBtn = document.getElementById("stageHistoryBtn");
+  topHistoryBtn.classList.add("top-history");
+  topHistoryBtn.title = "Kit history";
+  document.body.appendChild(topHistoryBtn);
+
   let startTab = "drums";
   try { const st = localStorage.getItem("web_instrument_tab"); if (TAB_NAMES.indexOf(st) >= 0) startTab = st; } catch(e){}
   setTab(startTab, true);
