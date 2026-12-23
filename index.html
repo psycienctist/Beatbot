@@ -4709,7 +4709,10 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
         setSpeakerConnected(true);
         startCountIn();
       } else if (loops.length === 0){
-        // First take: four-beat count-in.
+        // First take: four-beat count-in. On a mic take with a set length the
+        // clicks are audible too; beginActualRecording mutes the speakers (unless
+        // Monitor is on) as capture starts, so no click lands in the take.
+        if (micToggle.checked) setSpeakerConnected(true);
         startCountIn();
       } else if (micToggle.checked){
         // Later mic take: no count-in. Capture starts now, in time with the
