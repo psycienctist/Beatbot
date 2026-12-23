@@ -5909,6 +5909,25 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   topTimeEl.classList.add("top-time");
   document.body.appendChild(topTimeEl);
 
+  // ---------- Same place on every screen ----------
+  // The top row is one fixed bar, shared by every tab and by the drum-pad screen, so it never
+  // moves; the drum screen's own copies of these buttons are hidden. The left column was
+  // already fixed. Content starts below the bar.
+  const fixedStyle = document.createElement("style");
+  fixedStyle.textContent = `
+    #topTransport { position: fixed; top: 34px; left: 50px; right: 6px; z-index: 470; display: flex; flex-direction: row; flex-wrap: nowrap;
+      align-items: stretch; gap: 4px; padding: 0 0 4px; margin: 0; background: var(--bg); }
+    #topTransport > .side-btn, #topTransport > .rec-btn { flex: 1 1 0; min-width: 0; height: 46px; margin: 0; padding: 2px 0; font-size: 0.6rem;
+      line-height: 1.25; white-space: nowrap; overflow: hidden; }
+    #topTransport > .rec-btn { justify-content: center; gap: 3px; }
+    #appShell { padding-top: 88px; }
+    .stage-bar { padding-top: 88px; }
+    #stageRecBtn, #stagePlayBtn, #stageSaveBtn, #stageLoadBtn, #stageMixBtn { display: none !important; }
+    #songsPanel { top: 90px; }
+  `;
+  document.head.appendChild(fixedStyle);
+  document.body.appendChild(topTransport);
+
   let startTab = "drums";
   try { const st = localStorage.getItem("web_instrument_tab"); if (TAB_NAMES.indexOf(st) >= 0) startTab = st; } catch(e){}
   setTab(startTab, true);
