@@ -3303,15 +3303,15 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   // ---------- New Project ----------
   const newProjectBtn = document.getElementById("newProjectBtn");
   newProjectBtn.addEventListener("click", () => {
-    if (loops.length > 0){
-      const ok = confirm("Start a new project? Unsaved changes to the current song will be lost unless you Save Song first.");
-      if (!ok) return;
-    }
-    stopAllLoopPlayback();
-    loops = [];
-    setCurrentProject(null);
-    persistLoops();
-    renderLoopList();
+    const doNew = () => {
+      stopAllLoopPlayback();
+      loops = [];
+      setCurrentProject(null);
+      persistLoops();
+      renderLoopList();
+    };
+    if (loops.length > 0) askConfirm("Start a new project? Your current song is already saved in the Song list.", doNew, "Start new");
+    else doNew();
   });
 
   // ---------- Songs library (save / load / delete) ----------
@@ -3375,20 +3375,20 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       name.className = "song-name"; name.textContent = p.name;
       name.title = "Load this song";
       name.addEventListener("click", () => {
-        if (loops.length > 0){
-          const ok = confirm('Load "' + p.name + '"? Unsaved changes to the current song will be lost unless you Save Song first.');
-          if (!ok) return;
-        }
-        stopAllLoopPlayback();
-        loops = JSON.parse(JSON.stringify(p.loops));
-        setCurrentProject(p.id);
-        persistLoops();
-        renderLoopList();
-        songsPanel.style.display = "none";
-        if (p.refA && p.refA !== refA){
-          setTimeout(() => askConfirm("This song was made at A = " + p.refA + " Hz, but the app is set to " + refA + " Hz. Switch to " + p.refA + " Hz so everything plays in tune together?",
-            () => setRefA(p.refA), "Switch to " + p.refA + " Hz", "Keep " + refA + " Hz"), 60);
-        }
+        const doLoad = () => {
+          stopAllLoopPlayback();
+          loops = JSON.parse(JSON.stringify(p.loops));
+          setCurrentProject(p.id);
+          persistLoops();
+          renderLoopList();
+          songsPanel.style.display = "none";
+          if (p.refA && p.refA !== refA){
+            setTimeout(() => askConfirm("This song was made at A = " + p.refA + " Hz, but the app is set to " + refA + " Hz. Switch to " + p.refA + " Hz so everything plays in tune together?",
+              () => setRefA(p.refA), "Switch to " + p.refA + " Hz", "Keep " + refA + " Hz"), 60);
+          }
+        };
+        if (loops.length > 0) askConfirm('Load "' + p.name + '"? Your current song is already saved in the Song list.', doLoad, "Load song");
+        else doLoad();
       });
       const del = document.createElement("button");
       del.textContent = "✕"; del.title = "Delete this saved song";
