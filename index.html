@@ -863,6 +863,13 @@
       </div>
       <label class="metro-toggle" data-help="Shows the drawn drum kit (hi-hats, snare, toms, crash, ride, kick) as an alternate drum layout. Off by default; when on, turning the phone sideways switches to it."><input type="checkbox" id="drawnKitToggle"> Drawn drum kit layout</label>
       <label class="metro-toggle" id="micToggleWrap" data-help="Record from your microphone instead of the on-screen instrument."><input type="checkbox" id="micToggle"> 🎤 Mic Input</label>
+      <div class="tempo-controls" id="micSourceWrap" style="display:none;" data-help="What you're recording through the mic. Voice keeps the phone's voice processing (noise suppression, echo cancellation, auto level) for clean vocals. Instrument turns all three off so guitar and other instruments come through at full, natural level — set your distance from the phone to get the level right.">
+        <span>Mic for</span>
+        <select id="micSourceSelect">
+          <option value="voice">Voice</option>
+          <option value="instrument">Instrument</option>
+        </select>
+      </div>
       <label class="metro-toggle" id="monitorToggleWrap" style="display:none;"><input type="checkbox" id="monitorToggle"> 🔊 Monitor loop while recording</label>
       <div class="tempo-controls" id="micTargetWrap" style="display:none;">
         <span>Record into</span>
@@ -3609,6 +3616,17 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   const micModeSelect = document.getElementById("micModeSelect");
   const micMergeTrackWrap = document.getElementById("micMergeTrackWrap");
   const micMergeTrackSelect = document.getElementById("micMergeTrackSelect");
+  const micSourceWrap = document.getElementById("micSourceWrap");
+  const micSourceSelect = document.getElementById("micSourceSelect");
+  try {
+    if (localStorage.getItem("web_instrument_mic_source") === "instrument") micSourceSelect.value = "instrument";
+  } catch(e){}
+  micSourceSelect.addEventListener("change", () => {
+    try { localStorage.setItem("web_instrument_mic_source", micSourceSelect.value); } catch(e){}
+    // Drop an idle mic stream opened under the other setting so the next
+    // take reopens the mic with the chosen processing. Never mid-take.
+    if (!isRecording && !isCountingIn) releaseMicStream();
+  });
 
   try { micToggle.checked = localStorage.getItem("web_instrument_mic_enabled") === "1"; } catch(e){}
   try { monitorToggle.checked = localStorage.getItem("web_instrument_monitor_enabled") === "1"; } catch(e){}
@@ -3619,6 +3637,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   monitorToggleWrap.style.display = micToggle.checked ? "flex" : "none";
   micTargetWrap.style.display = micToggle.checked ? "flex" : "none";
   micModeWrap.style.display = micToggle.checked ? "flex" : "none";
+  micSourceWrap.style.display = micToggle.checked ? "flex" : "none";
   micMergeTrackWrap.style.display = (micToggle.checked && micModeSelect.value === "merge") ? "flex" : "none";
 
   micToggle.addEventListener("change", () => {
@@ -3626,6 +3645,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     monitorToggleWrap.style.display = micToggle.checked ? "flex" : "none";
     micTargetWrap.style.display = micToggle.checked ? "flex" : "none";
     micModeWrap.style.display = micToggle.checked ? "flex" : "none";
+    micSourceWrap.style.display = micToggle.checked ? "flex" : "none";
     micMergeTrackWrap.style.display = (micToggle.checked && micModeSelect.value === "merge") ? "flex" : "none";
     micStatus.style.display = "none";
   });
@@ -4289,12 +4309,28 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       speakerConnected = false;
     }
   }
+  // Voice: the phone's voice processing stays on (clean vocals).
+  // Instrument: all three off, the same as the Tuner, so guitar etc. isn't
+  // treated as noise and squashed.
+  let micStreamSource = null;     // "voice" | "instrument" the open stream was made with
+  function micAudioConstraints(source){
+    const on = source !== "instrument";
+    return { echoCancellation: on, noiseSuppression: on, autoGainControl: on };
+  }
+  function releaseMicStream(){
+    if (micStream){ try { micStream.getTracks().forEach(t => t.stop()); } catch(e){} }
+    micStream = null;
+    micStreamSource = null;
+  }
   async function acquireMicStream(){
-    if (micStream) return micStream;
+    const source = (document.getElementById("micSourceSelect") || {}).value === "instrument" ? "instrument" : "voice";
+    if (micStream && micStreamSource === source && micStream.getAudioTracks().some(t => t.readyState === "live")) return micStream;
+    releaseMicStream();
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
       throw new Error("Microphone not supported in this browser.");
     }
-    micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    micStream = await navigator.mediaDevices.getUserMedia({ audio: micAudioConstraints(source) });
+    micStreamSource = source;
     return micStream;
   }
   let loops = [];
