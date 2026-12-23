@@ -5863,6 +5863,33 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   new MutationObserver(syncRecIdle).observe(recBtnLabel, { childList: true, characterData: true, subtree: true });
   syncRecIdle();
 
+  // ---------- Left column: Tuner and Settings sit below Mix, on every screen ----------
+  const colStyle = document.createElement("style");
+  colStyle.textContent = `
+    #tabBar .col-btn { width: 42px; height: 52px; border-radius: 10px; border: 1px solid var(--key-white-edge); background: var(--card); color: var(--sub);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 0; margin: 0; cursor: pointer; flex-shrink: 0; }
+    #tabBar .col-btn span { font-size: 1.05rem; line-height: 1; }
+    #tabBar .col-btn b { font-size: 0.5rem; font-weight: 700; letter-spacing: 0.01em; }
+    #tabBar .col-btn:active { background: var(--bg); }
+    #tabBar .col-gap { height: 6px; flex-shrink: 0; }
+    @media (max-height: 520px) { #tabBar .col-btn { height: 40px; } #tabBar .col-btn b { display: none; } }
+    #zoneBottomLeft { display: none !important; }
+  `;
+  document.head.appendChild(colStyle);
+  const tabBarEl = document.getElementById("tabBar");
+  const colTunerBtn = document.getElementById("tunerBtn");
+  colTunerBtn.className = "col-btn";
+  colTunerBtn.innerHTML = "<span>🎸</span><b>Tuner</b>";
+  colTunerBtn.setAttribute("data-help", "Tuner — a guitar and chromatic tuner that listens through your mic.");
+  const colSettingsBtn = document.getElementById("transportSettingsToggle");
+  colSettingsBtn.className = "col-btn";
+  colSettingsBtn.innerHTML = "<span>⚙</span><b>Settings</b>";
+  const colGap = document.createElement("div"); colGap.className = "col-gap";
+  tabBarEl.append(colGap, colTunerBtn, colSettingsBtn);
+  // The drum screen's own 🎸 is no longer needed: the Tuner is in the column there too.
+  document.getElementById("stageTunerBtn").style.display = "none";
+  document.querySelector('.tab-btn[data-tab="loops"]').setAttribute("data-help", "Loops tab — all your loops.");
+
   let startTab = "drums";
   try { const st = localStorage.getItem("web_instrument_tab"); if (TAB_NAMES.indexOf(st) >= 0) startTab = st; } catch(e){}
   setTab(startTab, true);
