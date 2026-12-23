@@ -2292,7 +2292,13 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   const LAYOUTS_KEY = "web_instrument_pad_layouts_v1";
   const SLOTS_KEY = "web_instrument_kit_slots_v1";
   const HISTORY_KEY = "web_instrument_kit_history_v1";
-  const DEFAULT_PAD_LAYOUT = [8, 9, 7, 5, 2, 3, 0, 1]; // top→bottom, left→right
+  // Default pads (top→bottom, left→right), numbered 1–8 from the bottom up:
+  // 7 Low Tom | 8 Crash / 5 Hi Tom | 6 Ride / 3 Snare | 4 Open Hat / 1 Kick | 2 Closed Hat.
+  // Kits that aren't a standard drum set (Tribal, Aux Perc) keep their old default.
+  // A layout you've changed or saved is stored and always wins over these defaults.
+  const DEFAULT_PAD_LAYOUT = [5, 8, 7, 9, 1, 3, 0, 2];
+  const LEGACY_PAD_LAYOUT = [8, 9, 7, 5, 2, 3, 0, 1];
+  function defaultPadLayoutFor(k){ return (k === "tribal" || k === "aux") ? LEGACY_PAD_LAYOUT : DEFAULT_PAD_LAYOUT; }
   let padLayouts = {}, kitSlots = [null, null, null, null, null], kitHistory = {};
   try { padLayouts = JSON.parse(localStorage.getItem(LAYOUTS_KEY) || "{}") || {}; } catch(e){ padLayouts = {}; }
   try { const sl = JSON.parse(localStorage.getItem(SLOTS_KEY) || "[]"); if (Array.isArray(sl)) kitSlots = [0,1,2,3,4].map(i => sl[i] || null); } catch(e){}
@@ -2310,7 +2316,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     }
   }
   persistSlots();
-  function getPadLayout(k){ const l = padLayouts[k]; return (Array.isArray(l) && l.length === 8) ? l.slice() : DEFAULT_PAD_LAYOUT.slice(); }
+  function getPadLayout(k){ const l = padLayouts[k]; return (Array.isArray(l) && l.length === 8) ? l.slice() : defaultPadLayoutFor(k).slice(); }
   function setPadLayout(k, l){ padLayouts[k] = l.slice(); persistLayouts(); }
   function kitStateFor(kitKey){
     const sounds = [];
