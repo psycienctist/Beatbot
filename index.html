@@ -380,6 +380,16 @@
   .grid-cell.bar-start { border-left: 2px solid var(--accent2); }
   .grid-cell.on { background: var(--accent) !important; }
   .grid-cell.flash { outline: 2px solid var(--accent2); }
+  /* Synth notes can span several steps: start cell + tail cells form one bar. */
+  .grid-steps.tonal .grid-cell { position: relative; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .grid-cell.note-long:not(.note-end) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+  .grid-cell.note-tail { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+  .grid-cell.note-tail::before { content: ""; position: absolute; top: 0; bottom: 0; left: -4px; width: 4px; background: var(--accent); }
+  .grid-cell.note-start.note-long::after, .grid-cell.note-end.note-tail::after { content: ""; position: absolute; top: 25%; bottom: 25%; width: 2px; border-radius: 1px; background: #ffffffaa; }
+  .grid-cell.note-start.note-long::after { left: 3px; }
+  .grid-cell.note-end.note-tail::after { right: 3px; }
+  .grid-cell.stretching { background: var(--accent2) !important; }
+  .grid-cell.stretching.note-tail::before { background: var(--accent2); }
   /* ---------- Landscape app shell ---------- */
   html, body { margin:0 !important; padding:0 !important; height:100%; overflow:hidden; overscroll-behavior:none; }
   #rotateOverlay {
@@ -934,7 +944,7 @@
       <button class="btn primary" id="gridUpdateBtn" style="display:none;">Update track</button>
     </div>
     <div class="grid-editing-note" id="gridEditingNote"></div>
-    <div id="gridWrap" data-help="Tap cells to place notes or drum hits on the grid, then Preview to hear them."><div class="grid-rows" id="gridRows"></div></div>
+    <div id="gridWrap" data-help="Tap cells to place notes or drum hits on the grid, then Preview to hear them. Synth notes: hold a note, then slide sideways to make it longer or shorter. Tap a note to remove it."><div class="grid-rows" id="gridRows"></div></div>
   </div>
 </div>
 
@@ -5881,7 +5891,8 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   // ---------- Editable step grid ----------
   let STEPS = 16;
   const GRID_SEMITONES = [12,11,10,9,8,7,6,5,4,3,2,1,0]; // high to low, one octave
-  const tonalGrid = {}; GRID_SEMITONES.forEach(s => { tonalGrid[s] = new Array(STEPS).fill(false); });
+  // tonalGrid[semitone][step] = note length in steps (0 = no note starts here).
+  const tonalGrid = {}; GRID_SEMITONES.forEach(s => { tonalGrid[s] = new Array(STEPS).fill(0); });
   const drumGrid = {}; KEY_ORDER.forEach((k,i) => { drumGrid[i] = new Array(STEPS).fill(false); });
 
   const gridRowsEl = document.getElementById("gridRows");
@@ -5926,15 +5937,115 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
         const row = document.createElement("div"); row.className = "grid-row" + (isBlack ? " black" : "");
         const label = document.createElement("div"); label.className = "grid-row-label"; label.textContent = name;
         row.appendChild(label);
-        const steps = document.createElement("div"); steps.className = "grid-steps";
+        const steps = document.createElement("div"); steps.className = "grid-steps tonal";
+        const cells = [];
         for (let s = 0; s < STEPS; s++){
-          steps.appendChild(makeGridCell(tonalGrid[semitone], s, s % 4 === 0));
+          const c = makeTonalCell(semitone, s, s % 4 === 0);
+          cells.push(c); steps.appendChild(c);
         }
+        tonalRowCells[semitone] = cells;
+        paintTonalRow(semitone);
         row.appendChild(steps);
         gridRowsEl.appendChild(row);
       });
     }
   }
+
+  // ---- Synth notes with length ----
+  // Tap an empty cell: 1-step note. Tap any part of a note: remove it.
+  // Hold a note (or an empty cell) for a moment, then slide sideways to
+  // stretch or shorten it. Notes in one row never overlap.
+  const tonalRowCells = {};
+  let gridStretch = null; // { semitone, start, pointerId }
+  const GRID_HOLD_MS = 320;
+
+  function tonalNoteAt(arr, step){
+    for (let p = step; p >= 0; p--){ if (arr[p] && p + arr[p] > step) return p; if (arr[p]) return -1; }
+    return -1;
+  }
+  function tonalMaxLen(arr, start){
+    for (let q = start + 1; q < arr.length; q++){ if (arr[q]) return q - start; }
+    return arr.length - start;
+  }
+  function paintTonalRow(semitone){
+    const arr = tonalGrid[semitone], cells = tonalRowCells[semitone];
+    if (!cells) return;
+    const cls = ["on","note-start","note-tail","note-end","note-long","stretching"];
+    cells.forEach(c => c.classList.remove(...cls));
+    for (let s = 0; s < arr.length && s < cells.length; s++){
+      const len = arr[s]; if (!len) continue;
+      const end = Math.min(cells.length, s + len) - 1;
+      const stretching = gridStretch && gridStretch.semitone === semitone && gridStretch.start === s;
+      for (let k = s; k <= end; k++){
+        const c = cells[k];
+        c.classList.add("on");
+        if (k === s) c.classList.add("note-start"); else c.classList.add("note-tail");
+        if (k === end) c.classList.add("note-end");
+        if (len > 1) c.classList.add("note-long");
+        if (stretching) c.classList.add("stretching");
+      }
+    }
+  }
+  function tonalStepAtX(semitone, x){
+    const cells = tonalRowCells[semitone]; if (!cells || !cells.length) return 0;
+    let step = 0;
+    for (let k = 0; k < cells.length; k++){ if (cells[k].getBoundingClientRect().left <= x) step = k; else break; }
+    return step;
+  }
+  function makeTonalCell(semitone, step, beat){
+    const cell = document.createElement("div");
+    const isBarStart = step % 16 === 0 && step > 0;
+    cell.className = "grid-cell" + (beat ? " beat" : "") + (isBarStart ? " bar-start" : "");
+    let down = false, moved = false, sx = 0, sy = 0, holdTimer = null, pid = null;
+    const clearHold = () => { if (holdTimer){ clearTimeout(holdTimer); holdTimer = null; } };
+    const endStretch = () => { if (gridStretch && gridStretch.pointerId === pid){ const st = gridStretch.semitone; gridStretch = null; paintTonalRow(st); } };
+    cell.addEventListener("pointerdown", (e) => {
+      down = true; moved = false; sx = e.clientX; sy = e.clientY; pid = e.pointerId;
+      try { cell.setPointerCapture(e.pointerId); } catch(err){}
+      clearHold();
+      holdTimer = setTimeout(() => {
+        holdTimer = null;
+        if (!down || moved) return;
+        const arr = tonalGrid[semitone];
+        let start = tonalNoteAt(arr, step);
+        if (start < 0){ arr[step] = 1; start = step; }
+        gridStretch = { semitone, start, pointerId: pid };
+        paintTonalRow(semitone);
+      }, GRID_HOLD_MS);
+    });
+    cell.addEventListener("pointermove", (e) => {
+      if (!down) return;
+      if (gridStretch && gridStretch.pointerId === e.pointerId){
+        const wrap = document.getElementById("gridWrap");
+        const wr = wrap.getBoundingClientRect();
+        if (e.clientX > wr.right - 28) wrap.scrollLeft += 10;
+        else if (e.clientX < wr.left + 70) wrap.scrollLeft -= 10;
+        const arr = tonalGrid[semitone];
+        const st = gridStretch.start;
+        const target = tonalStepAtX(semitone, e.clientX);
+        const len = Math.max(1, Math.min(tonalMaxLen(arr, st), target - st + 1));
+        if (arr[st] !== len){ arr[st] = len; paintTonalRow(semitone); }
+        return;
+      }
+      if (Math.abs(e.clientX - sx) > 8 || Math.abs(e.clientY - sy) > 8){ moved = true; clearHold(); }
+    });
+    cell.addEventListener("pointerup", () => {
+      clearHold();
+      if (gridStretch && gridStretch.pointerId === pid){ endStretch(); down = false; return; }
+      if (down && !moved){
+        const arr = tonalGrid[semitone];
+        const start = tonalNoteAt(arr, step);
+        if (start >= 0) arr[start] = 0; else arr[step] = 1;
+        paintTonalRow(semitone);
+      }
+      down = false;
+    });
+    cell.addEventListener("pointercancel", () => { clearHold(); endStretch(); down = false; moved = true; });
+    cell.addEventListener("contextmenu", (e) => e.preventDefault());
+    return cell;
+  }
+  // While stretching, the finger's sideways slide must not scroll the grid.
+  document.getElementById("gridWrap").addEventListener("touchmove", (e) => { if (gridStretch) e.preventDefault(); }, { passive: false });
 
   function makeGridCell(stateArr, step, beat){
     const cell = document.createElement("div");
@@ -5959,7 +6070,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   }
 
   function clearGrid(){
-    Object.values(tonalGrid).forEach(arr => arr.fill(false));
+    Object.values(tonalGrid).forEach(arr => arr.fill(0));
     Object.values(drumGrid).forEach(arr => arr.fill(false));
     renderGrid();
   }
@@ -5969,7 +6080,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     stopGridPreview();
     const bars = parseInt(gridBarsSelect.value, 10);
     STEPS = bars * 16;
-    GRID_SEMITONES.forEach(s => { tonalGrid[s] = new Array(STEPS).fill(false); });
+    GRID_SEMITONES.forEach(s => { tonalGrid[s] = new Array(STEPS).fill(0); });
     KEY_ORDER.forEach((k,i) => { drumGrid[i] = new Array(STEPS).fill(false); });
     renderGrid();
   });
@@ -6001,7 +6112,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
           if (!tonalGrid[semitone][s]) continue;
           const key = semitone + "_" + s;
           const t0 = s * dur;
-          const t1 = t0 + dur * 0.85;
+          const t1 = t0 + dur * (Math.max(1, tonalGrid[semitone][s]) - 0.15);
           gridTimeouts.push(setTimeout(() => {
             const voice = startVoice(currentInstrument, noteFreq(semitone), currentPresets[currentInstrument] || 0);
             if (voice) gridVoices.set(key, voice);
@@ -6052,7 +6163,8 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
           const id = "grid_" + semitone;
           const freq = noteFreq(semitone);
           events.push({kind:"on", id, freq, t: s * dur});
-          events.push({kind:"off", id, t: s * dur + dur * 0.85});
+          const len = Math.max(1, tonalGrid[semitone][s] | 0);
+          events.push({kind:"off", id, t: s * dur + dur * (len - 0.15)});
         }
       });
     }
@@ -6066,12 +6178,12 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     const bars = [1,2,4].reduce((best, b) => Math.abs(b - roughBars) < Math.abs(best - roughBars) ? b : best, 1);
     STEPS = bars * 16;
     gridBarsSelect.value = String(bars);
-    GRID_SEMITONES.forEach(s => { tonalGrid[s] = new Array(STEPS).fill(false); });
+    GRID_SEMITONES.forEach(s => { tonalGrid[s] = new Array(STEPS).fill(0); });
     KEY_ORDER.forEach((k,i) => { drumGrid[i] = new Array(STEPS).fill(false); });
   }
 
   function clearGridState(){
-    Object.values(tonalGrid).forEach(arr => arr.fill(false));
+    Object.values(tonalGrid).forEach(arr => arr.fill(0));
     Object.values(drumGrid).forEach(arr => arr.fill(false));
   }
 
@@ -6231,13 +6343,33 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
 
     resizeGridToLoop(loop);
     const dur = Math.max(1, loop.duration / STEPS);
+    // Pair each note-on with its note-off so the grid shows how long it holds.
+    const sorted = track.events.slice().sort((a, b) => a.t - b.t);
+    const openNotes = new Map();
+    const tonalNotes = [];
+    sorted.forEach(ev => {
+      if (ev.kind === "on"){
+        const n = { semitone: semitoneFromFreq(ev.freq), t: ev.t, off: null };
+        openNotes.set(ev.id, n); tonalNotes.push(n);
+      } else if (ev.kind === "off"){
+        const n = openNotes.get(ev.id);
+        if (n){ n.off = ev.t; openNotes.delete(ev.id); }
+      }
+    });
     track.events.forEach(ev => {
       const step = Math.max(0, Math.min(STEPS - 1, Math.round(ev.t / dur)));
-      if (ev.kind === "hit"){
-        drumGrid[ev.padIdx][step] = true;
-      } else if (ev.kind === "on"){
-        tonalGrid[semitoneFromFreq(ev.freq)][step] = true;
-      }
+      if (ev.kind === "hit") drumGrid[ev.padIdx][step] = true;
+    });
+    tonalNotes.forEach(n => {
+      const step = Math.max(0, Math.min(STEPS - 1, Math.round(n.t / dur)));
+      const len = n.off == null ? 1 : Math.max(1, Math.round((n.off - n.t) / dur));
+      const arr = tonalGrid[n.semitone];
+      arr[step] = Math.max(arr[step] || 0, len);
+    });
+    // Trim so notes in one row never overlap or run past the end.
+    GRID_SEMITONES.forEach(semi => {
+      const arr = tonalGrid[semi];
+      for (let s2 = 0; s2 < STEPS; s2++){ if (arr[s2]) arr[s2] = Math.min(arr[s2], tonalMaxLen(arr, s2)); }
     });
     renderGrid();
 
