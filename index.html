@@ -681,7 +681,7 @@
   body.tab-loops #appShell { grid-template-areas: "topleft rightcol rightcol" "bottomleft rightcol rightcol"; }
   body.tab-mix #appShell { grid-template-areas: "topleft mix mix" "bottomleft mix mix"; }
   /* Mix tab: channel strips with vertical faders, four strips per bank. */
-  .mix-bank { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.74rem; color: var(--sub); }
+  .mix-bank { margin-top: auto; padding-top: 4px; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.74rem; color: var(--sub); }
   .mix-bank button { min-width: 48px; height: 36px; border-radius: 10px; border: 1px solid var(--key-white-edge); background: var(--card); color: var(--ink); font-size: 1rem; cursor: pointer; }
   .mix-bank button:disabled { opacity: 0.35; cursor: default; }
   .mix-strips { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
@@ -3973,6 +3973,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     mixBank = Math.min(Math.max(0, mixBank), banks - 1);
     const first = mixBank * MIX_PER_BANK;
     const shown = chans.slice(first, first + MIX_PER_BANK);
+    let bankNav = null;
     if (banks > 1){
       const nav = document.createElement("div"); nav.className = "mix-bank";
       const prev = document.createElement("button"); prev.textContent = "◀"; prev.title = "Previous four channels";
@@ -3983,11 +3984,13 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       const lab = document.createElement("span");
       lab.textContent = "Channels " + (first + 1) + "–" + (first + shown.length) + " of " + chans.length;
       nav.appendChild(prev); nav.appendChild(lab); nav.appendChild(next);
-      box.appendChild(nav);
+      bankNav = nav;
     }
     const row = document.createElement("div"); row.className = "mix-strips";
     shown.forEach(([loop, track]) => row.appendChild(mixStrip(loop, track)));
     box.appendChild(row);
+    // Bank buttons sit below the strips, at the bottom of the Mix screen.
+    if (bankNav) box.appendChild(bankNav);
   }
 
 
