@@ -442,6 +442,8 @@
   .transport-panel { bottom: 6px; left: 116px; width: min(560px, 72vw); }
   .songs-panel-row { display:flex; gap:6px; margin-bottom:8px; }
   .songs-panel-row input { flex:1; min-width:0; }
+  .songs-backup-row { display:flex; gap:6px; margin-top:8px; padding-top:8px; border-top:1px solid var(--key-white-edge); }
+  .songs-backup-row .btn { flex:1; font-size:0.72rem; padding:6px 4px; }
   .songs-list { display:flex; flex-direction:column; gap:4px; }
   .song-item { display:flex; align-items:center; gap:6px; background:var(--bg); border-radius:6px; padding:5px 7px; font-size:0.76rem; }
   .song-item .song-name { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; cursor:pointer; }
@@ -756,6 +758,11 @@
       <button class="btn ghost" id="songsCloseBtn">✕</button>
     </div>
     <div class="songs-list" id="songsList"></div>
+    <div class="songs-backup-row">
+      <button class="btn ghost" id="backupBtn" data-help="Backup — saves one file with all your songs, loops, mic takes, kits and settings. Keep it somewhere safe (Files, iCloud, email).">⬇ Backup all</button>
+      <button class="btn ghost" id="restoreBtn" data-help="Restore — load a Backup file. Songs in the backup are added back; nothing on this device is deleted.">⬆ Restore</button>
+      <input type="file" id="restoreInput" accept=".json,application/json" style="display:none;">
+    </div>
   </div>
 
   <div class="zone zone-center" id="zoneCenter">
@@ -1398,7 +1405,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   function warnSaveFailed(what, err){
     const full = isQuotaError(err);
     const msg = "⚠️ Couldn't save " + what + (full ? " — this device's storage for the app is full." : ".") +
-      " Your work is still open, but it isn't stored yet. Don't close the app: export a Mixdown, then free up space.";
+      " Your work is still open, but it isn't stored yet. Don't close the app: export a Mixdown or tap Save → Backup all, then free up space.";
     try {
       const el = document.getElementById("saveWarn");
       document.getElementById("saveWarnText").textContent = msg;
@@ -3469,6 +3476,116 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     }
     persistProjects(projects);
     renderSongsList();
+  });
+
+  // ---------- Full backup / restore ----------
+  // One JSON file holds every saved setting, song, loop, undo entry and mic
+  // take (audio as base64), so the whole project survives a cleared browser.
+  const BACKUP_FORMAT = "beatbot-backup";
+  function isAppStorageKey(k){ return !!k && (k.indexOf("web_instrument_") === 0 || k.indexOf("beatbot_") === 0); }
+  function blobToBase64(blob){
+    return new Promise((res, rej) => {
+      const r = new FileReader();
+      r.onload = () => { const s = String(r.result); res(s.slice(s.indexOf(",") + 1)); };
+      r.onerror = () => rej(r.error);
+      r.readAsDataURL(blob);
+    });
+  }
+  function base64ToBlob(b64, type){
+    const bin = atob(b64); const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new Blob([bytes], { type: type || "application/octet-stream" });
+  }
+  async function readAllClips(){
+    const db = await openClipDb();
+    return new Promise((resolve, reject) => {
+      const out = [];
+      const tx = db.transaction(CLIP_STORE, "readonly");
+      const req = tx.objectStore(CLIP_STORE).openCursor();
+      req.onsuccess = () => { const c = req.result; if (c){ out.push({ id: c.key, blob: c.value }); c.continue(); } };
+      tx.oncomplete = () => resolve(out);
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+  async function buildBackup(){
+    const storage = {};
+    for (let i = 0; i < localStorage.length; i++){
+      const k = localStorage.key(i);
+      if (isAppStorageKey(k)) storage[k] = localStorage.getItem(k);
+    }
+    // Make sure the backup has the latest working loops even if a save just failed.
+    try { storage["web_instrument_loops_v1"] = JSON.stringify(loops); } catch(e){}
+    const clips = [];
+    let clipList = [];
+    try { clipList = await readAllClips(); } catch(e){ clipList = []; }
+    for (const c of clipList){
+      if (!c.blob) continue;
+      clips.push({ id: c.id, type: c.blob.type || "", data: await blobToBase64(c.blob) });
+    }
+    return { format: BACKUP_FORMAT, version: 1, createdAt: new Date().toISOString(), refA, storage, clips };
+  }
+  async function makeBackup(){
+    const btn = document.getElementById("backupBtn");
+    const label = btn.textContent;
+    btn.disabled = true; btn.textContent = "Backing up…";
+    try {
+      const data = await buildBackup();
+      const blob = new Blob([JSON.stringify(data)], { type: "application/json" });
+      const d = new Date(), pad = n => String(n).padStart(2, "0");
+      const name = "BeatBot-backup-" + d.getFullYear() + "-" + pad(d.getMonth()+1) + "-" + pad(d.getDate()) + "-" + pad(d.getHours()) + pad(d.getMinutes()) + ".json";
+      await saveExportFile(blob, name);
+      let songs = 0; try { songs = JSON.parse(data.storage[PROJECTS_KEY] || "[]").length; } catch(e){}
+      showMicStatus("Backup made: " + songs + " song" + (songs === 1 ? "" : "s") + ", " + data.clips.length + " mic take" + (data.clips.length === 1 ? "" : "s") + ".");
+    } catch(e){
+      warnSaveFailed("the backup file", e);
+    }
+    btn.disabled = false; btn.textContent = label;
+  }
+  async function restoreBackup(data){
+    // Audio first, so songs never point at missing takes. Existing clips are kept.
+    for (const c of (data.clips || [])){
+      if (!c || !c.id || typeof c.data !== "string") continue;
+      await saveClipBlob(c.id, base64ToBlob(c.data, c.type));
+      audioBufferCache.delete(c.id);
+    }
+    const st = data.storage || {};
+    // Songs: merge, so songs saved on this device since the backup are kept.
+    let mine = loadProjects(), theirs = [];
+    try { theirs = JSON.parse(st[PROJECTS_KEY] || "[]") || []; } catch(e){ theirs = []; }
+    const byId = new Map(mine.map(p => [p.id, p]));
+    theirs.forEach(p => { if (p && p.id) byId.set(p.id, p); });
+    Object.keys(st).forEach(k => {
+      if (!isAppStorageKey(k) || k === PROJECTS_KEY) return;
+      localStorage.setItem(k, st[k]);
+    });
+    localStorage.setItem(PROJECTS_KEY, JSON.stringify(Array.from(byId.values())));
+  }
+  document.getElementById("backupBtn").addEventListener("click", makeBackup);
+  const restoreInput = document.getElementById("restoreInput");
+  document.getElementById("restoreBtn").addEventListener("click", () => restoreInput.click());
+  restoreInput.addEventListener("change", async () => {
+    const file = restoreInput.files && restoreInput.files[0];
+    restoreInput.value = "";
+    if (!file) return;
+    let data = null;
+    try { data = JSON.parse(await file.text()); } catch(e){ data = null; }
+    if (!data || data.format !== BACKUP_FORMAT || !data.storage){
+      showMicStatus("That file isn't a Beat Bot backup.");
+      return;
+    }
+    let songs = 0; try { songs = JSON.parse(data.storage[PROJECTS_KEY] || "[]").length; } catch(e){}
+    const when = data.createdAt ? new Date(data.createdAt).toLocaleString() : "an unknown date";
+    askConfirm("Restore the backup from " + when + "? It has " + songs + " song" + (songs === 1 ? "" : "s") + " and " + (data.clips || []).length +
+      " mic take" + ((data.clips || []).length === 1 ? "" : "s") + ". Its songs are added to your list and its loops and settings are loaded; nothing else on this device is deleted. The app will reload.",
+      async () => {
+        try {
+          stopAllLoopPlayback();
+          await restoreBackup(data);
+          location.reload();
+        } catch(e){
+          warnSaveFailed("the restored backup", e);
+        }
+      }, "Restore", "Cancel");
   });
 
   // ---------- Mixdown export: opens the export dialog in song mode ----------
