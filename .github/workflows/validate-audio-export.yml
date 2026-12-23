@@ -24,13 +24,26 @@ jobs:
           const fs = require('fs');
           const html = fs.readFileSync('index.html', 'utf8');
           const required = [
+            // Mixdown button and its wiring to the export dialog
             'id="mixdownBtn"',
-            'id="exportFormatSelect"',
-            'id="exportStatus"',
-            'async function renderOfflineAudio',
-            'async function audioBufferToMp3Blob',
-            'async function exportTrack',
-            'function downloadExportBlob'
+            'openExportDialog({ kind: "song" })',
+            // Export dialog, format control, progress/status and Go button
+            'id="exportOverlay"',
+            'id="exportFormatSeg"',
+            'id="exportProgress"',
+            'id="exportGoBtn"',
+            'function openExportDialog',
+            'async function runExport',
+            'exportEls.go.addEventListener("click", runExport)',
+            // Offline rendering
+            'async function renderOffline',
+            // WAV and MP3 encoding (MP3 uses the bundled lamejs, so it works offline)
+            'function encodeWav',
+            'async function encodeMp3',
+            'function lamejs(',
+            'new lamejs.Mp3Encoder',
+            // Saving / downloading the exported file
+            'async function saveExportFile'
           ];
           const missing = required.filter(item => !html.includes(item));
           if (missing.length) {
