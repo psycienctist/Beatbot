@@ -137,7 +137,9 @@
   .oct-btn:active { transform: scale(0.94); }
   input[type="range"] { width: 110px; accent-color: var(--accent); }
 
-  #pianoWrap { position: relative; width: 100%; overflow-x: auto; padding-bottom: 4px; }
+  #pianoWrap { position: relative; width: 100%; overflow-x: auto; padding-bottom: 4px;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  #pianoWrap * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   #whiteKeys { display: flex; height: 168px; position: relative; }
   .white-key {
     flex: 0 0 44px; min-width: 44px; touch-action: none;
@@ -679,7 +681,7 @@
   body.tab-loops #appShell { grid-template-areas: "topleft rightcol rightcol" "bottomleft rightcol rightcol"; }
   body.tab-mix #appShell { grid-template-areas: "topleft mix mix" "bottomleft mix mix"; }
   /* Mix tab: channel strips with vertical faders, four strips per bank. */
-  .mix-bank { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.74rem; color: var(--sub); }
+  .mix-bank { margin-top: auto; padding-top: 4px; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.74rem; color: var(--sub); }
   .mix-bank button { min-width: 48px; height: 36px; border-radius: 10px; border: 1px solid var(--key-white-edge); background: var(--card); color: var(--ink); font-size: 1rem; cursor: pointer; }
   .mix-bank button:disabled { opacity: 0.35; cursor: default; }
   .mix-strips { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
@@ -722,10 +724,10 @@
 <div id="bendBar" data-help="Pitch bend — drag up or down while you play. It springs back to centre when you let go."><div id="bendTrack"><div id="bendThumb"></div></div></div>
 <button id="tuneBadge" title="Tuning reference for the whole app — tap to open the tuner">A = 440 Hz</button>
 <div id="tabBar">
-  <button class="tab-btn" data-tab="synths" data-help="Synths tab — the instrument and preset picker, the five-octave keyboard, the pitch wheel, and the keys lock."><span>🎹</span><b>Synths</b></button>
-  <button class="tab-btn" data-tab="drums" data-help="Drums tab — the eight drum pads and the kit switcher."><span>🥁</span><b>Drums</b></button>
   <button class="tab-btn" data-tab="loops" data-help="Loops tab — all your loops, plus Song, Mixdown, New, Import and Tuner."><span>🔁</span><b>Loops</b></button>
   <button class="tab-btn" data-tab="mix" data-help="Mix tab — volume, pan and EQ for every loop and track on one screen."><span>🎚️</span><b>Mix</b></button>
+  <button class="tab-btn" data-tab="synths" data-help="Synths tab — the instrument and preset picker, the five-octave keyboard, the pitch wheel, and the keys lock."><span>🎹</span><b>Synths</b></button>
+  <button class="tab-btn" data-tab="drums" data-help="Drums tab — the eight drum pads and the kit switcher."><span>🥁</span><b>Drums</b></button>
 </div>
 <button id="helpBtn" title="Help">❓</button>
 <div id="saveWarn" role="alert"><span id="saveWarnText"></span><button id="saveWarnClose" title="Dismiss">✕</button></div>
@@ -2388,6 +2390,67 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   let metroInterval = null;
   let beatCount = 0;
 
+  // ---------- Live pad/keys take safety net ----------
+  // While a pad or keys take is recording, its notes are written to the device
+  // every second (and the moment the app is hidden or closed). A clean Stop
+  // removes this copy; if the app closes mid-take, the next launch adds the
+  // notes back as a "Recovered take" loop, so a closed tab never costs a loop.
+  const LIVE_EVENTS_KEY = "web_instrument_live_events_v1";
+  let liveEventsTimer = null;
+  let liveEventsMeta = null;
+  let liveEventsFailed = false;
+  let liveEventsSavedCount = -1;
+  function saveLiveEvents(force){
+    if (!liveEventsMeta || !isRecording) return;
+    if (!force && recordedEvents.length === liveEventsSavedCount) return;
+    try {
+      localStorage.setItem(LIVE_EVENTS_KEY, JSON.stringify(Object.assign({}, liveEventsMeta, {
+        elapsedMs: Math.round(performance.now() - recordStartTime),
+        events: recordedEvents
+      })));
+      liveEventsSavedCount = recordedEvents.length;
+    } catch(e){
+      if (!liveEventsFailed){ liveEventsFailed = true; warnSaveFailed("your take while recording (it's still being captured in memory)", e); }
+    }
+  }
+  function startLiveEvents(){
+    stopLiveEvents(false);
+    liveEventsFailed = false; liveEventsSavedCount = -1;
+    liveEventsMeta = { id: Date.now() + "" + Math.floor(Math.random()*1000), bpm: currentBPM(), startedAt: Date.now(), fixedLengthMs: recordFixedLengthMs };
+    saveLiveEvents(true);
+    liveEventsTimer = setInterval(() => saveLiveEvents(false), 1000);
+  }
+  function stopLiveEvents(clear){
+    if (liveEventsTimer){ clearInterval(liveEventsTimer); liveEventsTimer = null; }
+    liveEventsMeta = null;
+    if (clear){ try { localStorage.removeItem(LIVE_EVENTS_KEY); } catch(e){} }
+  }
+  function recoverLiveEvents(){
+    let m = null;
+    try { m = JSON.parse(localStorage.getItem(LIVE_EVENTS_KEY) || "null"); } catch(e){ m = null; }
+    if (!m){ try { localStorage.removeItem(LIVE_EVENTS_KEY); } catch(e){} return 0; }
+    const events = Array.isArray(m.events) ? m.events.filter(ev => ev && typeof ev.t === "number") : [];
+    if (!events.some(ev => ev.kind === "on" || ev.kind === "hit")){ try { localStorage.removeItem(LIVE_EVENTS_KEY); } catch(e){} return 0; }
+    const bpm = m.bpm || currentBPM();
+    const barMs = (60000 / bpm) * 4;
+    const lastT = events.reduce((a, ev) => Math.max(a, ev.t), 0);
+    const dur = m.fixedLengthMs || Math.max(m.elapsedMs || 0, lastT + 1);
+    const rounded = Math.max(barMs, Math.ceil(dur / barMs - 0.03) * barMs);
+    // Close any note still held when the app closed, so nothing drones forever.
+    const open = new Map();
+    events.forEach(ev => { if (ev.kind === "on") open.set(ev.id, ev); else if (ev.kind === "off") open.delete(ev.id); });
+    open.forEach(ev => events.push(Object.assign({}, ev, { kind: "off", t: Math.min(rounded, Math.max(ev.t + 30, lastT)) })));
+    events.sort((a, b) => a.t - b.t);
+    const when = m.startedAt ? new Date(m.startedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
+    loops.push({
+      id: "loop_" + Date.now() + "_" + Math.floor(Math.random()*1000),
+      name: "Recovered take" + (when ? " " + when : ""),
+      bpm, duration: rounded, tracks: groupRecordedEventsIntoTracks(events)
+    });
+    if (persistLoops()){ try { localStorage.removeItem(LIVE_EVENTS_KEY); } catch(e){} }
+    return 1;
+  }
+
   function currentBPM(){ return parseInt(document.getElementById("tempoSlider").value, 10); }
   function barMs(){ return 4 * (60000 / currentBPM()); }
   function fixedLengthMs(){
@@ -2545,6 +2608,9 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   }
   whiteKeysEl.style.width = (kbWhiteCount * KB_WHITE_W) + "px";
   blackKeysEl.style.width = whiteKeysEl.style.width;
+  // Keys never select their note labels or open the press-and-hold menu while playing.
+  pianoWrapEl.addEventListener("contextmenu", (e) => e.preventDefault());
+  pianoWrapEl.addEventListener("selectstart", (e) => e.preventDefault());
 
   // Keys scroll lock: free = sliding pans the keyboard; locked = keyboard stays put.
   let keysLocked = false;
@@ -3485,13 +3551,34 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     persistProjects(projects);
   }
   const PROJECTS_KEY = "web_instrument_projects_v1";
+  let projectsBlocked = false;
   function loadProjects(){
+    let raw = null;
     try {
-      const raw = localStorage.getItem(PROJECTS_KEY);
-      return raw ? JSON.parse(raw) : [];
-    } catch(e){ return []; }
+      raw = localStorage.getItem(PROJECTS_KEY);
+      if (!raw) return [];
+      const list = JSON.parse(raw);
+      if (!Array.isArray(list)) throw new Error("not a list");
+      return list;
+    } catch(e){
+      if (raw){
+        // Only clear it once the copy is safely set aside; otherwise block
+        // every write to the song list so the unreadable one is never replaced.
+        if (keepUnreadableSave(PROJECTS_KEY, raw)){
+          try { localStorage.removeItem(PROJECTS_KEY); } catch(e2){}
+          projectsBlocked = false;
+        } else projectsBlocked = true;
+        try {
+          document.getElementById("saveWarnText").textContent = "⚠️ Your song list couldn't be read. " +
+            (projectsBlocked ? "It hasn't been touched, and new songs won't be written over it. Free up space, then tap Save → Backup all." : "A copy was kept on this device. Tap Save → Backup all to keep it safe.");
+          document.getElementById("saveWarn").style.display = "flex";
+        } catch(e3){}
+      }
+      return [];
+    }
   }
   function persistProjects(projects){
+    if (projectsBlocked){ warnSaveFailed("your song list (the old one couldn't be read and is being protected)", null); return false; }
     try { localStorage.setItem(PROJECTS_KEY, JSON.stringify(projects)); return true; }
     catch(e){ warnSaveFailed("your song list", e); return false; }
   }
@@ -3617,6 +3704,8 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     }
     // Make sure the backup has the latest working loops even if a save just failed.
     try { storage["web_instrument_loops_v1"] = JSON.stringify(loops); } catch(e){}
+    // An unfinished take is recovered on this device at launch, not copied into backups.
+    delete storage[LIVE_EVENTS_KEY];
     const clips = [];
     let clipList = [];
     try { clipList = await readAllClips(); } catch(e){ clipList = []; }
@@ -3884,6 +3973,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     mixBank = Math.min(Math.max(0, mixBank), banks - 1);
     const first = mixBank * MIX_PER_BANK;
     const shown = chans.slice(first, first + MIX_PER_BANK);
+    let bankNav = null;
     if (banks > 1){
       const nav = document.createElement("div"); nav.className = "mix-bank";
       const prev = document.createElement("button"); prev.textContent = "◀"; prev.title = "Previous four channels";
@@ -3894,11 +3984,13 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       const lab = document.createElement("span");
       lab.textContent = "Channels " + (first + 1) + "–" + (first + shown.length) + " of " + chans.length;
       nav.appendChild(prev); nav.appendChild(lab); nav.appendChild(next);
-      box.appendChild(nav);
+      bankNav = nav;
     }
     const row = document.createElement("div"); row.className = "mix-strips";
     shown.forEach(([loop, track]) => row.appendChild(mixStrip(loop, track)));
     box.appendChild(row);
+    // Bank buttons sit below the strips, at the bottom of the Mix screen.
+    if (bankNav) box.appendChild(bankNav);
   }
 
 
@@ -4076,11 +4168,27 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     });
   }
 
+  // If a saved copy ever can't be read, it is set aside under its own key
+  // (kept, and included in Backup all) before anything new is written, so a
+  // damaged save is never overwritten and lost.
+  function keepUnreadableSave(key, raw){
+    try { localStorage.setItem(key + "_unreadable_" + Date.now(), raw); return true; } catch(e){ return false; }
+  }
   function loadLoops(){
+    let raw = null;
     try {
-      const raw = localStorage.getItem("web_instrument_loops_v1");
-      if (raw) loops = JSON.parse(raw) || [];
-    } catch(e){ loops = []; }
+      raw = localStorage.getItem("web_instrument_loops_v1");
+      if (raw){ loops = JSON.parse(raw); if (!Array.isArray(loops)) throw new Error("not a list"); }
+    } catch(e){
+      loops = [];
+      if (raw) keepUnreadableSave("web_instrument_loops_v1", raw);
+      // Fall back to the autosaved copy of the current song.
+      const p = currentProjectId ? loadProjects().find(x => x.id === currentProjectId) : null;
+      if (p && Array.isArray(p.loops)){
+        loops = JSON.parse(JSON.stringify(p.loops));
+        setTimeout(() => showMicStatus("The working copy couldn't be read, so your song was reopened from its autosave."), 0);
+      }
+    }
     loops.forEach(loop => {
       if (!loop.tracks && loop.events){
         loop.tracks = groupRecordedEventsIntoTracks(loop.events);
@@ -4200,7 +4308,15 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
 
   tempoSlider.addEventListener("input", () => {
     tempoLabel.textContent = tempoSlider.value + " BPM";
+    try { localStorage.setItem("web_instrument_tempo", tempoSlider.value); } catch(e){}
   });
+  try {
+    const t = parseInt(localStorage.getItem("web_instrument_tempo"), 10);
+    if (t >= 40 && t <= 220){ tempoSlider.value = String(t); tempoLabel.textContent = t + " BPM"; }
+    const lv = localStorage.getItem("web_instrument_length");
+    if (lv && Array.from(lengthSelect.options).some(o => o.value === lv)) lengthSelect.value = lv;
+  } catch(e){}
+  lengthSelect.addEventListener("change", () => { try { localStorage.setItem("web_instrument_length", lengthSelect.value); } catch(e){} });
 
   function startMetronome(){
     stopMetronome();
@@ -4298,6 +4414,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       }
     }
 
+    if (!micModeActive) startLiveEvents();
     if (metroToggle.checked) startMetronome();
     recordTimer = setInterval(() => {
       const el = performance.now() - recordStartTime;
@@ -4446,7 +4563,11 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
         micModeActive = false;
       } else if (recordedEvents.length > 0){
         const tracks = groupRecordedEventsIntoTracks(recordedEvents);
-        commitTake(tracks, duration, currentBPM(), recordOverdubTarget);
+        // The safety copy is removed only once the take is stored with the song.
+        const saved = commitTake(tracks, duration, currentBPM(), recordOverdubTarget);
+        stopLiveEvents(saved !== false);
+      } else {
+        stopLiveEvents(true);
       }
     }
   });
@@ -4521,9 +4642,9 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       });
       quantizeTracks(added, target.bpm, target.duration);
       added.forEach(t => target.tracks.push(t));
-      persistLoops();
+      const ok = persistLoops();
       renderLoopList();
-      return;
+      return ok;
     }
     // Brand-new loop: round up to a whole bar so it repeats cleanly, save, and play.
     const barMs = (60000 / bpm) * 4;
@@ -4534,9 +4655,10 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       name: "Loop " + (loops.length + 1), bpm, duration: rounded, tracks
     };
     loops.push(loop);
-    persistLoops();
+    const ok = persistLoops();
     renderLoopList();
     playLoop(loop);
+    return ok;
   }
 
   saveLoopBtn.addEventListener("click", () => {
@@ -6114,9 +6236,16 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   renderLoopList();
   selectInstrument("drums");
   recoverLiveTakes();
+  if (recoverLiveEvents()){
+    renderLoopList();
+    showMicStatus("Recovered a take that was still recording when the app closed — see \"Recovered take\" in Loops.");
+  }
   // Leaving the app mid-take (home button, call, closing the tab): flush the
-  // latest audio so the saved pieces are as complete as possible.
-  function flushLiveTake(){ try { if (micRecorder && micRecorder.state === "recording") micRecorder.requestData(); } catch(e){} }
+  // latest audio and notes so the saved copy is as complete as possible.
+  function flushLiveTake(){
+    try { if (micRecorder && micRecorder.state === "recording") micRecorder.requestData(); } catch(e){}
+    saveLiveEvents(true);
+  }
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushLiveTake(); });
   window.addEventListener("pagehide", flushLiveTake);
 
@@ -6233,7 +6362,8 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   colSettingsBtn.className = "col-btn";
   colSettingsBtn.innerHTML = "<span>⚙</span><b>Settings</b>";
   const colGap = document.createElement("div"); colGap.className = "col-gap";
-  tabBarEl.append(colGap, colTunerBtn, colSettingsBtn);
+  // Order, top to bottom: Settings, Tuner, (gap), Loops, Mix, Synths, Drums.
+  tabBarEl.prepend(colSettingsBtn, colTunerBtn, colGap);
   // The drum screen's own 🎸 is no longer needed: the Tuner is in the column there too.
   document.getElementById("stageTunerBtn").style.display = "none";
   document.querySelector('.tab-btn[data-tab="loops"]').setAttribute("data-help", "Loops tab — all your loops.");
