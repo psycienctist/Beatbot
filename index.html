@@ -4008,7 +4008,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     renderLoopList();
   }
 
-  // ---------- Trash / undo (keeps the last 10 deletes, survives reloads) ----------
+  // ---------- Trash / undo (keeps the last 10 deletes plus every delete with a mic take, survives reloads) ----------
   const TRASH_KEY = "web_instrument_trash_v1";
   let trash = [];
   try { trash = JSON.parse(localStorage.getItem(TRASH_KEY) || "[]") || []; } catch(e){ trash = []; }
@@ -4028,9 +4028,13 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   }
   function pushTrash(entry){
     trash.push(entry);
+    // Keep the undo list short, but never let it erase recorded audio: the
+    // oldest delete that holds no mic take drops off first, and deletes that
+    // hold mic takes stay undoable (their audio is never wiped automatically).
     while (trash.length > 10){
-      const old = trash.shift();
-      trashClipIds(old).forEach(id => { audioBufferCache.delete(id); deleteClipBlob(id); });
+      const i = trash.findIndex(e => trashClipIds(e).length === 0);
+      if (i < 0) break;
+      trash.splice(i, 1);
     }
     persistTrash(); updateUndoBtn();
     undoToastText.textContent = entry.kind === "loop" ? 'Deleted "' + entry.loop.name + '"'
