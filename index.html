@@ -550,6 +550,12 @@
   #assignMenuList { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
   .assign-opt { border: 1px solid var(--key-white-edge); background: var(--bg); color: var(--ink); border-radius: 9px; padding: 10px 6px; font-size: 0.78rem; cursor: pointer; }
   .assign-opt.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .assign-group { grid-column: 1 / -1; font-size: 0.7rem; font-weight: 700; color: var(--sub); text-transform: uppercase; letter-spacing: 0.04em; margin: 10px 0 2px; }
+  .assign-group:first-child { margin-top: 0; }
+  .assign-sub { font-size: 0.72rem; color: var(--sub); text-align: center; margin: -4px 0 10px; line-height: 1.35; }
+  .assign-sub.warn { color: #d33; }
+  .assign-actions { position: sticky; bottom: -14px; background: var(--card); display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 0 14px; margin-top: 8px; }
+  .assign-actions .btn { flex: 1 1 auto; font-size: 0.76rem; padding: 9px 8px; }
   .confirm-panel { text-align: center; font-size: 0.9rem; }
   .confirm-row { display: flex; gap: 8px; justify-content: center; margin-top: 14px; }
   #historyPanel { display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 520;
@@ -787,7 +793,7 @@
 
     <div class="card" id="kitBuilderCard" style="display:none;">
       <h2>Custom Kit Builder</h2>
-      <div class="hint" style="margin-top:0;">Pick a sound for each pad from drums, cymbals, aux percussion, and electronic/808 sources.</div>
+      <div class="hint" style="margin-top:0;">Pick a sound for each pad from the sound library or from any built-in kit (Rock, Hip-Hop, Pop, Tribal, Aux Perc).</div>
       <div class="kit-lib-row" id="kitLibRow" style="display:none;">
         <input type="text" id="kitNameInput" placeholder="Kit name">
         <button class="btn primary" id="kitRenameBtn">Rename</button>
@@ -943,9 +949,9 @@
     <button class="stage-mini" id="stageStudioBtn" data-help="Studio — instruments, loops, songs, mixdown, and the kit sound editor.">☰</button>
   </div>
   <div id="stageSwitcher" data-help="Kit switcher. Top row: the five built-in kits. Bottom row: your five custom kits — tap an empty slot to save a copy of the current kit there. Switching never loses anything."></div>
-  <div id="stageGrid" data-help="Eight drum pads. Tap to play. Hold a pad for about a second to choose which drum it plays. Each kit remembers its own layout."></div>
+  <div id="stageGrid" data-help="Eight drum pads. Tap to play. Hold a pad for about a second to choose its sound — any drum from any kit. Changing a built-in kit saves your version as a custom kit, so the original stays as it is."></div>
 </div>
-<div id="assignMenu"><div class="assign-panel"><div class="assign-title">Assign a drum to this pad</div><div id="assignMenuList"></div></div></div>
+<div id="assignMenu"><div class="assign-panel" id="assignPanel"><div class="assign-title" id="assignTitle">Choose a sound for this pad</div><div class="assign-sub" id="assignSub"></div><div id="assignMenuList"></div><div class="assign-actions"><button class="btn ghost" id="assignSaveKit" data-help="Save the kit as it is now as a new custom kit.">＋ Save as custom kit</button><button class="btn ghost" id="assignRenameKit">Rename</button><button class="btn ghost" id="assignDeleteKit">Delete kit</button><button class="btn primary" id="assignDone">Done</button></div></div></div>
 <div id="historyPanel">
   <div class="songs-panel-row"><strong id="historyTitle" style="flex:1;font-size:0.85rem;">History</strong><button class="btn ghost" id="historyClearBtn">Delete all</button><button class="btn ghost" id="historyCloseBtn">✕</button></div>
   <div id="historyList"></div>
@@ -2160,6 +2166,8 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
 
   const FACTORY_KITS = {};
   Object.keys(DRUM_KITS).forEach(k => { FACTORY_KITS[k] = DRUM_KITS[k].slice(); });
+  // Built-in kits listed in the per-pad sound picker and the kit builder.
+  const PICKER_KITS = [["rock","Rock"],["hiphop","Hip-Hop"],["pop","Pop"],["tribal","Tribal"],["aux","Aux Perc"]];
   const OVERRIDABLE_KITS = ["rock","hiphop","pop","tribal","aux"];
   let kitPadOverrides = null;
   function loadKitPadOverrides(){
@@ -2273,12 +2281,12 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     if (ov) return "tone:" + ov.category + "|" + ov.label;
     return "kit:" + kitKey + ":" + padIdx;
   }
-  function newKitFromCurrent(slotIdx){
+  function newKitFromCurrent(slotIdx, name){
     const key = drumKitKey(currentPresets.drums);
     const sounds = [];
     for (let i = 0; i < 12; i++) sounds.push(padEntryFor(key, i));
     const layout = getPadLayout(key);
-    const kit = { id: "kit_" + Date.now() + "_" + Math.floor(Math.random()*1000), name: "Custom " + (savedKits.length + 1), sounds };
+    const kit = { id: "kit_" + Date.now() + "_" + Math.floor(Math.random()*1000), name: (typeof name === "string" && name) || ("Custom " + (savedKits.length + 1)), sounds };
     savedKits.push(kit);
     persistSavedKits();
     registerSavedKit(kit);
@@ -2286,6 +2294,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     const slot = (typeof slotIdx === "number") ? slotIdx : kitSlots.indexOf(null);
     if (slot >= 0){ kitSlots[slot] = kit.id; persistSlots(); }
     selectDrumKit(kit.id);
+    return kit;
   }
 
   // ---------- Pad layouts, kit slots, kit history ----------
@@ -2993,29 +3002,157 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   stageGrid.addEventListener("contextmenu", (e) => e.preventDefault());
   stageGrid.addEventListener("selectstart", (e) => e.preventDefault());
 
-  function openAssignMenu(slot){
+  // Hold a pad: choose its sound. "This kit" moves one of the kit's own drums onto
+  // the pad (as before). The groups below list every drum from every built-in kit,
+  // plus the sound library, so any sound can go on any pad. Built-in kits are never
+  // changed by this: the first sound from elsewhere saves your version as a new
+  // custom kit (in a free slot), and later picks edit that kit. Custom kits save
+  // their changes automatically.
+  let assignSlot = -1;
+  let assignNote = "";
+  function isEditableKit(key){ return key === "custom" || !!savedKitById(key); }
+  function setPadSoundEntry(kitKey, padIdx, entry){
+    if (kitKey === "custom"){ customKitSounds[padIdx] = entry; persistCustomKitSounds(); refreshCustomKit(); return true; }
+    const sk = savedKitById(kitKey);
+    if (!sk) return false;
+    sk.sounds[padIdx] = entry; persistSavedKits(); registerSavedKit(sk);
+    return true;
+  }
+  function uniqueKitName(base){
+    const names = savedKits.map(k => k.name);
+    if (!names.includes(base)) return base;
+    let n = 2; while (names.includes(base + " " + n)) n++;
+    return base + " " + n;
+  }
+  function assignSoundToSlot(slot, entry){
+    let key = drumKitKey(currentPresets.drums);
+    const own = /^kit:([a-z]+):(\d+)$/.exec(entry);
+    if (!isEditableKit(key) && own && own[1] === key && padEntryFor(key, +own[2]) === entry){
+      // One of this kit's own drums: just move it onto the pad, nothing to save.
+      const l = getPadLayout(key); l[slot] = +own[2]; setPadLayout(key, l);
+      renderStageGrid();
+      return true;
+    }
+    if (!isEditableKit(key)){
+      if (kitSlots.indexOf(null) < 0){
+        assignNote = "All five custom kit slots are full. Delete one of your custom kits (open it, hold a pad, Delete kit), or switch to one and change its sounds there.";
+        return false;
+      }
+      const base = drumPresetLabel(currentPresets.drums);
+      const kit = newKitFromCurrent(undefined, uniqueKitName("My " + base));
+      key = kit.id;
+      assignNote = 'Saved as "' + kit.name + '" in your custom slots, so ' + base + " stays as it is.";
+    }
+    const layout = getPadLayout(key);
+    const cur = layout[slot];
+    let target = (typeof cur === "number" && layout.filter(v => v === cur).length === 1) ? cur : -1;
+    if (target < 0){ for (let i = 0; i < 12; i++){ if (!layout.includes(i)){ target = i; break; } } }
+    if (target < 0) target = (typeof cur === "number") ? cur : 0;
+    // Keep the version before this change in the kit's history (🕘), so it can be restored.
+    try { snapshotKit(currentPresets.drums); } catch(e){}
+    setPadSoundEntry(key, target, entry);
+    layout[slot] = target; setPadLayout(key, layout);
+    renderAfterKitChange();
+    try { renderKitBuilderRows(); } catch(e){}
+    return true;
+  }
+  function openAssignMenu(slot, keepScroll){
+    const panel = document.getElementById("assignPanel");
+    const scrollTop = keepScroll ? panel.scrollTop : 0;
+    if (!keepScroll) assignNote = "";
+    assignSlot = slot;
     const key = drumKitKey(currentPresets.drums);
     const pads = currentDrumPads();
-    const cur = getPadLayout(key)[slot];
+    const layout = getPadLayout(key);
+    const cur = layout[slot];
+    const curEntry = (typeof cur === "number") ? padEntryFor(key, cur) : null;
+    const editable = isEditableKit(key);
+    const kitName = drumPresetLabel(currentPresets.drums);
+    document.getElementById("assignTitle").textContent = "Pad " + (slot + 1) + " — " + (cur === "bell" ? "Ride Bell" : (pads[cur] ? pads[cur].name : "")) + " · " + kitName;
+    const sub = document.getElementById("assignSub");
+    sub.classList.toggle("warn", /full/.test(assignNote));
+    sub.textContent = assignNote || (editable
+      ? "Tap any sound to hear it on this pad. Changes save to " + kitName + " automatically."
+      : "Tap any sound to hear it on this pad. A sound from another kit saves your version as a new custom kit, so " + kitName + " stays as it is.");
     assignMenuList.innerHTML = "";
-    const opts = pads.map((p, i) => ({ value: i, label: p.name }));
-    opts.push({ value: "bell", label: "Ride Bell" });
-    opts.forEach(o => {
+    const group = (label) => { const h = document.createElement("div"); h.className = "assign-group"; h.textContent = label; assignMenuList.appendChild(h); };
+    const addOpt = (label, active, onPick) => {
       const b = document.createElement("button");
-      b.className = "assign-opt" + (o.value === cur ? " active" : "");
-      b.textContent = o.label;
-      b.addEventListener("click", () => {
-        const l = getPadLayout(key); l[slot] = o.value; setPadLayout(key, l);
-        ensureAudio();
-        if (o.value === "bell") DRUM_VARIANTS.bell(); else pads[o.value].build();
-        assignMenu.style.display = "none";
-        renderStageGrid();
-      });
+      b.className = "assign-opt" + (active ? " active" : "");
+      b.textContent = label;
+      b.addEventListener("click", onPick);
       assignMenuList.appendChild(b);
+    };
+    group("This kit (" + kitName + ")");
+    pads.forEach((p, i) => addOpt(p.name, i === cur, () => {
+      const l = getPadLayout(key); l[slot] = i; setPadLayout(key, l);
+      ensureAudio(); pads[i].build();
+      renderStageGrid();
+      openAssignMenu(slot, true);
+    }));
+    addOpt("Ride Bell", cur === "bell", () => {
+      const l = getPadLayout(key); l[slot] = "bell"; setPadLayout(key, l);
+      ensureAudio(); DRUM_VARIANTS.bell();
+      renderStageGrid();
+      openAssignMenu(slot, true);
     });
+    PICKER_KITS.forEach(([kk, label]) => {
+      group(label);
+      (FACTORY_KITS[kk] || []).forEach((p, i) => {
+        const entry = "kit:" + kk + ":" + i;
+        addOpt(p.name, curEntry === entry && kk !== key, () => {
+          ensureAudio(); p.build();
+          assignSoundToSlot(slot, entry);
+          openAssignMenu(slot, true);
+        });
+      });
+    });
+    group("Sound library");
+    SOUND_CATEGORIES.forEach(cat => {
+      Object.entries(SOUND_LIBRARY).forEach(([soundKey, def]) => {
+        if (def.cat !== cat) return;
+        addOpt(def.label, curEntry === soundKey, () => {
+          ensureAudio(); def.build();
+          assignSoundToSlot(slot, soundKey);
+          openAssignMenu(slot, true);
+        });
+      });
+    });
+    const saved = savedKitById(key);
+    document.getElementById("assignRenameKit").style.display = saved ? "" : "none";
+    document.getElementById("assignDeleteKit").style.display = saved ? "" : "none";
     assignMenu.style.display = "flex";
+    panel.scrollTop = scrollTop;
   }
-  assignMenu.addEventListener("click", (e) => { if (e.target === assignMenu) assignMenu.style.display = "none"; });
+  function closeAssignMenu(){ assignMenu.style.display = "none"; assignSlot = -1; assignNote = ""; }
+  assignMenu.addEventListener("click", (e) => { if (e.target === assignMenu) closeAssignMenu(); });
+  document.getElementById("assignDone").addEventListener("click", closeAssignMenu);
+  document.getElementById("assignSaveKit").addEventListener("click", () => {
+    if (kitSlots.indexOf(null) < 0){
+      assignNote = "All five custom kit slots are full. Delete one of your custom kits first (open it, hold a pad, Delete kit).";
+      openAssignMenu(assignSlot, true); return;
+    }
+    const kit = newKitFromCurrent(undefined, uniqueKitName("My " + drumPresetLabel(currentPresets.drums)));
+    assignNote = 'Saved as "' + kit.name + '" in your custom slots. Changes now save to it.';
+    openAssignMenu(assignSlot, true);
+  });
+  document.getElementById("assignRenameKit").addEventListener("click", () => {
+    const kit = savedKitById(currentPresets.drums);
+    if (!kit) return;
+    const name = window.prompt("Name this kit", kit.name);
+    if (name == null) return;
+    const clean = name.trim().slice(0, 40);
+    if (!clean) return;
+    kit.name = clean; persistSavedKits();
+    renderPresetRow(); try { renderLoopList(); } catch(e){}
+    renderStage();
+    assignNote = 'Renamed to "' + clean + '".';
+    openAssignMenu(assignSlot, true);
+  });
+  document.getElementById("assignDeleteKit").addEventListener("click", () => {
+    closeAssignMenu();
+    deleteCurrentSavedKit();
+  });
 
   // Mirror the main Record button into the stage bar.
   stageRecBtn.addEventListener("click", () => recBtn.click());
@@ -3110,7 +3247,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   const escBtn = document.getElementById("escBtn");
   const OVERLAYS = [
     { open: () => confirmModal.style.display === "flex", close: () => document.getElementById("confirmNo").click() },
-    { open: () => assignMenu.style.display === "flex", close: () => { assignMenu.style.display = "none"; } },
+    { open: () => assignMenu.style.display === "flex", close: () => closeAssignMenu() },
     { open: () => document.getElementById("toneMenuOverlay").classList.contains("show"), close: () => closeToneMenu() },
     { open: () => tunerOverlay.style.display === "flex", close: () => closeTuner() },
     { open: () => document.getElementById("exportOverlay").classList.contains("show"), close: () => closeExportDialog() },
@@ -6197,7 +6334,8 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       row.appendChild(keyEl);
       const sel = document.createElement("select");
       const entry = sounds[padIdx];
-      if (typeof entry === "string" && !SOUND_LIBRARY[entry]){
+      const isKitEntry = typeof entry === "string" && /^kit:(rock|hiphop|pop|tribal|aux):\d+$/.test(entry) && resolvePadEntry(entry) === FACTORY_KITS[entry.split(":")[1]][parseInt(entry.split(":")[2], 10)];
+      if (typeof entry === "string" && !SOUND_LIBRARY[entry] && !isKitEntry){
         const o = document.createElement("option"); o.value = entry; o.textContent = "Current: " + resolvePadEntry(entry).name; o.selected = true;
         sel.appendChild(o);
       }
@@ -6207,6 +6345,15 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
           if (def.cat !== cat) return;
           const o = document.createElement("option"); o.value = soundKey; o.textContent = def.label;
           if (entry === soundKey) o.selected = true;
+          group.appendChild(o);
+        });
+        sel.appendChild(group);
+      });
+      PICKER_KITS.forEach(([kk, label]) => {
+        const group = document.createElement("optgroup"); group.label = label + " kit";
+        (FACTORY_KITS[kk] || []).forEach((p, i) => {
+          const o = document.createElement("option"); o.value = "kit:" + kk + ":" + i; o.textContent = p.name + " (" + label + ")";
+          if (entry === o.value) o.selected = true;
           group.appendChild(o);
         });
         sel.appendChild(group);
@@ -6230,7 +6377,8 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     renderPresetRow();
     renderLoopList();
   });
-  document.getElementById("kitDeleteBtn").addEventListener("click", () => {
+  document.getElementById("kitDeleteBtn").addEventListener("click", () => deleteCurrentSavedKit());
+  function deleteCurrentSavedKit(){
     const id = currentPresets.drums;
     const kit = savedKitById(id);
     if (!kit) return;
@@ -6245,7 +6393,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       renderAfterKitChange();
       renderLoopList();
     });
-  });
+  }
 
   renderGrid();
   updateGridButtonsForState();
