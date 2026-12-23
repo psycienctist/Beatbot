@@ -724,10 +724,10 @@
 <div id="bendBar" data-help="Pitch bend — drag up or down while you play. It springs back to centre when you let go."><div id="bendTrack"><div id="bendThumb"></div></div></div>
 <button id="tuneBadge" title="Tuning reference for the whole app — tap to open the tuner">A = 440 Hz</button>
 <div id="tabBar">
-  <button class="tab-btn" data-tab="synths" data-help="Synths tab — the instrument and preset picker, the five-octave keyboard, the pitch wheel, and the keys lock."><span>🎹</span><b>Synths</b></button>
-  <button class="tab-btn" data-tab="drums" data-help="Drums tab — the eight drum pads and the kit switcher."><span>🥁</span><b>Drums</b></button>
   <button class="tab-btn" data-tab="loops" data-help="Loops tab — all your loops, plus Song, Mixdown, New, Import and Tuner."><span>🔁</span><b>Loops</b></button>
   <button class="tab-btn" data-tab="mix" data-help="Mix tab — volume, pan and EQ for every loop and track on one screen."><span>🎚️</span><b>Mix</b></button>
+  <button class="tab-btn" data-tab="synths" data-help="Synths tab — the instrument and preset picker, the five-octave keyboard, the pitch wheel, and the keys lock."><span>🎹</span><b>Synths</b></button>
+  <button class="tab-btn" data-tab="drums" data-help="Drums tab — the eight drum pads and the kit switcher."><span>🥁</span><b>Drums</b></button>
 </div>
 <button id="helpBtn" title="Help">❓</button>
 <div id="saveWarn" role="alert"><span id="saveWarnText"></span><button id="saveWarnClose" title="Dismiss">✕</button></div>
@@ -6359,7 +6359,8 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   colSettingsBtn.className = "col-btn";
   colSettingsBtn.innerHTML = "<span>⚙</span><b>Settings</b>";
   const colGap = document.createElement("div"); colGap.className = "col-gap";
-  tabBarEl.append(colGap, colTunerBtn, colSettingsBtn);
+  // Order, top to bottom: Settings, Tuner, (gap), Loops, Mix, Synths, Drums.
+  tabBarEl.prepend(colSettingsBtn, colTunerBtn, colGap);
   // The drum screen's own 🎸 is no longer needed: the Tuner is in the column there too.
   document.getElementById("stageTunerBtn").style.display = "none";
   document.querySelector('.tab-btn[data-tab="loops"]').setAttribute("data-help", "Loops tab — all your loops.");
