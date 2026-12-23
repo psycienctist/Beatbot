@@ -3409,9 +3409,16 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       const del = document.createElement("button");
       del.textContent = "✕"; del.title = "Delete this saved song";
       del.addEventListener("click", () => {
-        const remaining = loadProjects().filter(x => x.id !== p.id);
-        persistProjects(remaining);
-        renderSongsList();
+        askConfirm('Delete "' + p.name + '" from your saved songs? You can undo this from History.', () => {
+          const projectsNow = loadProjects();
+          const index = projectsNow.findIndex(x => x.id === p.id);
+          if (index < 0) return;
+          const removed = projectsNow[index];
+          const remaining = projectsNow.filter(x => x.id !== p.id);
+          pushTrash({ kind: "song", project: removed, index });
+          persistProjects(remaining);
+          renderSongsList();
+        }, "Delete song", "Keep song");
       });
       const exp = document.createElement("button");
       exp.textContent = "⬇"; exp.title = "Export this song as WAV or MP3";
@@ -3886,6 +3893,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     }
     persistTrash(); updateUndoBtn();
     undoToastText.textContent = entry.kind === "loop" ? 'Deleted "' + entry.loop.name + '"'
+      : entry.kind === "song" ? 'Deleted "' + entry.project.name + '"'
       : entry.kind === "kit" ? 'Deleted kit "' + entry.kit.name + '"'
       : entry.kind === "kitver" ? "Kit version deleted" : "Track removed";
     undoToast.style.display = "flex";
@@ -3907,6 +3915,15 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       const list = kitHistory[e.kitKey] || (kitHistory[e.kitKey] = []);
       e.items.slice().sort((x, y) => x.index - y.index).forEach(it => list.splice(Math.min(it.index, list.length), 0, it.entry));
       persistHistory();
+      return;
+    }
+    if (e.kind === "song"){
+      const projects = loadProjects();
+      if (!projects.some(p => p.id === e.project.id)){
+        projects.splice(Math.min(e.index, projects.length), 0, e.project);
+        persistProjects(projects);
+      }
+      renderSongsList();
       return;
     }
     if (e.kind === "loop"){
