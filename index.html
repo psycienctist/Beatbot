@@ -3441,9 +3441,17 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       const del = document.createElement("button");
       del.textContent = "✕"; del.title = "Delete this saved song";
       del.addEventListener("click", () => {
-        const remaining = loadProjects().filter(x => x.id !== p.id);
-        persistProjects(remaining);
-        renderSongsList();
+        askConfirm('Delete the saved song "' + p.name + '"? You can bring it back with Undo.', () => {
+          const all = loadProjects();
+          const index = all.findIndex(x => x.id === p.id);
+          if (index < 0) return;
+          const removed = all[index];
+          const wasCurrent = currentProjectId === p.id;
+          if (!persistProjects(all.filter(x => x.id !== p.id))) return;
+          if (wasCurrent) setCurrentProject(null);
+          pushTrash({ kind: "song", project: removed, index, wasCurrent });
+          renderSongsList();
+        }, "Delete song");
       });
       const exp = document.createElement("button");
       exp.textContent = "⬇"; exp.title = "Export this song as WAV or MP3";
@@ -4022,6 +4030,11 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   }
   function updateUndoBtn(){ undoBtn.disabled = trash.length === 0; }
   function trashClipIds(e){
+    if (e.kind === "song"){
+      const out = [];
+      ((e.project && e.project.loops) || []).forEach(l => (l.tracks || []).forEach(t => { if (t.type === "audio" && t.clipId) out.push(t.clipId); }));
+      return out;
+    }
     if (e.kind !== "loop" && e.kind !== "track") return [];
     const ts = e.kind === "loop" ? e.loop.tracks : [e.track];
     return ts.filter(t => t.type === "audio" && t.clipId).map(t => t.clipId);
@@ -4038,6 +4051,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     }
     persistTrash(); updateUndoBtn();
     undoToastText.textContent = entry.kind === "loop" ? 'Deleted "' + entry.loop.name + '"'
+      : entry.kind === "song" ? 'Deleted song "' + entry.project.name + '"'
       : entry.kind === "kit" ? 'Deleted kit "' + entry.kit.name + '"'
       : entry.kind === "kitver" ? "Kit version deleted" : "Track removed";
     undoToast.style.display = "flex";
@@ -4053,6 +4067,16 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       savedKits.push(e.kit); registerSavedKit(e.kit); persistSavedKits();
       if (e.slot >= 0 && kitSlots[e.slot] == null){ kitSlots[e.slot] = e.kit.id; persistSlots(); }
       renderPresetRow(); try { renderStage(); } catch(err){}
+      return;
+    }
+    if (e.kind === "song"){
+      const all = loadProjects();
+      if (!all.some(x => x.id === e.project.id)){
+        all.splice(Math.min(e.index, all.length), 0, e.project);
+        persistProjects(all);
+      }
+      if (e.wasCurrent && !currentProjectId) setCurrentProject(e.project.id);
+      if (songsPanel.style.display !== "none") renderSongsList();
       return;
     }
     if (e.kind === "kitver"){
