@@ -1415,6 +1415,100 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   }
   try { document.getElementById("saveWarnClose").addEventListener("click", () => { document.getElementById("saveWarn").style.display = "none"; }); } catch(e){}
 
+  // ---------- Live mic-take safety net ----------
+  // While a mic take records, each second of audio is written to IndexedDB as
+  // it arrives (keys "live_<takeId>_<seq>"), so a crash, a closed tab or a
+  // phone call can't lose the take. On a clean Stop the full take is saved and
+  // these pieces are removed; if the app closes mid-take, the next launch
+  // rebuilds the take from the pieces and adds it as a "Recovered take" loop.
+  const LIVE_TAKE_KEY = "web_instrument_live_take_v1";
+  const LIVE_PREFIX = "live_";
+  let liveTake = null;   // { id, seq, pending: Promise }
+  function liveChunkKey(takeId, seq){ return LIVE_PREFIX + takeId + "_" + String(seq).padStart(6, "0"); }
+  function startLiveTake(mimeType, bpm){
+    const id = Date.now() + "" + Math.floor(Math.random()*1000);
+    liveTake = { id, seq: 0, pending: Promise.resolve(), failed: false };
+    try { localStorage.setItem(LIVE_TAKE_KEY, JSON.stringify({ id, mimeType, bpm, startedAt: Date.now() })); } catch(e){}
+    return liveTake;
+  }
+  function saveLiveChunk(blob){
+    const lt = liveTake;
+    if (!lt || !blob || !blob.size) return;
+    const key = liveChunkKey(lt.id, lt.seq++);
+    lt.pending = lt.pending.then(() => saveClipBlob(key, blob)).catch(e => {
+      if (!lt.failed){ lt.failed = true; warnSaveFailed("your mic take while recording (it's still being captured in memory)", e); }
+    });
+  }
+  async function listLiveChunkKeys(takeId){
+    const db = await openClipDb();
+    const prefix = takeId ? LIVE_PREFIX + takeId + "_" : LIVE_PREFIX;
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(CLIP_STORE, "readonly");
+      const req = tx.objectStore(CLIP_STORE).getAllKeys();
+      req.onsuccess = () => resolve((req.result || []).filter(k => typeof k === "string" && k.indexOf(prefix) === 0).sort());
+      req.onerror = () => reject(req.error);
+    });
+  }
+  async function clearLiveTake(lt){
+    if (!lt) return;
+    try { await lt.pending; } catch(e){}
+    try {
+      const keys = await listLiveChunkKeys(lt.id);
+      for (const k of keys) await deleteClipBlob(k);
+    } catch(e){}
+    try {
+      const meta = JSON.parse(localStorage.getItem(LIVE_TAKE_KEY) || "null");
+      if (meta && meta.id === lt.id) localStorage.removeItem(LIVE_TAKE_KEY);
+    } catch(e){}
+  }
+  async function recoverLiveTakes(){
+    let keys = [];
+    try { keys = await listLiveChunkKeys(); } catch(e){ return; }
+    if (!keys.length){ try { localStorage.removeItem(LIVE_TAKE_KEY); } catch(e){} return; }
+    let meta = null;
+    try { meta = JSON.parse(localStorage.getItem(LIVE_TAKE_KEY) || "null"); } catch(e){}
+    const groups = new Map();
+    keys.forEach(k => { const id = k.slice(LIVE_PREFIX.length, k.lastIndexOf("_")); if (!groups.has(id)) groups.set(id, []); groups.get(id).push(k); });
+    let recovered = 0;
+    for (const [id, ks] of groups){
+      const parts = [];
+      for (const k of ks){ const b = await loadClipBlob(k); if (b) parts.push(b); }
+      if (!parts.length) continue;
+      const m = meta && meta.id === id ? meta : {};
+      const blob = new Blob(parts, { type: m.mimeType || parts[0].type || "audio/webm" });
+      const clipId = "clip_" + Date.now() + "_" + Math.floor(Math.random()*1000);
+      try { await saveClipBlob(clipId, blob); } catch(e){ warnSaveFailed("a recovered mic take", e); continue; }
+      let durationMs = ks.length * 1000;
+      const blobBuf = await blob.arrayBuffer();
+      try {
+        const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+        const buf = await new Promise((res, rej) => {
+          const p = new OAC(1, 1, 44100).decodeAudioData(blobBuf.slice(0), res, rej);
+          if (p && p.then) p.then(res, rej);
+        });
+        if (buf && buf.duration) durationMs = Math.round(buf.duration * 1000);
+      } catch(e){}
+      const bpm = m.bpm || currentBPM();
+      const barMs = (60000 / bpm) * 4;
+      const when = m.startedAt ? new Date(m.startedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
+      loops.push({
+        id: "loop_" + Date.now() + "_" + Math.floor(Math.random()*1000),
+        name: "Recovered take" + (when ? " " + when : ""),
+        bpm, duration: Math.max(barMs, Math.ceil(durationMs / barMs) * barMs),
+        tracks: [{ id: newTrackId(), type: "audio", muted: false, clipId, recordedBpm: bpm, durationMs, startOffsetMs: 0 }]
+      });
+      if (persistLoops()){
+        for (const k of ks){ try { await deleteClipBlob(k); } catch(e){} }
+      }
+      recovered++;
+    }
+    try { localStorage.removeItem(LIVE_TAKE_KEY); } catch(e){}
+    if (recovered){
+      renderLoopList();
+      showMicStatus("Recovered " + recovered + " mic take" + (recovered === 1 ? "" : "s") + " that didn't finish saving — see \"Recovered take\" in Loops.");
+    }
+  }
+
   // ---------- Mic audio clip storage (IndexedDB) ----------
   // Raw mic takes are heavier than loop/preset JSON, so they live in their
   // own IndexedDB store rather than localStorage — isolated from, and can't
@@ -3527,7 +3621,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     let clipList = [];
     try { clipList = await readAllClips(); } catch(e){ clipList = []; }
     for (const c of clipList){
-      if (!c.blob) continue;
+      if (!c.blob || String(c.id).indexOf(LIVE_PREFIX) === 0) continue;
       clips.push({ id: c.id, type: c.blob.type || "", data: await blobToBase64(c.blob) });
     }
     return { format: BACKUP_FORMAT, version: 1, createdAt: new Date().toISOString(), refA, storage, clips };
@@ -4193,8 +4287,10 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
         }
         if (!MediaRecorder.isTypeSupported(mimeType)) mimeType = "audio/webm";
         micRecorder = new MediaRecorder(micStream, { mimeType });
-        micRecorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) micChunks.push(e.data); };
-        micRecorder.start();
+        startLiveTake(mimeType, currentBPM());
+        micRecorder.ondataavailable = (e) => { if (e.data && e.data.size > 0){ micChunks.push(e.data); saveLiveChunk(e.data); } };
+        // 1-second slices: each one is saved to the device as it arrives.
+        micRecorder.start(1000);
       } catch(e){
         micModeActive = false;
         setSpeakerConnected(true);
@@ -4315,6 +4411,9 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
           const blob = new Blob(micChunks, { type: micRecorder.mimeType || "audio/webm" });
           const rawClipId = "clip_" + Date.now() + "_" + Math.floor(Math.random()*1000);
           await saveClipBlob(rawClipId, blob);
+          // The whole take is safely stored now; the per-second pieces can go.
+          const finishedLive = liveTake; liveTake = null;
+          clearLiveTake(finishedLive);
           const rawTrack = { recordedBpm: currentBPM(), durationMs: duration, clipId: rawClipId };
 
           const wantsMerge = micModeSelect.value === "merge" && micMergeTrackSelect.value && recordOverdubTarget;
@@ -6007,6 +6106,12 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   loadLoops();
   renderLoopList();
   selectInstrument("drums");
+  recoverLiveTakes();
+  // Leaving the app mid-take (home button, call, closing the tab): flush the
+  // latest audio so the saved pieces are as complete as possible.
+  function flushLiveTake(){ try { if (micRecorder && micRecorder.state === "recording") micRecorder.requestData(); } catch(e){} }
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushLiveTake(); });
+  window.addEventListener("pagehide", flushLiveTake);
 
   // ---------- Top-left transport: Record, Play, Save, Load, Mixdown ----------
   // Studio screen: these buttons sit first in the top-left zone. Pad screen: the stage
