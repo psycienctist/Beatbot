@@ -418,6 +418,9 @@
   .loops-undo { border:1px solid var(--key-white-edge); background:var(--bg); color:var(--ink); border-radius:6px; font-size:0.66rem; padding:3px 7px; cursor:pointer; }
   .loops-undo:disabled { opacity:0.35; cursor:default; }
   #undoToast { display:none; position:fixed; bottom:14px; left:50%; transform:translateX(-50%); z-index:900; background:var(--ink); color:var(--bg2); font-size:0.78rem; padding:9px 12px; border-radius:10px; box-shadow:0 6px 20px var(--shadow); align-items:center; gap:12px; }
+  #saveWarn { display:none; position:fixed; top:8px; left:8px; right:8px; z-index:950; background:#b3261e; color:#fff; font-size:0.8rem; line-height:1.35; padding:10px 12px; border-radius:10px; box-shadow:0 6px 20px var(--shadow); align-items:flex-start; gap:10px; }
+  #saveWarn span { flex:1; }
+  #saveWarn button { border:none; background:rgba(255,255,255,0.22); color:#fff; border-radius:6px; padding:4px 9px; font-size:0.8rem; cursor:pointer; }
   #undoToast button { border:none; background:var(--accent); color:#fff; border-radius:6px; padding:5px 11px; font-size:0.76rem; cursor:pointer; }
   .zone-loopbtn .rec-btn { width:100%; }
   .side-btn {
@@ -723,6 +726,7 @@
   <button class="tab-btn" data-tab="mix" data-help="Mix tab — volume, pan and EQ for every loop and track on one screen."><span>🎚️</span><b>Mix</b></button>
 </div>
 <button id="helpBtn" title="Help">❓</button>
+<div id="saveWarn" role="alert"><span id="saveWarnText"></span><button id="saveWarnClose" title="Dismiss">✕</button></div>
 <div id="undoToast"><span id="undoToastText"></span><button id="undoToastBtn">Undo</button></div>
 <div id="helpBanner">Help mode — tap anything to see what it does. Tap ❓ again (or Esc) to exit.</div>
 <div id="helpTooltip" style="display:none;">
@@ -1385,6 +1389,25 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     if (audioCtx.state === "suspended") audioCtx.resume();
   }
 
+  // ---------- Save-failure warning ----------
+  // Every save of songs, loops, the undo list and mic takes reports failure
+  // here instead of failing silently, so the musician knows to act.
+  function isQuotaError(err){
+    return !!err && (err.name === "QuotaExceededError" || err.name === "NS_ERROR_DOM_QUOTA_REACHED" || err.code === 22 || err.code === 1014);
+  }
+  function warnSaveFailed(what, err){
+    const full = isQuotaError(err);
+    const msg = "⚠️ Couldn't save " + what + (full ? " — this device's storage for the app is full." : ".") +
+      " Your work is still open, but it isn't stored yet. Don't close the app: export a Mixdown, then free up space.";
+    try {
+      const el = document.getElementById("saveWarn");
+      document.getElementById("saveWarnText").textContent = msg;
+      el.style.display = "flex";
+    } catch(e){}
+    try { console.warn("Save failed:", what, err); } catch(e){}
+  }
+  try { document.getElementById("saveWarnClose").addEventListener("click", () => { document.getElementById("saveWarn").style.display = "none"; }); } catch(e){}
+
   // ---------- Mic audio clip storage (IndexedDB) ----------
   // Raw mic takes are heavier than loop/preset JSON, so they live in their
   // own IndexedDB store rather than localStorage — isolated from, and can't
@@ -1411,6 +1434,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       tx.objectStore(CLIP_STORE).put(blob, clipId);
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error || new Error("clip save aborted"));
     });
   }
   async function loadClipBlob(clipId){
@@ -3367,7 +3391,8 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     } catch(e){ return []; }
   }
   function persistProjects(projects){
-    try { localStorage.setItem(PROJECTS_KEY, JSON.stringify(projects)); } catch(e){}
+    try { localStorage.setItem(PROJECTS_KEY, JSON.stringify(projects)); return true; }
+    catch(e){ warnSaveFailed("your song list", e); return false; }
   }
 
   const saveSongBtn = document.getElementById("saveSongBtn");
@@ -3846,8 +3871,11 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     });
   }
   function persistLoops(){
-    try { localStorage.setItem("web_instrument_loops_v1", JSON.stringify(loops)); } catch(e){}
-    try { autosaveProject(); } catch(e){}
+    let ok = true;
+    try { localStorage.setItem("web_instrument_loops_v1", JSON.stringify(loops)); }
+    catch(e){ ok = false; warnSaveFailed("your loops", e); }
+    try { autosaveProject(); } catch(e){ ok = false; warnSaveFailed("the current song", e); }
+    return ok;
   }
 
   function deleteTrack(loopId, trackId){
@@ -3871,7 +3899,10 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   const undoToast = document.getElementById("undoToast");
   const undoToastText = document.getElementById("undoToastText");
   let undoToastTimer = null;
-  function persistTrash(){ try { localStorage.setItem(TRASH_KEY, JSON.stringify(trash)); } catch(e){} }
+  function persistTrash(){
+    try { localStorage.setItem(TRASH_KEY, JSON.stringify(trash)); return true; }
+    catch(e){ warnSaveFailed("the undo list (deleted items may not be restorable after a reload)", e); return false; }
+  }
   function updateUndoBtn(){ undoBtn.disabled = trash.length === 0; }
   function trashClipIds(e){
     if (e.kind !== "loop" && e.kind !== "track") return [];
@@ -4165,6 +4196,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
           }
         } catch(e){
           showMicStatus("Mic take couldn't be saved.");
+          warnSaveFailed("your mic take", e);
         }
         recBtnLabel.textContent = "Record";
         micModeActive = false;
