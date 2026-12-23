@@ -5897,6 +5897,18 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   topTransport.insertBefore(rowNewBtn, mixdownBtn);
   topTransport.insertBefore(rowImportBtn, mixdownBtn);
 
+  // ---------- Time: the recording clock sits top-left, above Record, on every screen ----------
+  const timeStyle = document.createElement("style");
+  timeStyle.textContent = `
+    #elapsed.top-time { position: fixed; top: 6px; left: 50px; z-index: 470; height: 26px; line-height: 26px; min-width: 0;
+      text-align: left; font-size: 0.85rem; font-variant-numeric: tabular-nums; color: var(--sub); pointer-events: none; }
+    #stageElapsed { display: none !important; }
+  `;
+  document.head.appendChild(timeStyle);
+  const topTimeEl = document.getElementById("elapsed");
+  topTimeEl.classList.add("top-time");
+  document.body.appendChild(topTimeEl);
+
   let startTab = "drums";
   try { const st = localStorage.getItem("web_instrument_tab"); if (TAB_NAMES.indexOf(st) >= 0) startTab = st; } catch(e){}
   setTab(startTab, true);
