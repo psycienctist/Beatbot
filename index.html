@@ -5890,6 +5890,13 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   document.getElementById("stageTunerBtn").style.display = "none";
   document.querySelector('.tab-btn[data-tab="loops"]').setAttribute("data-help", "Loops tab — all your loops.");
 
+  // ---------- Top row: Record, Play, Save, Load, New, Import, Mixdown ----------
+  const rowNewBtn = document.getElementById("newProjectBtn");
+  const rowImportBtn = document.getElementById("importAudioBtn");
+  rowNewBtn.innerHTML = "📄<br>New";
+  topTransport.insertBefore(rowNewBtn, mixdownBtn);
+  topTransport.insertBefore(rowImportBtn, mixdownBtn);
+
   let startTab = "drums";
   try { const st = localStorage.getItem("web_instrument_tab"); if (TAB_NAMES.indexOf(st) >= 0) startTab = st; } catch(e){}
   setTab(startTab, true);
