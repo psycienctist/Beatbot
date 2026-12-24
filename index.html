@@ -738,6 +738,12 @@
     #mixView { order: 3; flex-shrink: 0; }
     body.tab-loops .zone-loops { max-height: none; flex: 1 1 auto; min-height: 55vh; }
   }
+  /* ---------- Instrument, not a document: no text selection, press-and-hold menus or double-tap zoom anywhere ---------- */
+  html, body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body { touch-action: manipulation; }
+  body * { -webkit-touch-callout: none; -webkit-user-drag: none; }
+  input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+  .card:has(#pianoWrap), .card:has(#pianoWrap) * { -webkit-user-select: none; user-select: none; }
 </style>
 
 </head>
@@ -2674,6 +2680,24 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   // Keys never select their note labels or open the press-and-hold menu while playing.
   pianoWrapEl.addEventListener("contextmenu", (e) => e.preventDefault());
   pianoWrapEl.addEventListener("selectstart", (e) => e.preventDefault());
+  // iPhone Safari ignores preventDefault on pointerdown for its own gestures (press-and-hold
+  // selection, Look Up / link menus, double-tap zoom). Cancelling the touch itself stops them.
+  // The keys still play from pointer events; help mode keeps its taps.
+  const kbTouchGuard = (e) => {
+    if (document.body.classList.contains("help-mode")) return;
+    if (e.cancelable) e.preventDefault();
+  };
+  ["touchstart", "touchmove", "touchend"].forEach(t => pianoWrapEl.addEventListener(t, kbTouchGuard, { passive: false }));
+  // Anywhere on the page: no text selection or press-and-hold menu, except in text boxes.
+  const isEditableTarget = (t) => {
+    const el = t && (t.nodeType === 1 ? t : t.parentElement);
+    return !!(el && el.closest && el.closest('input, textarea, select, [contenteditable="true"]'));
+  };
+  document.addEventListener("selectstart", (e) => { if (!isEditableTarget(e.target)) e.preventDefault(); });
+  document.addEventListener("contextmenu", (e) => { if (!isEditableTarget(e.target)) e.preventDefault(); });
+  function clearPageSelection(){
+    try { const s = window.getSelection && window.getSelection(); if (s && s.rangeCount && !isEditableTarget(document.activeElement)) s.removeAllRanges(); } catch(err){}
+  }
 
   // Keys scroll lock: free = sliding pans the keyboard; locked = keyboard stays put.
   let keysLocked = false;
@@ -2750,6 +2774,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     let startX = null, startScroll = 0, pid = null;
     el.addEventListener("pointerdown", (e) => {
       e.preventDefault();
+      clearPageSelection();
       el.classList.add("active");
       noteOn(id, parseInt(semitone, 10));
       if (!keysLocked){
