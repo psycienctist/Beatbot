@@ -2328,7 +2328,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   const userSamplePlaybackBuffers = new Map(); // id -> device playback buffer, created only on first trigger
   // Beat Bot decodes files into its own channel/sample-rate representation.
   // Web Audio is touched only when a decoded sample is triggered for playback.
-  function sampleAudioBuffer(channelData, sampleRate){
+  function makeSamplePcm(channelData, sampleRate){
     if (!Array.isArray(channelData) || !channelData.length || !sampleRate) throw new Error("Invalid decoded audio.");
     const frames = channelData.reduce((n, c) => Math.max(n, c ? c.length : 0), 0);
     if (!frames) throw new Error("The file contains no audio samples.");
@@ -2381,7 +2381,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
         output[ch][frame] = Math.max(-1, Math.min(1, value));
       }
     }
-    return sampleAudioBuffer(output, sampleRate);
+    return makeSamplePcm(output, sampleRate);
   }
   async function decodeMp3(arrBuf){
     const api = window["mpg123-decoder"];
@@ -2392,7 +2392,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       const result = decoder.decode(new Uint8Array(arrBuf));
       if (!result || !result.channelData || !result.samplesDecoded || !result.sampleRate) throw new Error("The MP3 contains no decodable audio frames.");
       const channels = result.channelData.map(channel => channel.subarray(0, result.samplesDecoded));
-      return sampleAudioBuffer(channels, result.sampleRate);
+      return makeSamplePcm(channels, result.sampleRate);
     } finally {
       try { decoder.free(); } catch(e){}
     }
