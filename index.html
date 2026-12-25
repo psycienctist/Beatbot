@@ -529,7 +529,9 @@
   .stage-elapsed { font-size: 0.85rem; color: var(--sub); font-variant-numeric: tabular-nums; }
   .stage-spacer { flex: 1; }
   .stage-mini { width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--key-white-edge); background: var(--card); color: var(--ink); font-size: 1rem; cursor: pointer; }
-  #stageSwitcher { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 6px; padding: 4px 8px 8px; }
+  #stageSwitcher { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 0; padding: 4px 8px 8px; }
+  #patternMap { flex: 1 1 0; min-height: 0; position: relative; border: 1px solid var(--key-white-edge); border-radius: 10px; background: var(--card); overflow: hidden; }
+  #patternMap canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   .stage-row { flex: 1; display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
   .stage-kit { border: 1px solid var(--key-white-edge); border-radius: 10px; background: var(--card); color: var(--ink);
     font-size: 0.72rem; font-weight: 600; padding: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
@@ -599,9 +601,9 @@
   /* Off (any tab but Synths, or no keyboard showing): grayed out, the thumb stays parked at centre and touches do nothing. */
   #bendBar.bend-off { opacity: 0.35; filter: grayscale(1); cursor: default; }
   #bendBar.bend-off #bendThumb { background: var(--sub); box-shadow: none; }
-  /* Drums tab: the same wheel becomes the kit switcher. Double-tap the centre button (it lights up), then push it up or down. */
+  /* Drums tab: the same wheel opens the kit drawer. Tap the centre button (it lights up), then push it up (built-in kits) or down (your kits). */
   #bendBar.kit-mode #bendThumb { height: 30px; border-radius: 15px; display: flex; align-items: center; justify-content: center; }
-  #bendBar.kit-mode #bendThumb::after { content: "double\Atap"; white-space: pre; font-size: 7px; font-weight: 700; line-height: 8px; letter-spacing: -0.2px; color: #fff; text-align: center; }
+  #bendBar.kit-mode #bendThumb::after { content: "tap"; white-space: pre; font-size: 7px; font-weight: 700; line-height: 8px; letter-spacing: -0.2px; color: #fff; text-align: center; }
   #bendBar.kit-mode.kit-armed #bendThumb::after { content: "\25B2\A\25BC"; font-size: 8px; font-weight: 400; line-height: 9px; letter-spacing: 0; }
   #bendBar.kit-mode.kit-armed #bendTrack { border-color: var(--accent); box-shadow: inset 0 0 6px var(--shadow), 0 0 0 2px var(--accent); }
   #bendBar.kit-mode.kit-armed #bendThumb { transform: translateY(-50%) scale(0.92); }
@@ -777,7 +779,7 @@
 </head>
 <body>
 
-<div id="bendBar" data-help="Bottom-left wheel. On Synths (keyboard showing) it's pitch bend — drag up or down while you play; it springs back to centre when you let go. On Drums it switches kits, but only after a double-tap: double-tap the centre button (it lights up and shows arrows), then push it up for the next kit or down for the previous one. You can lift your finger between the double-tap and the push, or keep holding. Once you've moved it and let go, it locks again. If you don't move it within 4 seconds, it locks again by itself. A customised built-in kit is saved to a free custom slot before switching away. Grayed out on Loops and Mix."><div id="bendTrack"><div id="bendThumb"></div></div></div>
+<div id="bendBar" data-help="Bottom-left wheel. On Synths (keyboard showing) it's pitch bend — drag up or down while you play; it springs back to centre when you let go. On Drums it opens your kits, but only after a tap: tap the centre button once (it lights up and shows arrows), then push it up to open the built-in kits (Rock, Hip-Hop, Pop, Tribal, Aux Perc) left of Record, or down to open your custom kits there. Tap a kit to switch to it. Once you've pushed it and let go, it locks again. If you don't move it within 4 seconds, it locks again by itself. A customised built-in kit is saved to a free custom slot before switching away. Grayed out on Loops and Mix."><div id="bendTrack"><div id="bendThumb"></div></div></div>
 <div id="kitWheelLabel" aria-live="polite"></div>
 <button id="tuneBadge" title="Tuning reference for the whole app — tap to open the tuner">A = 440 Hz</button>
 <div id="tabBar">
@@ -1006,7 +1008,7 @@
     <button class="stage-mini" id="stageKitViewBtn" data-help="Switch to the drawn drum-kit layout.">🥁</button>
     <button class="stage-mini" id="stageStudioBtn" data-help="Studio — instruments, loops, songs, mixdown, and the kit sound editor.">☰</button>
   </div>
-  <div id="stageSwitcher" data-help="Kit switcher. Top row: the five built-in kits. Bottom row: your five custom kits — tap an empty slot to save a copy of the current kit there. Switching never loses anything."></div>
+  <div id="stageSwitcher" data-help="Pattern map — shows the drum pattern you just played, one row per pad (cymbals on top, kick at the bottom), in sixteenth notes at the current tempo. While you record, it shows the take. When you play without recording, a new pattern starts after a pause of about two seconds."></div>
   <div id="stageGrid" data-help="Eight drum pads. Tap to play. Hold a pad for about a second to choose its sound — any drum from any kit. Changing a built-in kit saves your version as a custom kit, so the original stays as it is."></div>
 </div>
 <input type="file" id="sampleUploadInput" accept="audio/*,.wav,.wave,.aif,.aiff,.mp3,.m4a,.caf,.flac,.ogg" multiple style="display:none;"><div id="assignMenu"><div class="assign-panel" id="assignPanel"><div class="assign-title" id="assignTitle">Choose a sound for this pad</div><div class="assign-sub" id="assignSub"></div><div id="assignMenuList"></div><div class="assign-actions"><button class="btn ghost" id="assignSaveKit" data-help="Save the kit as it is now as a new custom kit.">＋ Save as custom kit</button><button class="btn ghost" id="assignRenameKit">Rename</button><button class="btn ghost" id="assignDeleteKit">Delete kit</button><button class="btn primary" id="assignDone">Done</button></div></div></div>
@@ -2540,6 +2542,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     renderPresetRow();
     updatePanelVisibility();
     try { renderStage(); } catch(e){}
+    try { renderKitDrawer(); } catch(e){}
   }
   function selectDrumKit(value){
     const prev = currentPresets.drums;
@@ -2690,6 +2693,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     const ev = {kind:"hit", padIdx, preset: currentPresets.drums};
     if (variant) ev.variant = variant;
     recordEvent(ev);
+    try { patternMapHit(padIdx, variant); } catch(e){}
   }
 
   // ---------- Build instrument UI ----------
@@ -2907,19 +2911,18 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     updateBendState();
   }
 
-  // ---------- Drums tab: the wheel is a kit switcher ----------
-  // Safety first: the wheel is locked until you double-tap the centre button (it says "double tap").
-  // Double-tap the centre: the wheel unlocks (it lights up and shows arrows) and stays unlocked after
-  // you lift your finger. Then press the centre and push up (next kit) or down (previous kit); or just
-  // keep holding after the second tap and push. Each push is one kit; come back toward the centre to
-  // push again in the same touch. Once you've moved it and let go, it springs back and locks again.
+  // ---------- Drums tab: the wheel opens the kit drawer ----------
+  // Safety first: the wheel is locked until you tap the centre button once (it says "tap").
+  // Tap the centre: the wheel unlocks (it lights up and shows arrows) and stays unlocked after you
+  // lift your finger. Then press the centre and push up: the built-in kits (Rock, Hip-Hop, Pop, Tribal,
+  // Aux Perc) open in the drawer left of Record. Push down: your custom kits open there instead.
+  // Tap a kit in the drawer to switch to it. Once you've pushed it and let go, it springs back and locks.
   // If unlocked but not moved within KW_ARMED_MS, it locks again by itself.
-  // A single tap, a plain hold, a drag without the double-tap, or a touch off the centre does nothing.
+  // A plain hold, a drag without the tap first, or a touch off the centre does nothing.
   // If you've customised a built-in kit (moved its drums or changed its sounds) and it isn't saved
-  // yet, switching away saves your version as a new custom kit in a free slot first.
-  // The order is the five built-in kits, then your saved custom kits (slot order), and it wraps around.
+  // yet, switching away from it in the drawer saves your version as a new custom kit in a free slot first.
   const kitWheelLabel = document.getElementById("kitWheelLabel");
-  const KW_DOUBLE_TAP_MS = 400, KW_TAP_MAX_MS = 350, KW_ARMED_MS = 4000;
+  const KW_TAP_MAX_MS = 350, KW_ARMED_MS = 4000;
   let kwArmTimer = null, kwSwitched = false;
   let kwPid = null, kwUnlocked = false, kwStartY = 0, kwDownAt = 0, kwMoved = false, kwLatched = 0, kwLastTapAt = 0, kwLabelTimer = null, kwAnim = null;
   function kitWheelIsOn(){ return document.body.classList.contains("tab-drums"); }
@@ -3022,19 +3025,12 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     e.preventDefault();
     const r = bendBar.getBoundingClientRect();
     const onCentre = Math.abs(e.clientY - (r.top + r.height / 2)) <= 22;
-    if (!onCentre){ kwLastTapAt = 0; return; }   // off the centre: nothing, and it breaks a double-tap
+    if (!onCentre) return;   // off the centre: nothing
     const now = performance.now();
     kwPid = e.pointerId; kwStartY = e.clientY; kwDownAt = now; kwMoved = false; kwLatched = 0; kwSwitched = false;
     try { bendBar.setPointerCapture(e.pointerId); } catch(err){}
-    if (kwUnlocked){
-      // Already unlocked by a double-tap: this press grabs the wheel.
-      kitWheelArm(); kwLastTapAt = 0;
-    } else if (kwLastTapAt && now - kwLastTapAt <= KW_DOUBLE_TAP_MS){
-      // Second press of a double-tap: unlocked now, and it stays unlocked after this finger lifts.
-      kitWheelArm(); kwLastTapAt = 0;
-    } else {
-      kwUnlocked = false;   // first press: locked, it only counts as the first tap
-    }
+    if (kwUnlocked) kitWheelArm();   // already unlocked by a tap: this press grabs the wheel
+    else kwUnlocked = false;         // locked: this press only counts as the unlocking tap
   });
   bendBar.addEventListener("pointermove", (e) => {
     if (e.pointerId !== kwPid || !kitWheelIsOn()) return;
@@ -3042,7 +3038,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     if (!kwUnlocked) return;   // locked: the wheel doesn't move
     const f = kitWheelFrac(e);
     kitWheelThumb(f);
-    if (kwLatched === 0 && Math.abs(f) >= 0.4){ kwLatched = f > 0 ? 1 : -1; kwSwitched = true; kitWheelStep(kwLatched); }
+    if (kwLatched === 0 && Math.abs(f) >= 0.4){ kwLatched = f > 0 ? 1 : -1; kwSwitched = true; openKitDrawer(kwLatched > 0 ? "presets" : "custom"); }
     else if (kwLatched !== 0 && Math.abs(f) <= 0.15) kwLatched = 0;   // back near centre: ready to click again
   });
   function kitWheelUp(e){
@@ -3052,13 +3048,13 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     if (kwUnlocked){
       kitWheelSpringBack();
       kwLastTapAt = 0;
-      if (kwSwitched) kitWheelLock();   // moved it and let go: locked again, needs a new double-tap
+      if (kwSwitched) kitWheelLock();   // moved it and let go: locked again, needs a new tap
       else kitWheelArmTimeout();        // not moved yet: stays unlocked for a few seconds
       kwSwitched = false;
       return;
     }
-    // Locked press: a quick, still tap starts the double-tap window; anything else does nothing.
-    kwLastTapAt = (e.type === "pointerup" && !kwMoved && now - kwDownAt <= KW_TAP_MAX_MS) ? now : 0;
+    // Locked press: a quick, still tap unlocks it; a hold or a drag does nothing.
+    if (e.type === "pointerup" && !kwMoved && now - kwDownAt <= KW_TAP_MAX_MS){ kitWheelArm(); kitWheelArmTimeout(); }
   }
   bendBar.addEventListener("pointerup", kitWheelUp);
   bendBar.addEventListener("pointercancel", kitWheelUp);
@@ -3291,28 +3287,12 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   }
   function renderStage(){ if (stageActive()){ renderStageSwitcher(); renderStageGrid(); } }
 
+  // The kits used to sit here; they now open from the wheel, left of Record (see the kit drawer). This space is the pattern map.
   function renderStageSwitcher(){
-    stageSwitcher.innerHTML = "";
-    const row1 = document.createElement("div"); row1.className = "stage-row";
-    for (let i = 0; i < 5; i++){
-      const b = document.createElement("button");
-      b.className = "stage-kit" + (currentPresets.drums === i ? " active" : "");
-      b.textContent = PRESET_LABELS.drums[i];
-      b.addEventListener("click", () => selectDrumKit(i));
-      row1.appendChild(b);
+    if (!document.getElementById("patternMap")){
+      stageSwitcher.innerHTML = '<div id="patternMap"><canvas id="patternCanvas"></canvas></div>';
     }
-    const row2 = document.createElement("div"); row2.className = "stage-row";
-    for (let s = 0; s < 5; s++){
-      const kit = kitSlots[s] ? savedKitById(kitSlots[s]) : null;
-      const b = document.createElement("button");
-      b.className = "stage-kit" + (kit ? "" : " empty") + (kit && currentPresets.drums === kit.id ? " active" : "");
-      b.textContent = kit ? kit.name : "＋ Slot " + (s + 1);
-      b.title = kit ? "Your custom kit" : "Empty slot — tap to save a copy of the current kit here";
-      b.addEventListener("click", () => { if (kit) selectDrumKit(kit.id); else newKitFromCurrent(s); });
-      row2.appendChild(b);
-    }
-    stageSwitcher.appendChild(row1);
-    stageSwitcher.appendChild(row2);
+    try { renderPatternMap(); } catch(e){}
   }
 
   function sqClass(padIdx, isBell){
@@ -7422,7 +7402,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   placeTime();
 
   // ---------- Bottom of the screen: Record bottom-right, and a sideways scroll bar across the whole bottom ----------
-  // The scroll bar is locked like the Drums wheel: double-tap its centre button (it lights up), then press the
+  // The scroll bar is locked like the Drums wheel: tap its centre button once (it lights up), then press the
   // centre and push left or right. Synths (keyboard showing): scrolls the keyboard while you hold it over.
   // Mix (more than four channels): each push moves one set of four channels. Grayed out everywhere else.
   // Let go after moving it: it springs back to centre and locks. Unlocked but not moved for 4 s: it locks.
@@ -7435,7 +7415,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     #hTrack::before { content: ""; position: absolute; top: 8px; bottom: 8px; left: 50%; width: 2px; margin-left: -1px; background: var(--key-white-edge); }
     #hThumb { position: absolute; top: 3px; bottom: 3px; left: 50%; width: 64px; transform: translateX(-50%); border-radius: 15px; background: var(--accent);
       box-shadow: 0 2px 6px var(--shadow); display: flex; align-items: center; justify-content: center; color: #fff; pointer-events: none; }
-    #hThumb::after { content: "double tap"; font-size: 9px; font-weight: 700; letter-spacing: -0.2px; white-space: nowrap; }
+    #hThumb::after { content: "tap"; font-size: 9px; font-weight: 700; letter-spacing: -0.2px; white-space: nowrap; }
     #hBar.h-armed #hThumb::after { content: "\\25C0 \\25B6"; font-size: 10px; font-weight: 400; letter-spacing: 2px; }
     #hBar.h-armed #hTrack { border-color: var(--accent); box-shadow: inset 0 0 6px var(--shadow), 0 0 0 2px var(--accent); }
     #hBar.h-armed #hThumb { transform: translateX(-50%) scale(0.94); }
@@ -7474,7 +7454,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
 
   const hBar = document.createElement("div");
   hBar.id = "hBar";
-  hBar.setAttribute("data-help", "Bottom scroll bar. Locked until you double-tap the centre button; it lights up. Then press the centre and push left or right. On Synths it scrolls the keyboard for as long as you hold it over. On Mix it moves one set of four channels per push. Let go and it springs back and locks again. Grayed out on Drums and Loops.");
+  hBar.setAttribute("data-help", "Bottom scroll bar. Locked until you tap the centre button once; it lights up. Then press the centre and push left or right. On Synths it scrolls the keyboard for as long as you hold it over. On Mix it moves one set of four channels per push. Let go and it springs back and locks again. Grayed out on Drums and Loops.");
   hBar.innerHTML = '<div id="hTrack"></div><div id="hThumb"></div>';
   document.body.appendChild(hBar);
   const hBarLabel = document.createElement("div");
@@ -7538,12 +7518,12 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     if (!hBarMode() || hbPid !== null) return;
     const r = hBar.getBoundingClientRect();
     const onCentre = Math.abs(e.clientX - (r.left + r.width / 2)) <= 32;
-    if (!onCentre){ hbLastTapAt = 0; return; }   // off the centre: nothing, and it breaks a double-tap
+    if (!onCentre) return;   // off the centre: nothing
     const now = performance.now();
     hbPid = e.pointerId; hbStartX = e.clientX; hbDownAt = now; hbMoved = false; hbLatched = 0; hbUsed = false;
     try { hBar.setPointerCapture(e.pointerId); } catch(err){}
-    if (hbUnlocked || (hbLastTapAt && now - hbLastTapAt <= KW_DOUBLE_TAP_MS)){ hBarArm(); hbLastTapAt = 0; }
-    else hbUnlocked = false;   // first press: locked, it only counts as the first tap
+    if (hbUnlocked) hBarArm();   // already unlocked by a tap: this press grabs the bar
+    else hbUnlocked = false;     // locked: this press only counts as the unlocking tap
   });
   hBar.addEventListener("pointermove", (e) => {
     if (e.pointerId !== hbPid) return;
@@ -7576,13 +7556,188 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       hbUsed = false;
       return;
     }
-    hbLastTapAt = (e.type === "pointerup" && !hbMoved && now - hbDownAt <= KW_TAP_MAX_MS) ? now : 0;
+    // Locked press: a quick, still tap unlocks it; a hold or a drag does nothing.
+    if (e.type === "pointerup" && !hbMoved && now - hbDownAt <= KW_TAP_MAX_MS){ hBarArm(); hBarArmTimeout(); }
   }
   hBar.addEventListener("pointerup", hBarUp);
   hBar.addEventListener("pointercancel", hBarUp);
   new MutationObserver(hBarSync).observe(document.body, { attributes: true, attributeFilter: ["class"] });
   new MutationObserver(hBarSync).observe(document.getElementById("mixView"), { childList: true, subtree: true });
   hBarSync();
+
+  // ---------- Drums: kit drawer, left of Record ----------
+  // Tap the wheel's centre, then push it up: the built-in kits open here. Push it down: your custom kits.
+  // Tap a kit to switch to it. The drawer stays open so you can try kits one after another;
+  // ✕ closes it, and it closes by itself when you leave Drums.
+  const kitDrawerStyle = document.createElement("style");
+  kitDrawerStyle.textContent = `
+    #kitDrawer { position: fixed; left: 50px; right: calc(var(--rec-size) + 18px); bottom: calc(var(--hbar-gap) + var(--hbar-h) + 6px + env(safe-area-inset-bottom));
+      height: var(--rec-size); z-index: 468; display: none; align-items: center; gap: 6px; padding: 0 4px 0 8px; box-sizing: border-box;
+      background: var(--card); border: 1px solid var(--accent); border-radius: 14px; box-shadow: 0 3px 10px var(--shadow);
+      touch-action: pan-x; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+    body.tab-drums #kitDrawer.open { display: flex; animation: kdIn 0.16s ease-out; }
+    @keyframes kdIn { from { opacity: 0; transform: translateX(-12px); } to { opacity: 1; transform: none; } }
+    #kitDrawer .kd-head { flex: none; font-size: 9px; font-weight: 700; color: var(--accent); line-height: 11px; text-align: center; width: 34px; }
+    #kitDrawer .kd-list { flex: 1 1 auto; min-width: 0; display: flex; gap: 6px; overflow-x: auto; overflow-y: hidden; padding: 6px 0; scrollbar-width: none; }
+    #kitDrawer .kd-list::-webkit-scrollbar { display: none; }
+    #kitDrawer .kd-kit { flex: none; height: 38px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--key-white-edge); background: var(--bg);
+      color: var(--ink); font-size: 0.74rem; font-weight: 600; white-space: nowrap; cursor: pointer; max-width: 130px; overflow: hidden; text-overflow: ellipsis; }
+    #kitDrawer .kd-kit.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    #kitDrawer .kd-kit.empty { color: var(--sub); border-style: dashed; font-weight: 500; }
+    #kitDrawer .kd-x { flex: none; width: 28px; height: 28px; border-radius: 50%; border: none; background: transparent; color: var(--sub); font-size: 0.9rem; cursor: pointer; padding: 0; }
+    #kitWheelLabel { bottom: calc(var(--hbar-gap) + var(--hbar-h) + 14px + var(--rec-size) + env(safe-area-inset-bottom)); }
+    @media (max-height: 520px) { #kitDrawer { left: 94px; } }
+  `;
+  document.head.appendChild(kitDrawerStyle);
+  const kitDrawer = document.createElement("div");
+  kitDrawer.id = "kitDrawer";
+  kitDrawer.setAttribute("data-help", "Kit drawer. Tap the wheel's centre, then push it up for the built-in kits or down for your custom kits; they open here. Tap a kit to switch to it. An empty slot saves a copy of the kit you're on. ✕ closes the drawer.");
+  kitDrawer.innerHTML = '<div class="kd-head" id="kdHead"></div><div class="kd-list" id="kdList"></div><button class="kd-x" id="kdClose" aria-label="Close kits">✕</button>';
+  document.body.appendChild(kitDrawer);
+  const kdHead = document.getElementById("kdHead");
+  const kdList = document.getElementById("kdList");
+  let kitDrawerMode = null;
+  function kitDrawerPick(value){
+    const before = currentPresets.drums;
+    if (value === before) return;
+    const auto = kitWheelAutoSave();
+    selectDrumKit(value);
+    if (auto && auto.saved) kitWheelShowLabel('Saved "' + auto.saved.name + '" in your kits', 2200);
+    else if (auto && auto.full) kitWheelShowLabel("Custom slots full, " + kitWheelName(before) + " kept as is", 2600);
+    renderKitDrawer();
+  }
+  function renderKitDrawer(){
+    if (!kitDrawerMode) return;
+    const keep = kdList.scrollLeft;
+    kdHead.textContent = kitDrawerMode === "presets" ? "\u25B2\nKits" : "\u25BC\nMy kits";
+    kdHead.style.whiteSpace = "pre-line";
+    kdList.innerHTML = "";
+    const add = (label, cls, onPick, title) => {
+      const b = document.createElement("button");
+      b.className = "kd-kit" + (cls ? " " + cls : "");
+      b.textContent = label; if (title) b.title = title;
+      b.addEventListener("click", onPick);
+      kdList.appendChild(b);
+      return b;
+    };
+    if (kitDrawerMode === "presets"){
+      for (let i = 0; i < 5; i++) add(PRESET_LABELS.drums[i], currentPresets.drums === i ? "active" : "", () => kitDrawerPick(i));
+    } else {
+      for (let sl = 0; sl < 5; sl++){
+        const kit = kitSlots[sl] ? savedKitById(kitSlots[sl]) : null;
+        if (kit) add(kit.name, currentPresets.drums === kit.id ? "active" : "", () => kitDrawerPick(kit.id), "Your custom kit");
+        else add("＋ Slot " + (sl + 1), "empty", () => { newKitFromCurrent(sl); renderKitDrawer(); }, "Empty slot — tap to save a copy of the current kit here");
+      }
+    }
+    kdList.scrollLeft = keep;
+    const act = kdList.querySelector(".kd-kit.active");
+    if (act && (act.offsetLeft < kdList.scrollLeft || act.offsetLeft + act.offsetWidth > kdList.scrollLeft + kdList.clientWidth)) kdList.scrollLeft = act.offsetLeft - 6;
+  }
+  function openKitDrawer(mode){
+    const was = kitDrawerMode;
+    kitDrawerMode = mode;
+    if (was !== mode) kdList.scrollLeft = 0;
+    kitDrawer.classList.add("open");
+    renderKitDrawer();
+  }
+  function closeKitDrawer(){ kitDrawerMode = null; kitDrawer.classList.remove("open"); }
+  document.getElementById("kdClose").addEventListener("click", closeKitDrawer);
+  kitDrawer.addEventListener("contextmenu", (e) => e.preventDefault());
+  // Keep the drawer in step when a kit changes some other way, and close it when you leave Drums.
+  new MutationObserver(() => { if (!document.body.classList.contains("tab-drums") && kitDrawerMode) closeKitDrawer(); })
+    .observe(document.body, { attributes: true, attributeFilter: ["class"] });
+
+  // ---------- Drums: pattern map above the pads ----------
+  // One row per pad (cymbals on top, kick at the bottom), one column per sixteenth note at the current tempo.
+  // While recording: the take, timed from the start of the take. Playing without recording: a new pattern
+  // starts after a pause of PM_GAP_MS. Up to four bars show; a longer pattern shows its last four bars.
+  const PM_GAP_MS = 2000, PM_MAX_BARS = 4, PM_ROW_SLOTS = [1, 3, 5, 7, 0, 2, 4, 6];
+  let pm = { mode: "free", t0: 0, last: 0, hits: [] };
+  function patternMapHit(padIdx, variant){
+    const now = performance.now();
+    const key = variant === "bell" ? "bell" : padIdx;
+    if (isRecording){
+      if (pm.mode !== "take" || pm.t0 !== recordStartTime) pm = { mode: "take", t0: recordStartTime, last: now, hits: [] };
+    } else if (pm.mode !== "free" || !pm.hits.length || now - pm.last > PM_GAP_MS){
+      pm = { mode: "free", t0: now, last: now, hits: [] };
+    }
+    pm.last = now;
+    pm.hits.push({ t: Math.max(0, now - pm.t0), key });
+    renderPatternMap();
+  }
+  function renderPatternMap(){
+    const cv = document.getElementById("patternCanvas");
+    if (!cv || !stageActive()) return;
+    const box = cv.parentNode.getBoundingClientRect();
+    const W = Math.max(1, Math.round(box.width)), H = Math.max(1, Math.round(box.height));
+    const dpr = window.devicePixelRatio || 1;
+    if (cv.width !== W * dpr || cv.height !== H * dpr){ cv.width = W * dpr; cv.height = H * dpr; }
+    const g = cv.getContext("2d");
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, W, H);
+    const css = getComputedStyle(document.documentElement);
+    const col = (n, d) => (css.getPropertyValue(n) || "").trim() || d;
+    const ink = col("--ink", "#222"), sub = col("--sub", "#888"), edge = col("--key-white-edge", "#ccc"), accent = col("--accent", "#c0492f"), bg = col("--bg", "#f4efe6");
+    const layout = getPadLayout(drumKitKey(currentPresets.drums));
+    const pads = currentDrumPads();
+    const rows = PM_ROW_SLOTS.map(sl => {
+      const a = layout[sl];
+      return { key: a, name: a === "bell" ? "Ride Bell" : (pads[a] ? pads[a].name : "") };
+    });
+    const stepMs = 60000 / currentBPM() / 4;
+    const steps = pm.hits.map(h => ({ step: Math.round(h.t / stepMs), key: h.key }));
+    const maxStep = steps.reduce((m, s) => Math.max(m, s.step), 0);
+    const totalBars = Math.max(1, Math.ceil((maxStep + 1) / 16));
+    const bars = Math.min(PM_MAX_BARS, totalBars);
+    const firstBar = totalBars - bars;
+    const cols = bars * 16, firstStep = firstBar * 16;
+    const headH = 16, labelW = 64, padX = 6, padB = 4;
+    const gw = W - labelW - padX, gh = H - headH - padB;
+    const rh = gh / rows.length, cw = gw / cols;
+    // Header
+    g.font = "700 10px -apple-system, system-ui, sans-serif";
+    g.textBaseline = "middle";
+    g.fillStyle = sub;
+    const what = !pm.hits.length ? "Pattern — play the pads and it shows here"
+      : (pm.mode === "take" ? (isRecording ? "Recording" : "Last take") : "Just played") + " · " + fmtBpm(currentBPM()) + " BPM · "
+        + (totalBars > bars ? "bars " + (firstBar + 1) + "–" + totalBars : bars + (bars === 1 ? " bar" : " bars"));
+    g.fillText(what, 8, headH / 2 + 1);
+    // Rows
+    for (let r = 0; r < rows.length; r++){
+      const y = headH + r * rh;
+      if (r % 2 === 0){ g.fillStyle = bg; g.fillRect(labelW, y, gw, rh); }
+      g.fillStyle = ink; g.font = "600 " + Math.max(8, Math.min(10, rh * 0.55)) + "px -apple-system, system-ui, sans-serif";
+      let name = rows[r].name; while (name.length > 3 && g.measureText(name).width > labelW - 10) name = name.slice(0, -1);
+      if (name !== rows[r].name) name = name.slice(0, -1) + "…";
+      g.fillText(name, 8, y + rh / 2);
+    }
+    // Beat and bar lines
+    for (let c = 0; c <= cols; c++){
+      if (c % 4 !== 0) continue;
+      g.fillStyle = c % 16 === 0 ? sub : edge;
+      g.fillRect(Math.round(labelW + c * cw), headH, c % 16 === 0 ? 1.5 : 1, gh);
+    }
+    // Hits
+    g.fillStyle = accent;
+    steps.forEach(s => {
+      if (s.step < firstStep) return;
+      const r = rows.findIndex(x => x.key === s.key);
+      if (r < 0) return;
+      const c = s.step - firstStep;
+      const w = Math.max(2, cw - 2), h = Math.max(3, rh - 3);
+      const x = labelW + c * cw + (cw - w) / 2, y = headH + r * rh + (rh - h) / 2;
+      const rad = Math.min(3, w / 2, h / 2);
+      g.beginPath();
+      if (g.roundRect) g.roundRect(x, y, w, h, rad); else g.rect(x, y, w, h);
+      g.fill();
+    });
+  }
+  window.addEventListener("resize", () => { try { renderPatternMap(); } catch(e){} });
+  // Redraw when a take starts or stops (the header says Recording / Last take), and when the tempo moves.
+  new MutationObserver(() => { try { renderPatternMap(); } catch(e){} }).observe(recBtnLabel, { childList: true, characterData: true, subtree: true });
+  try { document.getElementById("tempoSlider").addEventListener("input", () => { try { renderPatternMap(); } catch(e){} }); } catch(e){}
+
+  try { renderPatternMap(); } catch(e){}
 
   let startTab = "drums";
   try { const st = localStorage.getItem("web_instrument_tab"); if (TAB_NAMES.indexOf(st) >= 0) startTab = st; } catch(e){}
