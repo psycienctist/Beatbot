@@ -570,6 +570,16 @@
   .assign-group:first-child { margin-top: 0; }
   .assign-sub { font-size: 0.72rem; color: var(--sub); text-align: center; margin: -4px 0 10px; line-height: 1.35; }
   .assign-sub.warn { color: #d33; }
+  .assign-upload { grid-column: 1 / -1; border: 2px dashed var(--accent); background: transparent; color: var(--accent); border-radius: 10px; padding: 12px 8px; font-size: 0.86rem; font-weight: 700; cursor: pointer; }
+  .assign-upload:disabled { opacity: 0.5; cursor: default; }
+  .assign-upload-note { grid-column: 1 / -1; font-size: 0.72rem; line-height: 1.35; text-align: center; color: var(--sub); margin: -2px 0 2px; }
+  .assign-upload-note.ok { color: #1a8a3a; font-weight: 600; }
+  .assign-upload-note.err { color: #d33; }
+  .assign-user { position: relative; display: flex; }
+  .assign-user .assign-opt { flex: 1; min-width: 0; padding-right: 26px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .assign-user .assign-opt.fresh:not(.active) { border-color: #1a8a3a; box-shadow: inset 0 0 0 1px #1a8a3a; }
+  .assign-del { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; border: 0; background: transparent; color: var(--sub); font-size: 0.8rem; cursor: pointer; border-radius: 6px; }
+  .assign-opt.active + .assign-del { color: #fff; }
   .assign-actions { position: sticky; bottom: -14px; background: var(--card); display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 0 14px; margin-top: 8px; }
   .assign-actions .btn { flex: 1 1 auto; font-size: 0.76rem; padding: 9px 8px; }
   .confirm-panel { text-align: center; font-size: 0.9rem; }
@@ -808,7 +818,7 @@
     </div>
     <div class="songs-list" id="songsList"></div>
     <div class="songs-backup-row">
-      <button class="btn ghost" id="backupBtn" data-help="Backup — saves one file with all your songs, loops, mic takes, kits and settings. Keep it somewhere safe (Files, iCloud, email).">⬇ Backup all</button>
+      <button class="btn ghost" id="backupBtn" data-help="Backup — saves one file with all your songs, loops, mic takes, kits, your uploaded sounds and settings. Keep it somewhere safe (Files, iCloud, email).">⬇ Backup all</button>
       <button class="btn ghost" id="restoreBtn" data-help="Restore — load a Backup file. Songs in the backup are added back; nothing on this device is deleted.">⬆ Restore</button>
       <input type="file" id="restoreInput" accept=".json,application/json" style="display:none;">
     </div>
@@ -999,7 +1009,7 @@
   <div id="stageSwitcher" data-help="Kit switcher. Top row: the five built-in kits. Bottom row: your five custom kits — tap an empty slot to save a copy of the current kit there. Switching never loses anything."></div>
   <div id="stageGrid" data-help="Eight drum pads. Tap to play. Hold a pad for about a second to choose its sound — any drum from any kit. Changing a built-in kit saves your version as a custom kit, so the original stays as it is."></div>
 </div>
-<div id="assignMenu"><div class="assign-panel" id="assignPanel"><div class="assign-title" id="assignTitle">Choose a sound for this pad</div><div class="assign-sub" id="assignSub"></div><div id="assignMenuList"></div><div class="assign-actions"><button class="btn ghost" id="assignSaveKit" data-help="Save the kit as it is now as a new custom kit.">＋ Save as custom kit</button><button class="btn ghost" id="assignRenameKit">Rename</button><button class="btn ghost" id="assignDeleteKit">Delete kit</button><button class="btn primary" id="assignDone">Done</button></div></div></div>
+<input type="file" id="sampleUploadInput" accept="audio/*,.wav,.wave,.aif,.aiff,.mp3,.m4a,.caf,.flac,.ogg" multiple style="display:none;"><div id="assignMenu"><div class="assign-panel" id="assignPanel"><div class="assign-title" id="assignTitle">Choose a sound for this pad</div><div class="assign-sub" id="assignSub"></div><div id="assignMenuList"></div><div class="assign-actions"><button class="btn ghost" id="assignSaveKit" data-help="Save the kit as it is now as a new custom kit.">＋ Save as custom kit</button><button class="btn ghost" id="assignRenameKit">Rename</button><button class="btn ghost" id="assignDeleteKit">Delete kit</button><button class="btn primary" id="assignDone">Done</button></div></div></div>
 <div id="historyPanel">
   <div class="songs-panel-row"><strong id="historyTitle" style="flex:1;font-size:0.85rem;">History</strong><button class="btn ghost" id="historyClearBtn">Delete all</button><button class="btn ghost" id="historyCloseBtn">✕</button></div>
   <div id="historyList"></div>
@@ -2299,6 +2309,95 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   function persistCustomKitSounds(){
     try { localStorage.setItem("web_instrument_custom_kit_v1", JSON.stringify(customKitSounds)); } catch(e){}
   }
+  // ---------- Your own drum samples ----------
+  // Uploaded hits are kept as audio files in the same on-device store as mic takes
+  // (so Save -> Backup all carries them), and their names in localStorage.
+  // A pad that uses one stores "user:<id>" in its kit, like any other sound.
+  const USER_SAMPLES_KEY = "web_instrument_user_samples_v1";
+  const USER_SAMPLE_PREFIX = "usersample_";
+  let userSamples = [];
+  try { userSamples = JSON.parse(localStorage.getItem(USER_SAMPLES_KEY) || "[]") || []; } catch(e){ userSamples = []; }
+  userSamples = userSamples.filter(u => u && u.id && u.name);
+  function persistUserSamples(){
+    try { localStorage.setItem(USER_SAMPLES_KEY, JSON.stringify(userSamples)); return true; }
+    catch(e){ warnSaveFailed("your sample list", e); return false; }
+  }
+  function userSampleById(id){ return userSamples.find(u => u.id === id); }
+  const userSampleBuffers = new Map(); // id -> AudioBuffer
+  function decodeAudioOffline(arrBuf){
+    const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    const ctx = audioCtx || new OAC(1, 1, 44100);
+    return new Promise((res, rej) => {
+      const p = ctx.decodeAudioData(arrBuf.slice(0), res, rej);
+      if (p && p.then) p.then(res, rej);
+    });
+  }
+  async function loadUserSampleBuffer(id){
+    if (userSampleBuffers.has(id)) return userSampleBuffers.get(id);
+    try {
+      const blob = await loadClipBlob(USER_SAMPLE_PREFIX + id);
+      if (!blob) return null;
+      const buf = await decodeAudioOffline(await blob.arrayBuffer());
+      userSampleBuffers.set(id, buf);
+      return buf;
+    } catch(e){ return null; }
+  }
+  let userSamplesReady = Promise.resolve();
+  function loadAllUserSamples(){
+    userSamplesReady = Promise.all(userSamples.map(u => loadUserSampleBuffer(u.id))).catch(() => {});
+    return userSamplesReady;
+  }
+  function playUserSample(id){
+    const buf = userSampleBuffers.get(id);
+    if (!buf){ loadUserSampleBuffer(id); return; }
+    if (!audioCtx) return;
+    const src = audioCtx.createBufferSource(); src.buffer = buf;
+    const g = audioCtx.createGain(); g.gain.value = 0.9;
+    src.connect(g); g.connect(currentDest());
+    src.start(audioNow());
+  }
+  function userSamplePad(id){
+    const u = userSampleById(id);
+    return { name: u ? u.name : "Missing sample", user: id, build: () => playUserSample(id) };
+  }
+  function cleanSampleName(fileName){
+    let n = String(fileName || "Sample").replace(/\.[a-z0-9]{1,5}$/i, "").replace(/[_]+/g, " ").trim().slice(0, 28) || "Sample";
+    const names = userSamples.map(u => u.name);
+    if (!names.includes(n)) return n;
+    let i = 2; while (names.includes(n + " " + i)) i++;
+    return n + " " + i;
+  }
+  // Adds the chosen files; returns { added: [sample], failed: [fileName] }.
+  async function addUserSampleFiles(files){
+    const added = [], failed = [];
+    for (const f of files){
+      try {
+        const arrBuf = await f.arrayBuffer();
+        const buf = await decodeAudioOffline(arrBuf);
+        if (!buf || !buf.duration) throw new Error("empty");
+        const id = Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);
+        await saveClipBlob(USER_SAMPLE_PREFIX + id, new Blob([arrBuf], { type: f.type || "audio/wav" }));
+        const u = { id, name: cleanSampleName(f.name), dur: Math.round(buf.duration * 1000), size: f.size, added: Date.now() };
+        userSamples.push(u);
+        userSampleBuffers.set(id, buf);
+        added.push(u);
+      } catch(e){ failed.push(f.name || "a file"); }
+    }
+    if (added.length){ persistUserSamples(); try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch(e){} }
+    return { added, failed };
+  }
+  function kitsUsingUserSample(id){
+    const e = "user:" + id, names = [];
+    if (customKitSounds && customKitSounds.includes(e)) names.push("Custom");
+    savedKits.forEach(k => { if (k.sounds.includes(e)) names.push(k.name); });
+    return names;
+  }
+  async function removeUserSample(id){
+    userSamples = userSamples.filter(u => u.id !== id);
+    persistUserSamples();
+    userSampleBuffers.delete(id);
+    await deleteClipBlob(USER_SAMPLE_PREFIX + id);
+  }
   // A pad entry is a library sound key, "tone:<category>|<label>" (a long-press tone
   // swap), or "kit:<builtin>:<pad>" (a factory pad copied from a built-in kit).
   function resolvePadEntry(entry){
@@ -2312,6 +2411,8 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
         const parts = entry.split(":");
         const pad = FACTORY_KITS[parts[1]] && FACTORY_KITS[parts[1]][parseInt(parts[2], 10)];
         if (pad) return pad;
+      } else if (entry.indexOf("user:") === 0){
+        return userSamplePad(entry.slice(5));
       } else if (SOUND_LIBRARY[entry]){
         return { name: SOUND_LIBRARY[entry].label, build: SOUND_LIBRARY[entry].build };
       }
@@ -2324,6 +2425,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   }
   loadCustomKitSounds();
   refreshCustomKit();
+  loadAllUserSamples();
 
   // ---------- Saved kit library: unlimited named kits, each a selectable preset ----------
   const SAVED_KITS_KEY = "web_instrument_saved_kits_v1";
@@ -3348,6 +3450,51 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       b.addEventListener("click", onPick);
       assignMenuList.appendChild(b);
     };
+    // Your own sounds come first, with the Upload button right on top.
+    group("Your sounds");
+    const up = document.createElement("button");
+    up.className = "assign-upload"; up.id = "assignUploadBtn";
+    up.textContent = uploadBusy ? "Adding…" : "⬆ Upload your own sounds";
+    up.disabled = uploadBusy;
+    up.addEventListener("click", () => { sampleUploadInput.value = ""; sampleUploadInput.click(); });
+    assignMenuList.appendChild(up);
+    const note = document.createElement("div");
+    note.className = "assign-upload-note" + (uploadNote.cls ? " " + uploadNote.cls : "");
+    note.id = "assignUploadNote";
+    note.textContent = uploadNote.text || (userSamples.length
+      ? "Tap one of your sounds to put it on this pad. You can pick several files at once."
+      : "Pick WAV (or other audio) files from your phone. You can pick several at once; they're kept with your kits.");
+    assignMenuList.appendChild(note);
+    userSamples.forEach(u => {
+      const entry = "user:" + u.id;
+      const wrap = document.createElement("div"); wrap.className = "assign-user";
+      const b = document.createElement("button");
+      b.className = "assign-opt" + (curEntry === entry ? " active" : "") + (uploadNote.fresh && uploadNote.fresh.includes(u.id) ? " fresh" : "");
+      b.textContent = u.name; b.title = u.name;
+      b.addEventListener("click", () => {
+        ensureAudio(); playUserSample(u.id);
+        uploadNote = { text: "" };
+        if (assignSoundToSlot(slot, entry)) assignNote = assignNote || ('"' + u.name + '" is on this pad.');
+        openAssignMenu(slot, true);
+      });
+      const del = document.createElement("button");
+      del.className = "assign-del"; del.textContent = "✕"; del.title = "Remove " + u.name; del.setAttribute("aria-label", "Remove " + u.name);
+      del.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        const used = kitsUsingUserSample(u.id);
+        if (used.length){
+          uploadNote = { text: '"' + u.name + '" is on a pad in ' + used.join(", ") + ". Put another sound on that pad first, then you can remove it.", cls: "err" };
+          openAssignMenu(slot, true); return;
+        }
+        askConfirm('Remove "' + u.name + '" from your sounds?', async () => {
+          await removeUserSample(u.id);
+          uploadNote = { text: 'Removed "' + u.name + '".', cls: "" };
+          openAssignMenu(slot, true);
+        }, "Remove", "Cancel");
+      });
+      wrap.appendChild(b); wrap.appendChild(del);
+      assignMenuList.appendChild(wrap);
+    });
     group("This kit (" + kitName + ")");
     pads.forEach((p, i) => addOpt(p.name, i === cur, () => {
       const l = getPadLayout(key); l[slot] = i; setPadLayout(key, l);
@@ -3389,7 +3536,37 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     assignMenu.style.display = "flex";
     panel.scrollTop = scrollTop;
   }
-  function closeAssignMenu(){ assignMenu.style.display = "none"; assignSlot = -1; assignNote = ""; }
+  function closeAssignMenu(){ assignMenu.style.display = "none"; assignSlot = -1; assignNote = ""; uploadNote = { text: "" }; }
+  // Upload: pick one or many audio files; each becomes one of "Your sounds".
+  // The first one goes straight onto the pad you're holding, and plays.
+  let uploadNote = { text: "" }, uploadBusy = false;
+  const sampleUploadInput = document.getElementById("sampleUploadInput");
+  sampleUploadInput.addEventListener("change", async () => {
+    const files = Array.from(sampleUploadInput.files || []);
+    sampleUploadInput.value = "";
+    if (!files.length || assignSlot < 0) return;
+    const slot = assignSlot;
+    ensureAudio();
+    uploadBusy = true;
+    uploadNote = { text: "Adding " + files.length + " sound" + (files.length === 1 ? "" : "s") + "…" };
+    openAssignMenu(slot, true);
+    let res = { added: [], failed: files.map(f => f.name) };
+    try { res = await addUserSampleFiles(files); } catch(e){}
+    uploadBusy = false;
+    if (assignSlot !== slot) return;
+    const parts = [];
+    if (res.added.length){
+      const first = res.added[0];
+      playUserSample(first.id);
+      assignSoundToSlot(slot, "user:" + first.id);
+      parts.push("✓ Added " + res.added.length + " sound" + (res.added.length === 1 ? "" : "s") + ": " + res.added.map(u => u.name).join(", ") + ".");
+      parts.push('"' + first.name + '" is now on this pad.' + (res.added.length > 1 ? " Tap any of the others to use it instead, or hold another pad to give it one." : ""));
+    }
+    if (res.failed.length) parts.push("Couldn't read " + res.failed.join(", ") + " — try a WAV or MP3 file.");
+    uploadNote = { text: parts.join(" "), cls: res.added.length ? "ok" : "err", fresh: res.added.map(u => u.id) };
+    openAssignMenu(slot, true);
+    if (res.added.length) showMicStatus("Added " + res.added.length + " sound" + (res.added.length === 1 ? "" : "s") + " to Your sounds.");
+  });
   assignMenu.addEventListener("click", (e) => { if (e.target === assignMenu) closeAssignMenu(); });
   document.getElementById("assignDone").addEventListener("click", closeAssignMenu);
   document.getElementById("assignSaveKit").addEventListener("click", () => {
@@ -4147,7 +4324,8 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       const name = "BeatBot-backup-" + d.getFullYear() + "-" + pad(d.getMonth()+1) + "-" + pad(d.getDate()) + "-" + pad(d.getHours()) + pad(d.getMinutes()) + ".json";
       await saveExportFile(blob, name);
       let songs = 0; try { songs = JSON.parse(data.storage[PROJECTS_KEY] || "[]").length; } catch(e){}
-      showMicStatus("Backup made: " + songs + " song" + (songs === 1 ? "" : "s") + ", " + data.clips.length + " mic take" + (data.clips.length === 1 ? "" : "s") + ".");
+      const nSamples = data.clips.filter(c => String(c.id).indexOf(USER_SAMPLE_PREFIX) === 0).length, nTakes = data.clips.length - nSamples;
+      showMicStatus("Backup made: " + songs + " song" + (songs === 1 ? "" : "s") + ", " + nTakes + " mic take" + (nTakes === 1 ? "" : "s") + (nSamples ? ", " + nSamples + " of your sounds" : "") + ".");
     } catch(e){
       warnSaveFailed("the backup file", e);
     }
@@ -4187,8 +4365,9 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     }
     let songs = 0; try { songs = JSON.parse(data.storage[PROJECTS_KEY] || "[]").length; } catch(e){}
     const when = data.createdAt ? new Date(data.createdAt).toLocaleString() : "an unknown date";
-    askConfirm("Restore the backup from " + when + "? It has " + songs + " song" + (songs === 1 ? "" : "s") + " and " + (data.clips || []).length +
-      " mic take" + ((data.clips || []).length === 1 ? "" : "s") + ". Its songs are added to your list and its loops and settings are loaded; nothing else on this device is deleted. The app will reload.",
+    const rSamples = (data.clips || []).filter(c => c && String(c.id).indexOf(USER_SAMPLE_PREFIX) === 0).length, rTakes = (data.clips || []).length - rSamples;
+    askConfirm("Restore the backup from " + when + "? It has " + songs + " song" + (songs === 1 ? "" : "s") + " and " + rTakes +
+      " mic take" + (rTakes === 1 ? "" : "s") + (rSamples ? " plus " + rSamples + " of your sounds" : "") + ". Its songs are added to your list and its loops and settings are loaded; nothing else on this device is deleted. The app will reload.",
       async () => {
         try {
           stopAllLoopPlayback();
@@ -5773,6 +5952,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   }
 
   async function renderOffline(entries, totalSec, onProgress){
+    try { await userSamplesReady; } catch(e){}
     const renderLenSec = totalSec + EXPORT_TAIL_SEC;
     const off = new OfflineAudioContext(2, Math.ceil(renderLenSec * EXPORT_SR), EXPORT_SR);
     const saved = { audioCtx, masterGain, compressor, activeDest };
