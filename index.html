@@ -1009,7 +1009,7 @@
   <div id="stageSwitcher" data-help="Kit switcher. Top row: the five built-in kits. Bottom row: your five custom kits — tap an empty slot to save a copy of the current kit there. Switching never loses anything."></div>
   <div id="stageGrid" data-help="Eight drum pads. Tap to play. Hold a pad for about a second to choose its sound — any drum from any kit. Changing a built-in kit saves your version as a custom kit, so the original stays as it is."></div>
 </div>
-<input type="file" id="sampleUploadInput" accept="audio/*,.wav,.wave,.aif,.aiff,.mp3,.m4a,.caf,.flac,.ogg" multiple style="display:none;"><div id="assignMenu"><div class="assign-panel" id="assignPanel"><div class="assign-title" id="assignTitle">Choose a sound for this pad</div><div class="assign-sub" id="assignSub"></div><div id="assignMenuList"></div><div class="assign-actions"><button class="btn ghost" id="assignSaveKit" data-help="Save the kit as it is now as a new custom kit.">＋ Save as custom kit</button><button class="btn ghost" id="assignRenameKit">Rename</button><button class="btn ghost" id="assignDeleteKit">Delete kit</button><button class="btn primary" id="assignDone">Done</button></div></div></div>
+<input type="file" id="sampleUploadInput" accept=".wav,.mp3,audio/wav,audio/x-wav,audio/mpeg,audio/mp3" multiple style="display:none;"><div id="assignMenu"><div class="assign-panel" id="assignPanel"><div class="assign-title" id="assignTitle">Choose a sound for this pad</div><div class="assign-sub" id="assignSub"></div><div id="assignMenuList"></div><div class="assign-actions"><button class="btn ghost" id="assignSaveKit" data-help="Save the kit as it is now as a new custom kit.">＋ Save as custom kit</button><button class="btn ghost" id="assignRenameKit">Rename</button><button class="btn ghost" id="assignDeleteKit">Delete kit</button><button class="btn primary" id="assignDone">Done</button></div></div></div>
 <div id="historyPanel">
   <div class="songs-panel-row"><strong id="historyTitle" style="flex:1;font-size:0.85rem;">History</strong><button class="btn ghost" id="historyClearBtn">Delete all</button><button class="btn ghost" id="historyCloseBtn">✕</button></div>
   <div id="historyList"></div>
@@ -2334,7 +2334,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
     const ctx = audioCtx || new OAC(1, 1, sampleRate);
     const buffer = ctx.createBuffer(channelData.length, frames, sampleRate);
-    channelData.forEach((source, ch) => buffer.copyToChannel(source, ch));
+    channelData.forEach((source, ch) => buffer.getChannelData(ch).set(source));
     return buffer;
   }
   function decodePcmWav(arrBuf){
@@ -2472,7 +2472,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
         for (const u of added){
           userSampleBuffers.delete(u.id);
           try { await deleteClipBlob(USER_SAMPLE_PREFIX + u.id); } catch(e){}
-          failed.push(u.name);
+          storageFailed.push(u.name);
         }
         added.length = 0;
         return { added, failed, storageFailed, saveFailed: true };
