@@ -589,9 +589,10 @@
   /* Off (any tab but Synths, or no keyboard showing): grayed out, the thumb stays parked at centre and touches do nothing. */
   #bendBar.bend-off { opacity: 0.35; filter: grayscale(1); cursor: default; }
   #bendBar.bend-off #bendThumb { background: var(--sub); box-shadow: none; }
-  /* Drums tab: the same wheel becomes the kit switcher. Double-tap the centre button and hold (it lights up), then click up or down. */
+  /* Drums tab: the same wheel becomes the kit switcher. Double-tap the centre button (it lights up), then push it up or down. */
   #bendBar.kit-mode #bendThumb { height: 30px; border-radius: 15px; display: flex; align-items: center; justify-content: center; }
-  #bendBar.kit-mode #bendThumb::after { content: "\25B2\A\25BC"; white-space: pre; font-size: 8px; line-height: 9px; color: #fff; text-align: center; }
+  #bendBar.kit-mode #bendThumb::after { content: "double\Atap"; white-space: pre; font-size: 7px; font-weight: 700; line-height: 8px; letter-spacing: -0.2px; color: #fff; text-align: center; }
+  #bendBar.kit-mode.kit-armed #bendThumb::after { content: "\25B2\A\25BC"; font-size: 8px; font-weight: 400; line-height: 9px; letter-spacing: 0; }
   #bendBar.kit-mode.kit-armed #bendTrack { border-color: var(--accent); box-shadow: inset 0 0 6px var(--shadow), 0 0 0 2px var(--accent); }
   #bendBar.kit-mode.kit-armed #bendThumb { transform: translateY(-50%) scale(0.92); }
   #kitWheelLabel { position: fixed; left: 50px; bottom: calc(60px + env(safe-area-inset-bottom)); z-index: 2100; padding: 6px 12px; border-radius: 10px;
@@ -766,7 +767,7 @@
 </head>
 <body>
 
-<div id="bendBar" data-help="Bottom-left wheel. On Synths (keyboard showing) it's pitch bend — drag up or down while you play; it springs back to centre when you let go. On Drums it switches kits, but only after a double-tap: tap the centre button, then press it again and keep holding (it lights up), and click up for the next kit or down for the previous one. Let go and it locks again. A customised built-in kit is saved to a free custom slot before switching away. Grayed out on Loops and Mix."><div id="bendTrack"><div id="bendThumb"></div></div></div>
+<div id="bendBar" data-help="Bottom-left wheel. On Synths (keyboard showing) it's pitch bend — drag up or down while you play; it springs back to centre when you let go. On Drums it switches kits, but only after a double-tap: double-tap the centre button (it lights up and shows arrows), then push it up for the next kit or down for the previous one. You can lift your finger between the double-tap and the push, or keep holding. Once you've moved it and let go, it locks again. If you don't move it within 4 seconds, it locks again by itself. A customised built-in kit is saved to a free custom slot before switching away. Grayed out on Loops and Mix."><div id="bendTrack"><div id="bendThumb"></div></div></div>
 <div id="kitWheelLabel" aria-live="polite"></div>
 <button id="tuneBadge" title="Tuning reference for the whole app — tap to open the tuner">A = 440 Hz</button>
 <div id="tabBar">
@@ -2805,16 +2806,19 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   }
 
   // ---------- Drums tab: the wheel is a kit switcher ----------
-  // Safety first: the wheel is locked until you double-tap the centre button.
-  // Tap the centre once, then press it again within 0.4 s and keep holding: the wheel unlocks
-  // (it lights up). Still holding, click up (next kit) or down (previous kit). Each click is one
-  // kit; come back toward the centre to click again. Let go and it springs back and locks again.
+  // Safety first: the wheel is locked until you double-tap the centre button (it says "double tap").
+  // Double-tap the centre: the wheel unlocks (it lights up and shows arrows) and stays unlocked after
+  // you lift your finger. Then press the centre and push up (next kit) or down (previous kit); or just
+  // keep holding after the second tap and push. Each push is one kit; come back toward the centre to
+  // push again in the same touch. Once you've moved it and let go, it springs back and locks again.
+  // If unlocked but not moved within KW_ARMED_MS, it locks again by itself.
   // A single tap, a plain hold, a drag without the double-tap, or a touch off the centre does nothing.
   // If you've customised a built-in kit (moved its drums or changed its sounds) and it isn't saved
   // yet, switching away saves your version as a new custom kit in a free slot first.
   // The order is the five built-in kits, then your saved custom kits (slot order), and it wraps around.
   const kitWheelLabel = document.getElementById("kitWheelLabel");
-  const KW_DOUBLE_TAP_MS = 400, KW_TAP_MAX_MS = 350;
+  const KW_DOUBLE_TAP_MS = 400, KW_TAP_MAX_MS = 350, KW_ARMED_MS = 4000;
+  let kwArmTimer = null, kwSwitched = false;
   let kwPid = null, kwUnlocked = false, kwStartY = 0, kwDownAt = 0, kwMoved = false, kwLatched = 0, kwLastTapAt = 0, kwLabelTimer = null, kwAnim = null;
   function kitWheelIsOn(){ return document.body.classList.contains("tab-drums"); }
   function kitWheelList(){
@@ -2886,7 +2890,19 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   }
   function kitWheelLock(){
     kwUnlocked = false;
+    clearTimeout(kwArmTimer); kwArmTimer = null;
     bendBar.classList.remove("kit-armed");
+  }
+  function kitWheelArm(){
+    kwUnlocked = true;
+    cancelAnimationFrame(kwAnim);
+    bendBar.classList.add("kit-armed");
+    clearTimeout(kwArmTimer); kwArmTimer = null;
+  }
+  // Unlocked with no finger down: lock again by itself if it isn't used soon.
+  function kitWheelArmTimeout(){
+    clearTimeout(kwArmTimer);
+    kwArmTimer = setTimeout(() => { kwArmTimer = null; if (kwPid === null) kitWheelLock(); }, KW_ARMED_MS);
   }
   function kitWheelReset(){
     if (kwPid !== null){ try { bendBar.releasePointerCapture(kwPid); } catch(err){} kwPid = null; }
@@ -2906,13 +2922,14 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     const onCentre = Math.abs(e.clientY - (r.top + r.height / 2)) <= 22;
     if (!onCentre){ kwLastTapAt = 0; return; }   // off the centre: nothing, and it breaks a double-tap
     const now = performance.now();
-    kwPid = e.pointerId; kwStartY = e.clientY; kwDownAt = now; kwMoved = false; kwLatched = 0;
+    kwPid = e.pointerId; kwStartY = e.clientY; kwDownAt = now; kwMoved = false; kwLatched = 0; kwSwitched = false;
     try { bendBar.setPointerCapture(e.pointerId); } catch(err){}
-    if (kwLastTapAt && now - kwLastTapAt <= KW_DOUBLE_TAP_MS){
-      // Second press of a double-tap: unlocked for as long as this finger stays down.
-      kwUnlocked = true; kwLastTapAt = 0;
-      cancelAnimationFrame(kwAnim);
-      bendBar.classList.add("kit-armed");
+    if (kwUnlocked){
+      // Already unlocked by a double-tap: this press grabs the wheel.
+      kitWheelArm(); kwLastTapAt = 0;
+    } else if (kwLastTapAt && now - kwLastTapAt <= KW_DOUBLE_TAP_MS){
+      // Second press of a double-tap: unlocked now, and it stays unlocked after this finger lifts.
+      kitWheelArm(); kwLastTapAt = 0;
     } else {
       kwUnlocked = false;   // first press: locked, it only counts as the first tap
     }
@@ -2923,7 +2940,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     if (!kwUnlocked) return;   // locked: the wheel doesn't move
     const f = kitWheelFrac(e);
     kitWheelThumb(f);
-    if (kwLatched === 0 && Math.abs(f) >= 0.4){ kwLatched = f > 0 ? 1 : -1; kitWheelStep(kwLatched); }
+    if (kwLatched === 0 && Math.abs(f) >= 0.4){ kwLatched = f > 0 ? 1 : -1; kwSwitched = true; kitWheelStep(kwLatched); }
     else if (kwLatched !== 0 && Math.abs(f) <= 0.15) kwLatched = 0;   // back near centre: ready to click again
   });
   function kitWheelUp(e){
@@ -2932,8 +2949,10 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     const now = performance.now();
     if (kwUnlocked){
       kitWheelSpringBack();
-      kitWheelLock();   // let go: locked again, needs a new double-tap
       kwLastTapAt = 0;
+      if (kwSwitched) kitWheelLock();   // moved it and let go: locked again, needs a new double-tap
+      else kitWheelArmTimeout();        // not moved yet: stays unlocked for a few seconds
+      kwSwitched = false;
       return;
     }
     // Locked press: a quick, still tap starts the double-tap window; anything else does nothing.
