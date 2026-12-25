@@ -581,8 +581,14 @@
   .hist-item span { flex: 1; }
 
   /* ---------- Pitch bend bar + keys lock ---------- */
-  #bendBar { display: none; position: fixed; left: 6px; top: 6px; width: 34px; height: 170px; z-index: 440; touch-action: none;
-    -webkit-user-select: none; user-select: none; }
+  /* Bottom-left, under the tab column, on every tab. Its height shrinks on short screens so it never runs into the tabs. */
+  #bendBar { display: block; position: fixed; left: 8px; top: auto; bottom: calc(8px + env(safe-area-inset-bottom)); width: 34px;
+    height: clamp(80px, calc(100vh - 546px - env(safe-area-inset-bottom)), 170px);
+    height: clamp(80px, calc(100dvh - 546px - env(safe-area-inset-bottom)), 170px);
+    z-index: 455; touch-action: none; -webkit-user-select: none; user-select: none; transition: opacity 0.15s; }
+  /* Off (any tab but Synths, or no keyboard showing): grayed out, the thumb stays parked at centre and touches do nothing. */
+  #bendBar.bend-off { opacity: 0.35; filter: grayscale(1); cursor: default; }
+  #bendBar.bend-off #bendThumb { background: var(--sub); box-shadow: none; }
   #bendTrack { position: absolute; inset: 0; border-radius: 17px; background: var(--card); border: 1px solid var(--key-white-edge); box-shadow: inset 0 0 6px var(--shadow); }
   #bendTrack::before { content: ""; position: absolute; left: 6px; right: 6px; top: 50%; height: 2px; background: var(--key-white-edge); }
   #bendThumb { position: absolute; left: 2px; right: 2px; top: 50%; height: 26px; transform: translateY(-50%); border-radius: 13px; background: var(--accent); box-shadow: 0 2px 6px var(--shadow); }
@@ -679,9 +685,10 @@
   .tab-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
   #appShell { padding-left: 46px; }
   #padStage { padding-left: 46px; box-sizing: border-box; }
-  body:not(.tab-synths) #bendBar { display: none !important; }
   @media (max-height: 520px) {
-    #bendBar { height: 104px; }
+    /* Phone on its side: the tab column fills the left edge, so the wheel sits just right of it, still bottom-left. */
+    #bendBar { left: 52px; height: 104px; }
+    #padStage { padding-left: 92px; }
     #tabBar { top: 116px; }
     .tab-btn { height: 40px; }
     .tab-btn b { display: none; }
@@ -749,7 +756,7 @@
 </head>
 <body>
 
-<div id="bendBar" data-help="Pitch bend — drag up or down while you play. It springs back to centre when you let go."><div id="bendTrack"><div id="bendThumb"></div></div></div>
+<div id="bendBar" data-help="Pitch bend — drag up or down while you play. It springs back to centre when you let go. It stays bottom-left on every tab, and is grayed out where it doesn't apply (anything but the Synths keyboard)."><div id="bendTrack"><div id="bendThumb"></div></div></div>
 <button id="tuneBadge" title="Tuning reference for the whole app — tap to open the tuner">A = 440 Hz</button>
 <div id="tabBar">
   <button class="tab-btn" data-tab="loops" data-help="Loops tab — all your loops, plus Song, Mixdown, New, Import and Tuner."><span>🔁</span><b>Loops</b></button>
@@ -2729,8 +2736,9 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     setBendVisible(show);
   }
 
-  // Pitch bend bar (top-left): drag up/down to bend every sounding note, springs back on release.
-  let currentBendSemi = 0, bendAnim = null, bendPid = null;
+  // Pitch bend bar (bottom-left, shown on every tab): drag up/down to bend every sounding note, springs back on release.
+  // It only works on the Synths tab with the keyboard showing; everywhere else it's grayed out and won't move.
+  let currentBendSemi = 0, bendAnim = null, bendPid = null, bendKbShown = false;
   const bendBar = document.getElementById("bendBar");
   const bendThumb = document.getElementById("bendThumb");
   function setBendAll(semi){
@@ -2743,14 +2751,16 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     const f = (r.top + r.height / 2 - e.clientY) / ((r.height / 2) || 1);
     setBendAll(Math.max(-1, Math.min(1, f)) * PITCH_BEND_RANGE);
   }
+  function bendIsOn(){ return bendKbShown && document.body.classList.contains("tab-synths"); }
   bendBar.addEventListener("pointerdown", (e) => {
     e.preventDefault();
+    if (!bendIsOn()) return;
     cancelAnimationFrame(bendAnim);
     bendPid = e.pointerId;
     try { bendBar.setPointerCapture(e.pointerId); } catch(err){}
     bendFromEvent(e);
   });
-  bendBar.addEventListener("pointermove", (e) => { if (e.pointerId === bendPid) bendFromEvent(e); });
+  bendBar.addEventListener("pointermove", (e) => { if (e.pointerId === bendPid && bendIsOn()) bendFromEvent(e); });
   function bendRelease(e){
     if (e.pointerId !== bendPid) return;
     bendPid = null;
@@ -2764,9 +2774,20 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   }
   bendBar.addEventListener("pointerup", bendRelease);
   bendBar.addEventListener("pointercancel", bendRelease);
+  function updateBendState(){
+    const on = bendIsOn();
+    bendBar.classList.toggle("bend-off", !on);
+    document.body.classList.toggle("bend-on", on);
+    if (!on){
+      // Switching away mid-bend: drop the drag and park the thumb at centre.
+      if (bendPid !== null){ try { bendBar.releasePointerCapture(bendPid); } catch(err){} bendPid = null; }
+      cancelAnimationFrame(bendAnim);
+      if (currentBendSemi !== 0) setBendAll(0);
+    }
+  }
   function setBendVisible(show){
-    bendBar.style.display = show ? "block" : "none";
-    document.body.classList.toggle("bend-on", show);
+    bendKbShown = !!show;
+    updateBendState();
   }
 
   function bindPianoKey(el, semitone){
@@ -4053,6 +4074,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   function applyTabClasses(t){
     TAB_NAMES.forEach(n => document.body.classList.toggle("tab-" + n, n === t));
     document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === t));
+    try { updateBendState(); } catch(e){}
   }
   function setTab(t, force){
     if (TAB_NAMES.indexOf(t) < 0) t = "drums";
