@@ -448,11 +448,20 @@ Speakeasy is a record of what we actually propose, decide, authorize, and do. It
 - Founder decision: Approved — proceed with an isolated reconciliation branch and review. Do not merge into `main`, modify the original `test` branch, or deploy.
 - Approval date and exact approved scope: 2026-12-25 — preserve both source branches; carry the seven test-branch application updates onto a branch based on `main`; inspect and correct directly identified sample-upload reliability issues; run available static/CI checks; open a review pull request. No production merge or deployment is authorized.
 - Implementation branch: `integration/test-reconcile-2026-12-25`
-- Files intended to change: `index.html` plus this transparency record.
+- Files changed: `index.html` and `SPEAKEASY.md`.
+- Application changes now on the integration branch:
+  - Carried the seven test-branch commits' application changes onto the main-based branch; the original `main` and `test` refs were not moved.
+  - Kept the main-branch reliability features in the combined application: non-destructive merge/unmerge, in-progress microphone recovery, backup/restore, visible save warnings, and delete undo.
+  - Added the test-branch mobile controls: bottom-left pitch/kit wheel, top-row tuner placement, bottom recording/navigation controls, and the double-tap kit selector.
+  - Added user audio upload from the held-pad sound picker, device storage, kit assignment, and backup/restore support.
+  - Corrected four sample-lifecycle risks found during review: first playback now waits for decoding; failed sample-metadata saves roll back newly uploaded blobs; failed metadata removal keeps the audio blob; and samples referenced by saved kit history or Undo entries cannot be deleted.
+- Implementation commits: `f25a6136f6e100c6eb3ca60ec1b246878d29d9bc` (integration of test application changes and upload safeguards); `034ee3df12d8494ae5075b68fb86140493d7d355` (preserve kit-history/Undo sample references).
+- Static checks performed: Confirmed the combined source contains the existing main reliability mechanisms and all targeted test-branch features; confirmed the sample-persistence and sample-reference safeguards are present. These are source inspections, not runtime tests.
+- CI: Pull-request validation pending.
 - Risks and unknowns: Browser and physical-iPhone audio behavior, IndexedDB quota handling, file decoding compatibility, interrupted upload behavior, and backup/restore round trips require runtime testing. Static source review cannot establish those behaviors.
-- Tests performed and results: Initial source comparison only. Runtime tests not yet performed.
+- Tests performed and results: Static source checks passed. GitHub Actions pull-request validation pending. No browser or physical-iPhone audio tests have been performed.
 - Independent review: Pending.
 - Rollback or recovery plan: Close the review PR and delete the isolated integration branch; `main` and `test` remain unchanged.
-- Final outcome: In progress; no application code has been changed yet.
+- Final outcome: Integration branch prepared for review; merge and deployment remain unauthorized.
 
 — GPT-6
