@@ -589,16 +589,16 @@
   /* Off (any tab but Synths, or no keyboard showing): grayed out, the thumb stays parked at centre and touches do nothing. */
   #bendBar.bend-off { opacity: 0.35; filter: grayscale(1); cursor: default; }
   #bendBar.bend-off #bendThumb { background: var(--sub); box-shadow: none; }
-  /* Drums tab: the same wheel becomes the kit switcher. Push the centre button, then click up or down. */
+  /* Drums tab: the same wheel becomes the kit switcher. Double-tap the centre button and hold (it lights up), then click up or down. */
   #bendBar.kit-mode #bendThumb { height: 30px; border-radius: 15px; display: flex; align-items: center; justify-content: center; }
   #bendBar.kit-mode #bendThumb::after { content: "\25B2\A\25BC"; white-space: pre; font-size: 8px; line-height: 9px; color: #fff; text-align: center; }
   #bendBar.kit-mode.kit-armed #bendTrack { border-color: var(--accent); box-shadow: inset 0 0 6px var(--shadow), 0 0 0 2px var(--accent); }
   #bendBar.kit-mode.kit-armed #bendThumb { transform: translateY(-50%) scale(0.92); }
   #kitWheelLabel { position: fixed; left: 50px; bottom: calc(60px + env(safe-area-inset-bottom)); z-index: 2100; padding: 6px 12px; border-radius: 10px;
     background: var(--accent); color: #fff; font-weight: 700; font-size: 15px; pointer-events: none; opacity: 0; transition: opacity 0.2s;
-    box-shadow: 0 2px 8px var(--shadow); white-space: nowrap; }
+    box-shadow: 0 2px 8px var(--shadow); white-space: pre-line; max-width: calc(100vw - 66px); box-sizing: border-box; }
   #kitWheelLabel.show { opacity: 1; }
-  @media (max-height: 520px) { #kitWheelLabel { left: 94px; } }
+  @media (max-height: 520px) { #kitWheelLabel { left: 94px; max-width: calc(100vw - 110px); } }
   #bendTrack { position: absolute; inset: 0; border-radius: 17px; background: var(--card); border: 1px solid var(--key-white-edge); box-shadow: inset 0 0 6px var(--shadow); }
   #bendTrack::before { content: ""; position: absolute; left: 6px; right: 6px; top: 50%; height: 2px; background: var(--key-white-edge); }
   #bendThumb { position: absolute; left: 2px; right: 2px; top: 50%; height: 26px; transform: translateY(-50%); border-radius: 13px; background: var(--accent); box-shadow: 0 2px 6px var(--shadow); }
@@ -766,7 +766,7 @@
 </head>
 <body>
 
-<div id="bendBar" data-help="Bottom-left wheel. On Synths (keyboard showing) it's pitch bend — drag up or down while you play; it springs back to centre when you let go. On Drums it switches kits — push the centre button and, still holding, click up for the next kit or down for the previous one (or tap the centre, then tap above or below it). Grayed out on Loops and Mix."><div id="bendTrack"><div id="bendThumb"></div></div></div>
+<div id="bendBar" data-help="Bottom-left wheel. On Synths (keyboard showing) it's pitch bend — drag up or down while you play; it springs back to centre when you let go. On Drums it switches kits, but only after a double-tap: tap the centre button, then press it again and keep holding (it lights up), and click up for the next kit or down for the previous one. Let go and it locks again. A customised built-in kit is saved to a free custom slot before switching away. Grayed out on Loops and Mix."><div id="bendTrack"><div id="bendThumb"></div></div></div>
 <div id="kitWheelLabel" aria-live="polite"></div>
 <button id="tuneBadge" title="Tuning reference for the whole app — tap to open the tuner">A = 440 Hz</button>
 <div id="tabBar">
@@ -2805,13 +2805,17 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   }
 
   // ---------- Drums tab: the wheel is a kit switcher ----------
-  // Safety first: a touch only does something if it starts on the centre button.
-  // Push the centre button and, still holding, click up (next kit) or down (previous kit).
-  // Each click is one kit; come back toward the centre to click again. Let go and it springs back.
-  // Or tap the centre button once: for 2.5 seconds a tap above or below the centre switches kits.
+  // Safety first: the wheel is locked until you double-tap the centre button.
+  // Tap the centre once, then press it again within 0.4 s and keep holding: the wheel unlocks
+  // (it lights up). Still holding, click up (next kit) or down (previous kit). Each click is one
+  // kit; come back toward the centre to click again. Let go and it springs back and locks again.
+  // A single tap, a plain hold, a drag without the double-tap, or a touch off the centre does nothing.
+  // If you've customised a built-in kit (moved its drums or changed its sounds) and it isn't saved
+  // yet, switching away saves your version as a new custom kit in a free slot first.
   // The order is the five built-in kits, then your saved custom kits (slot order), and it wraps around.
   const kitWheelLabel = document.getElementById("kitWheelLabel");
-  let kwPid = null, kwStartY = 0, kwMoved = false, kwLatched = 0, kwArmedUntil = 0, kwArmTimer = null, kwLabelTimer = null, kwAnim = null;
+  const KW_DOUBLE_TAP_MS = 400, KW_TAP_MAX_MS = 350;
+  let kwPid = null, kwUnlocked = false, kwStartY = 0, kwDownAt = 0, kwMoved = false, kwLatched = 0, kwLastTapAt = 0, kwLabelTimer = null, kwAnim = null;
   function kitWheelIsOn(){ return document.body.classList.contains("tab-drums"); }
   function kitWheelList(){
     const list = [0, 1, 2, 3, 4];
@@ -2822,16 +2826,55 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     if (typeof v === "number") return PRESET_LABELS.drums[v] || "Kit";
     const k = savedKitById(v); return k ? k.name : "Kit";
   }
+  function kitWheelShowLabel(text, ms){
+    kitWheelLabel.textContent = text;
+    kitWheelLabel.classList.add("show");
+    clearTimeout(kwLabelTimer);
+    kwLabelTimer = setTimeout(() => kitWheelLabel.classList.remove("show"), ms || 1200);
+  }
+  // A built-in kit counts as customised when its pad layout or any pad's sound differs from factory.
+  function kitWheelIsCustomisedBuiltIn(preset){
+    if (typeof preset !== "number") return false;
+    const key = DRUM_KIT_KEYS[preset];
+    if (OVERRIDABLE_KITS.indexOf(key) === -1) return false;
+    const ov = kitPadOverrides && kitPadOverrides[key];
+    if (ov && Object.keys(ov).length) return true;
+    const l = padLayouts[key];
+    return Array.isArray(l) && l.length === 8 && JSON.stringify(l) !== JSON.stringify(defaultPadLayoutFor(key));
+  }
+  // Save an unsaved customised built-in kit into a free custom slot. Returns
+  // {saved: kit} | {already: kit} | {full: true} | null (nothing to save).
+  function kitWheelAutoSave(){
+    const preset = currentPresets.drums;
+    if (!kitWheelIsCustomisedBuiltIn(preset)) return null;
+    const key = DRUM_KIT_KEYS[preset];
+    const state = kitStateFor(key);
+    const same = savedKits.find(k => JSON.stringify(k.sounds) === JSON.stringify(state.sounds)
+      && JSON.stringify(getPadLayout(k.id)) === JSON.stringify(state.layout));
+    if (same) return { already: same };
+    const slot = kitSlots.indexOf(null);
+    if (slot < 0) return { full: true };
+    const kit = { id: "kit_" + Date.now() + "_" + Math.floor(Math.random()*1000),
+      name: uniqueKitName("My " + drumPresetLabel(preset)), sounds: state.sounds.slice() };
+    savedKits.push(kit);
+    persistSavedKits();
+    registerSavedKit(kit);
+    setPadLayout(kit.id, state.layout);
+    kitSlots[slot] = kit.id; persistSlots();
+    return { saved: kit };
+  }
   function kitWheelStep(dir){
+    const before = currentPresets.drums;
+    const auto = kitWheelAutoSave();
     const list = kitWheelList();
-    let i = list.indexOf(currentPresets.drums);
+    let i = list.indexOf(before);
     if (i < 0) i = dir > 0 ? -1 : 0;
     const next = list[(i + dir + list.length) % list.length];
     selectDrumKit(next);
-    kitWheelLabel.textContent = (dir > 0 ? "\u25B2 " : "\u25BC ") + kitWheelName(next);
-    kitWheelLabel.classList.add("show");
-    clearTimeout(kwLabelTimer);
-    kwLabelTimer = setTimeout(() => kitWheelLabel.classList.remove("show"), 1200);
+    let text = (dir > 0 ? "\u25B2 " : "\u25BC ") + kitWheelName(next), ms = 1200;
+    if (auto && auto.saved){ text = 'Saved "' + auto.saved.name + '"\n' + text; ms = 2200; }
+    else if (auto && auto.full){ text = "Custom slots full, " + kitWheelName(before) + " kept as is\n" + text; ms = 2600; }
+    kitWheelShowLabel(text, ms);
   }
   function kitWheelThumb(f){ bendThumb.style.top = (50 - f * 50) + "%"; }
   function kitWheelSpringBack(){
@@ -2841,15 +2884,14 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     const step = (t) => { const k = Math.min(1, (t - t0) / 140); kitWheelThumb(from * (1 - k)); if (k < 1) kwAnim = requestAnimationFrame(step); };
     kwAnim = requestAnimationFrame(step);
   }
-  function kitWheelArm(on){
-    clearTimeout(kwArmTimer);
-    kwArmedUntil = on ? performance.now() + 2500 : 0;
-    bendBar.classList.toggle("kit-armed", !!on);
-    if (on) kwArmTimer = setTimeout(() => kitWheelArm(false), 2500);
+  function kitWheelLock(){
+    kwUnlocked = false;
+    bendBar.classList.remove("kit-armed");
   }
   function kitWheelReset(){
     if (kwPid !== null){ try { bendBar.releasePointerCapture(kwPid); } catch(err){} kwPid = null; }
-    kitWheelArm(false);
+    kitWheelLock();
+    kwLastTapAt = 0;
     cancelAnimationFrame(kwAnim);
     if (!bendIsOn() && currentBendSemi === 0) kitWheelThumb(0);
   }
@@ -2861,21 +2903,24 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     if (!kitWheelIsOn() || kwPid !== null) return;
     e.preventDefault();
     const r = bendBar.getBoundingClientRect();
-    const offset = e.clientY - (r.top + r.height / 2);
-    const onCentre = Math.abs(offset) <= 22;
-    if (!onCentre){
-      // Off the centre: only counts right after a tap on the centre button.
-      if (performance.now() < kwArmedUntil){ kitWheelStep(offset < 0 ? 1 : -1); kitWheelArm(true); }
-      return;
-    }
-    cancelAnimationFrame(kwAnim);
-    kwPid = e.pointerId; kwStartY = e.clientY; kwMoved = false; kwLatched = 0;
+    const onCentre = Math.abs(e.clientY - (r.top + r.height / 2)) <= 22;
+    if (!onCentre){ kwLastTapAt = 0; return; }   // off the centre: nothing, and it breaks a double-tap
+    const now = performance.now();
+    kwPid = e.pointerId; kwStartY = e.clientY; kwDownAt = now; kwMoved = false; kwLatched = 0;
     try { bendBar.setPointerCapture(e.pointerId); } catch(err){}
-    bendBar.classList.add("kit-armed");
+    if (kwLastTapAt && now - kwLastTapAt <= KW_DOUBLE_TAP_MS){
+      // Second press of a double-tap: unlocked for as long as this finger stays down.
+      kwUnlocked = true; kwLastTapAt = 0;
+      cancelAnimationFrame(kwAnim);
+      bendBar.classList.add("kit-armed");
+    } else {
+      kwUnlocked = false;   // first press: locked, it only counts as the first tap
+    }
   });
   bendBar.addEventListener("pointermove", (e) => {
     if (e.pointerId !== kwPid || !kitWheelIsOn()) return;
     if (Math.abs(e.clientY - kwStartY) > 6) kwMoved = true;
+    if (!kwUnlocked) return;   // locked: the wheel doesn't move
     const f = kitWheelFrac(e);
     kitWheelThumb(f);
     if (kwLatched === 0 && Math.abs(f) >= 0.4){ kwLatched = f > 0 ? 1 : -1; kitWheelStep(kwLatched); }
@@ -2884,9 +2929,15 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   function kitWheelUp(e){
     if (e.pointerId !== kwPid) return;
     kwPid = null;
-    const tapped = !kwMoved && e.type === "pointerup";
-    kitWheelSpringBack();
-    if (tapped) kitWheelArm(true); else kitWheelArm(false);
+    const now = performance.now();
+    if (kwUnlocked){
+      kitWheelSpringBack();
+      kitWheelLock();   // let go: locked again, needs a new double-tap
+      kwLastTapAt = 0;
+      return;
+    }
+    // Locked press: a quick, still tap starts the double-tap window; anything else does nothing.
+    kwLastTapAt = (e.type === "pointerup" && !kwMoved && now - kwDownAt <= KW_TAP_MAX_MS) ? now : 0;
   }
   bendBar.addEventListener("pointerup", kitWheelUp);
   bendBar.addEventListener("pointercancel", kitWheelUp);
