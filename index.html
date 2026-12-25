@@ -589,6 +589,16 @@
   /* Off (any tab but Synths, or no keyboard showing): grayed out, the thumb stays parked at centre and touches do nothing. */
   #bendBar.bend-off { opacity: 0.35; filter: grayscale(1); cursor: default; }
   #bendBar.bend-off #bendThumb { background: var(--sub); box-shadow: none; }
+  /* Drums tab: the same wheel becomes the kit switcher. Push the centre button, then click up or down. */
+  #bendBar.kit-mode #bendThumb { height: 30px; border-radius: 15px; display: flex; align-items: center; justify-content: center; }
+  #bendBar.kit-mode #bendThumb::after { content: "\25B2\A\25BC"; white-space: pre; font-size: 8px; line-height: 9px; color: #fff; text-align: center; }
+  #bendBar.kit-mode.kit-armed #bendTrack { border-color: var(--accent); box-shadow: inset 0 0 6px var(--shadow), 0 0 0 2px var(--accent); }
+  #bendBar.kit-mode.kit-armed #bendThumb { transform: translateY(-50%) scale(0.92); }
+  #kitWheelLabel { position: fixed; left: 50px; bottom: calc(60px + env(safe-area-inset-bottom)); z-index: 2100; padding: 6px 12px; border-radius: 10px;
+    background: var(--accent); color: #fff; font-weight: 700; font-size: 15px; pointer-events: none; opacity: 0; transition: opacity 0.2s;
+    box-shadow: 0 2px 8px var(--shadow); white-space: nowrap; }
+  #kitWheelLabel.show { opacity: 1; }
+  @media (max-height: 520px) { #kitWheelLabel { left: 94px; } }
   #bendTrack { position: absolute; inset: 0; border-radius: 17px; background: var(--card); border: 1px solid var(--key-white-edge); box-shadow: inset 0 0 6px var(--shadow); }
   #bendTrack::before { content: ""; position: absolute; left: 6px; right: 6px; top: 50%; height: 2px; background: var(--key-white-edge); }
   #bendThumb { position: absolute; left: 2px; right: 2px; top: 50%; height: 26px; transform: translateY(-50%); border-radius: 13px; background: var(--accent); box-shadow: 0 2px 6px var(--shadow); }
@@ -756,7 +766,8 @@
 </head>
 <body>
 
-<div id="bendBar" data-help="Pitch bend — drag up or down while you play. It springs back to centre when you let go. It stays bottom-left on every tab, and is grayed out where it doesn't apply (anything but the Synths keyboard)."><div id="bendTrack"><div id="bendThumb"></div></div></div>
+<div id="bendBar" data-help="Bottom-left wheel. On Synths (keyboard showing) it's pitch bend — drag up or down while you play; it springs back to centre when you let go. On Drums it switches kits — push the centre button and, still holding, click up for the next kit or down for the previous one (or tap the centre, then tap above or below it). Grayed out on Loops and Mix."><div id="bendTrack"><div id="bendThumb"></div></div></div>
+<div id="kitWheelLabel" aria-live="polite"></div>
 <button id="tuneBadge" title="Tuning reference for the whole app — tap to open the tuner">A = 440 Hz</button>
 <div id="tabBar">
   <button class="tab-btn" data-tab="loops" data-help="Loops tab — all your loops, plus Song, Mixdown, New, Import and Tuner."><span>🔁</span><b>Loops</b></button>
@@ -2776,7 +2787,10 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   bendBar.addEventListener("pointercancel", bendRelease);
   function updateBendState(){
     const on = bendIsOn();
-    bendBar.classList.toggle("bend-off", !on);
+    const kitOn = kitWheelIsOn();
+    bendBar.classList.toggle("kit-mode", kitOn);
+    if (!kitOn){ try { kitWheelReset(); } catch(err){} }
+    bendBar.classList.toggle("bend-off", !on && !kitOn);
     document.body.classList.toggle("bend-on", on);
     if (!on){
       // Switching away mid-bend: drop the drag and park the thumb at centre.
@@ -2789,6 +2803,93 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     bendKbShown = !!show;
     updateBendState();
   }
+
+  // ---------- Drums tab: the wheel is a kit switcher ----------
+  // Safety first: a touch only does something if it starts on the centre button.
+  // Push the centre button and, still holding, click up (next kit) or down (previous kit).
+  // Each click is one kit; come back toward the centre to click again. Let go and it springs back.
+  // Or tap the centre button once: for 2.5 seconds a tap above or below the centre switches kits.
+  // The order is the five built-in kits, then your saved custom kits (slot order), and it wraps around.
+  const kitWheelLabel = document.getElementById("kitWheelLabel");
+  let kwPid = null, kwStartY = 0, kwMoved = false, kwLatched = 0, kwArmedUntil = 0, kwArmTimer = null, kwLabelTimer = null, kwAnim = null;
+  function kitWheelIsOn(){ return document.body.classList.contains("tab-drums"); }
+  function kitWheelList(){
+    const list = [0, 1, 2, 3, 4];
+    kitSlots.forEach(id => { if (id && savedKitById(id)) list.push(id); });
+    return list;
+  }
+  function kitWheelName(v){
+    if (typeof v === "number") return PRESET_LABELS.drums[v] || "Kit";
+    const k = savedKitById(v); return k ? k.name : "Kit";
+  }
+  function kitWheelStep(dir){
+    const list = kitWheelList();
+    let i = list.indexOf(currentPresets.drums);
+    if (i < 0) i = dir > 0 ? -1 : 0;
+    const next = list[(i + dir + list.length) % list.length];
+    selectDrumKit(next);
+    kitWheelLabel.textContent = (dir > 0 ? "\u25B2 " : "\u25BC ") + kitWheelName(next);
+    kitWheelLabel.classList.add("show");
+    clearTimeout(kwLabelTimer);
+    kwLabelTimer = setTimeout(() => kitWheelLabel.classList.remove("show"), 1200);
+  }
+  function kitWheelThumb(f){ bendThumb.style.top = (50 - f * 50) + "%"; }
+  function kitWheelSpringBack(){
+    cancelAnimationFrame(kwAnim);
+    const cur = parseFloat(bendThumb.style.top || "50");
+    const from = isNaN(cur) ? 0 : (50 - cur) / 50, t0 = performance.now();
+    const step = (t) => { const k = Math.min(1, (t - t0) / 140); kitWheelThumb(from * (1 - k)); if (k < 1) kwAnim = requestAnimationFrame(step); };
+    kwAnim = requestAnimationFrame(step);
+  }
+  function kitWheelArm(on){
+    clearTimeout(kwArmTimer);
+    kwArmedUntil = on ? performance.now() + 2500 : 0;
+    bendBar.classList.toggle("kit-armed", !!on);
+    if (on) kwArmTimer = setTimeout(() => kitWheelArm(false), 2500);
+  }
+  function kitWheelReset(){
+    if (kwPid !== null){ try { bendBar.releasePointerCapture(kwPid); } catch(err){} kwPid = null; }
+    kitWheelArm(false);
+    cancelAnimationFrame(kwAnim);
+    if (!bendIsOn() && currentBendSemi === 0) kitWheelThumb(0);
+  }
+  function kitWheelFrac(e){
+    const r = bendBar.getBoundingClientRect();
+    return Math.max(-1, Math.min(1, (r.top + r.height / 2 - e.clientY) / ((r.height / 2) || 1)));
+  }
+  bendBar.addEventListener("pointerdown", (e) => {
+    if (!kitWheelIsOn() || kwPid !== null) return;
+    e.preventDefault();
+    const r = bendBar.getBoundingClientRect();
+    const offset = e.clientY - (r.top + r.height / 2);
+    const onCentre = Math.abs(offset) <= 22;
+    if (!onCentre){
+      // Off the centre: only counts right after a tap on the centre button.
+      if (performance.now() < kwArmedUntil){ kitWheelStep(offset < 0 ? 1 : -1); kitWheelArm(true); }
+      return;
+    }
+    cancelAnimationFrame(kwAnim);
+    kwPid = e.pointerId; kwStartY = e.clientY; kwMoved = false; kwLatched = 0;
+    try { bendBar.setPointerCapture(e.pointerId); } catch(err){}
+    bendBar.classList.add("kit-armed");
+  });
+  bendBar.addEventListener("pointermove", (e) => {
+    if (e.pointerId !== kwPid || !kitWheelIsOn()) return;
+    if (Math.abs(e.clientY - kwStartY) > 6) kwMoved = true;
+    const f = kitWheelFrac(e);
+    kitWheelThumb(f);
+    if (kwLatched === 0 && Math.abs(f) >= 0.4){ kwLatched = f > 0 ? 1 : -1; kitWheelStep(kwLatched); }
+    else if (kwLatched !== 0 && Math.abs(f) <= 0.15) kwLatched = 0;   // back near centre: ready to click again
+  });
+  function kitWheelUp(e){
+    if (e.pointerId !== kwPid) return;
+    kwPid = null;
+    const tapped = !kwMoved && e.type === "pointerup";
+    kitWheelSpringBack();
+    if (tapped) kitWheelArm(true); else kitWheelArm(false);
+  }
+  bendBar.addEventListener("pointerup", kitWheelUp);
+  bendBar.addEventListener("pointercancel", kitWheelUp);
 
   function bindPianoKey(el, semitone){
     const id = el.dataset.id;
