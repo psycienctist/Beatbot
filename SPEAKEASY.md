@@ -483,7 +483,7 @@ Speakeasy is a record of what we actually propose, decide, authorize, and do. It
   - Import failures now distinguish file/decode failures from IndexedDB storage failures, and the UI names supported PCM WAV and MP3 formats.
   - File picker accept filters now advertise WAV and MP3.
 - Files changed: `index.html`, `vendor/mpg123-decoder.min.js`, `THIRD_PARTY_NOTICES.md`, and this record.
-- Implementation commits: `95f6ba40a359ea49c3a5ff2b5d361882ba7153e4` (vendored MP3 decoder); `92ce6c09fe4c9ed355b9d3c9d550f0203c83d510` (third-party notice); `773d5403bc57a2a367853779188d94596b376482` (application-owned decoder and upload reporting); `REPLACED_BY_FOLLOWING_COMPATIBILITY_COMMIT` (AudioBuffer channel-copy compatibility).
+- Implementation commits: `95f6ba40a359ea49c3a5ff2b5d361882ba7153e4` (vendored MP3 decoder); `92ce6c09fe4c9ed355b9d3c9d550f0203c83d510` (third-party notice); `773d5403bc57a2a367853779188d94596b376482` (application-owned decoder and upload reporting); `5c5cec0a3505d3a01c88f7ed3bdc33f144b74035` (AudioBuffer channel-copy compatibility).
 - Validation: Source inspection confirms the uploaded-sample path no longer calls browser `decodeAudioData`; WAV parsing and MP3 decoding are performed by bundled application code. Syntax/CI and actual iPhone Firefox upload/playback tests are pending. This implementation has not been merged or deployed.
 - Known boundaries:
   - WAV support is intentionally defined as RIFF/WAVE PCM integer and IEEE-float formats listed above; compressed WAV codecs, RF64, and unusual malformed variants are not claimed as supported.
