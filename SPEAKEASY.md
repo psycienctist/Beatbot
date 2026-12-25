@@ -479,12 +479,12 @@ Speakeasy is a record of what we actually propose, decide, authorize, and do. It
   - Added the locally bundled `mpg123-decoder` 1.0.3 browser build for MPEG Layer I/II/III decoding. The decoder bundle includes its WebAssembly payload; no runtime CDN request is required.
   - Added `vendor/mpg123-decoder.min.js` and `THIRD_PARTY_NOTICES.md` with the upstream MIT notice.
   - Sample import now routes through `decodeSampleFile`; the uploaded sample path no longer calls `decodeAudioData`.
-  - The original selected file bytes are preserved in IndexedDB; decoded PCM is used to create the in-memory playback buffer.
+  - The original selected file bytes are preserved in IndexedDB. Decoded audio is held as application-owned Float32Array channel data with its sample rate and duration; a Web Audio playback buffer is created lazily only when the sample is triggered.
   - Import failures now distinguish file/decode failures from IndexedDB storage failures, and the UI names supported PCM WAV and MP3 formats.
   - File picker accept filters now advertise WAV and MP3.
 - Files changed: `index.html`, `vendor/mpg123-decoder.min.js`, `THIRD_PARTY_NOTICES.md`, and this record.
-- Implementation commits: `95f6ba40a359ea49c3a5ff2b5d361882ba7153e4` (vendored MP3 decoder); `92ce6c09fe4c9ed355b9d3c9d550f0203c83d510` (third-party notice); `773d5403bc57a2a367853779188d94596b376482` (application-owned decoder and upload reporting); `1dd834397e9080423ffd0109832d7aafa9728b81` (final format-filter and AudioBuffer channel-copy compatibility).
-- Validation: Source inspection confirms the uploaded-sample path no longer calls browser `decodeAudioData`; WAV parsing and MP3 decoding are performed by bundled application code. Syntax/CI and actual iPhone Firefox upload/playback tests are pending. This implementation has not been merged or deployed.
+- Implementation commits: `95f6ba40a359ea49c3a5ff2b5d361882ba7153e4` (vendored MP3 decoder); `92ce6c09fe4c9ed355b9d3c9d550f0203c83d510` (third-party notice); `773d5403bc57a2a367853779188d94596b376482` (application-owned decoder and upload reporting); `1dd834397e9080423ffd0109832d7aafa9728b81` (format-filter and channel-copy compatibility); `aa8e0959ca84e26fcf3e1f0596299178d487308c` and `9e9a667fa9a43fe31a459990be982edc74c051f6` (keep decoded PCM app-owned until playback).
+- Validation: Source inspection confirms the uploaded-sample path no longer calls browser `decodeAudioData` or `OfflineAudioContext`; WAV parsing and MP3 decoding are performed by bundled application code, producing app-owned PCM arrays. A Web Audio buffer is constructed only at playback. Syntax/CI and actual iPhone Firefox upload/playback tests are pending. This implementation has not been merged or deployed.
 - Known boundaries:
   - WAV support is intentionally defined as RIFF/WAVE PCM integer and IEEE-float formats listed above; compressed WAV codecs, RF64, and unusual malformed variants are not claimed as supported.
   - MP3 decoding uses the bundled upstream mpg123 WebAssembly decoder. Its WASM execution is local; it does not request a remote decoder.
