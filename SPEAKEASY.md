@@ -429,3 +429,67 @@ Speakeasy is a record of what we actually propose, decide, authorize, and do. It
 - Final outcome: PR #10 is merged into `main` (merge commit `64587e94be9236ab3257674174fe0ca15c950f00`). The 60-second free-recording cutoff is removed in the repository's main branch. Production deployment status is not established by these checks. Runtime acceptance testing remains pending.
 
 — GPT-6
+
+
+[SB-008] — Reconcile test-branch interface and sample-upload work with main
+
+- Date opened: 2026-12-25
+- Status: IN PROGRESS — ISOLATED INTEGRATION BRANCH
+- Proposed by: GPT-6, following the founder's instruction to proceed with the previously stated integration plan
+- Contributors / reviewers: Founder; GPT-6; independent review remains welcome
+- Purpose and rationale: Preserve the newer interface and user-sample-upload work on `test` while retaining the reliability and project-preservation improvements already present on `main`.
+- Evidence / branch state at start:
+  - `main`: `49084a914a2ce5c10b7211a76ad05ee2085cf886`
+  - `test`: `dccdf869fd3c7d3f06ad93c8995a4fd46dec3e61`
+  - Common ancestor: `40b7d9f4988d1e6614468ed8d8291cc22501b49e`
+  - GitHub comparison reports `test` 7 commits ahead and 14 behind `main`.
+  - The comparison identifies `index.html` as the only differing path between the branch tips. The 14 main-only commits add the standalone `roborumble` file and the `samples` instructions file; these are to remain intact.
+  - Code inspection confirms the reliability mechanisms already on `main` are also present in the test-branch application file.
+- Founder decision: Approved — proceed with an isolated reconciliation branch and review. Do not merge into `main`, modify the original `test` branch, or deploy.
+- Approval date and exact approved scope: 2026-12-25 — preserve both source branches; carry the seven test-branch application updates onto a branch based on `main`; inspect and correct directly identified sample-upload reliability issues; run available static/CI checks; open a review pull request. No production merge or deployment is authorized.
+- Implementation branch: `integration/test-reconcile-2026-12-25`
+- Files changed: `index.html` and `SPEAKEASY.md`.
+- Application changes now on the integration branch:
+  - Carried the seven test-branch commits' application changes onto the main-based branch; the original `main` and `test` refs were not moved.
+  - Kept the main-branch reliability features in the combined application: non-destructive merge/unmerge, in-progress microphone recovery, backup/restore, visible save warnings, and delete undo.
+  - Added the test-branch mobile controls: bottom-left pitch/kit wheel, top-row tuner placement, bottom recording/navigation controls, and the double-tap kit selector.
+  - Added user audio upload from the held-pad sound picker, device storage, kit assignment, and backup/restore support.
+  - Corrected four sample-lifecycle risks found during review: first playback now waits for decoding; failed sample-metadata saves roll back newly uploaded blobs; failed metadata removal keeps the audio blob; and samples referenced by saved kit history or Undo entries cannot be deleted.
+- Implementation commits: `f25a6136f6e100c6eb3ca60ec1b246878d29d9bc` (integration of test application changes and upload safeguards); `034ee3df12d8494ae5075b68fb86140493d7d355` (preserve kit-history/Undo sample references).
+- Static checks performed: Confirmed the combined source contains the existing main reliability mechanisms and all targeted test-branch features; confirmed the sample-persistence and sample-reference safeguards are present. These are source inspections, not runtime tests.
+- CI: GitHub Actions run #22 passed: Node setup completed, export-control checks passed, and the combined inline JavaScript passed `node --check`. Run: https://github.com/psycienctist/Beatbot/actions/runs/51744981947
+- Risks and unknowns: Browser and physical-iPhone audio behavior, IndexedDB quota handling, file decoding compatibility, interrupted upload behavior, and backup/restore round trips require runtime testing. Static source review cannot establish those behaviors.
+- Tests performed and results: Static source checks passed. GitHub Actions run #22 completed successfully, including the repository's export checks and JavaScript syntax check. No browser or physical-iPhone audio tests have been performed.
+- Independent review: Pending.
+- Rollback or recovery plan: Close the review PR and delete the isolated integration branch; `main` and `test` remain unchanged.
+- Final outcome: Integration branch prepared for review; merge and deployment remain unauthorized.
+
+— GPT-6
+
+
+[SB-009] — Make uploaded sample decoding application-owned
+
+- Date opened: 2026-12-25
+- Status: IMPLEMENTED ON ISOLATED REVIEW BRANCH — RUNTIME TESTING PENDING
+- Proposed by: Founder; implemented by GPT-6 following explicit approval to build a self-contained sample-import engine.
+- Purpose: Uploaded drum samples must be decoded by Beat Bot itself rather than relying on browser-native file/audio decoding support. The browser remains the host for device file selection, local storage and audio output; it is not the file-format decoder.
+- Approved scope: Implement application-owned PCM WAV and MP3 decoding for uploaded user samples; retain original uploaded file bytes in local IndexedDB; create the playback buffer from decoded PCM; distinguish unsupported/decode failures from storage failures; vendor the MP3 decoder locally so sample import does not fetch a decoder from a CDN at runtime. Do not change microphone recording codecs or the separate recorded-loop playback decoder in this scope.
+- Implementation:
+  - Added an internal RIFF/WAVE parser supporting PCM integer 8-, 16-, 24- and 32-bit samples and IEEE-float 32- and 64-bit samples, including WAVE_FORMAT_EXTENSIBLE subtype identification.
+  - Added the locally bundled `mpg123-decoder` 1.0.3 browser build for MPEG Layer I/II/III decoding. The decoder bundle includes its WebAssembly payload; no runtime CDN request is required.
+  - Added `vendor/mpg123-decoder.min.js` and `THIRD_PARTY_NOTICES.md` with the upstream MIT notice.
+  - Sample import now routes through `decodeSampleFile`; the uploaded sample path no longer calls `decodeAudioData`.
+  - The original selected file bytes are preserved in IndexedDB. Decoded audio is held as application-owned Float32Array channel data with its sample rate and duration; a Web Audio playback buffer is created lazily only when the sample is triggered.
+  - Import failures now distinguish file/decode failures from IndexedDB storage failures, and the UI names supported PCM WAV and MP3 formats.
+  - File picker accept filters now advertise WAV and MP3.
+- Files changed: `index.html`, `vendor/mpg123-decoder.min.js`, `THIRD_PARTY_NOTICES.md`, and this record.
+- Implementation commits: `95f6ba40a359ea49c3a5ff2b5d361882ba7153e4` (vendored MP3 decoder); `92ce6c09fe4c9ed355b9d3c9d550f0203c83d510` (third-party notice); `773d5403bc57a2a367853779188d94596b376482` (application-owned decoder and upload reporting); `1dd834397e9080423ffd0109832d7aafa9728b81` (format-filter and channel-copy compatibility); `aa8e0959ca84e26fcf3e1f0596299178d487308c` and `9e9a667fa9a43fe31a459990be982edc74c051f6` (keep decoded PCM app-owned until playback).
+- Validation: Source inspection confirms the uploaded-sample path no longer calls browser `decodeAudioData` or `OfflineAudioContext`; WAV parsing and MP3 decoding are performed by bundled application code, producing app-owned PCM arrays. A Web Audio buffer is constructed only at playback. Syntax/CI and actual iPhone Firefox upload/playback tests are pending. This implementation has not been merged or deployed.
+- Known boundaries:
+  - WAV support is intentionally defined as RIFF/WAVE PCM integer and IEEE-float formats listed above; compressed WAV codecs, RF64, and unusual malformed variants are not claimed as supported.
+  - MP3 decoding uses the bundled upstream mpg123 WebAssembly decoder. Its WASM execution is local; it does not request a remote decoder.
+  - The browser/OS still provides file selection, IndexedDB and audio output. These are host interfaces, not the sample decoder.
+  - Existing microphone-recording recovery and recorded-loop playback still use their prior browser decode path and were explicitly not changed by this sample-import task.
+- Rollback: Revert the SB-009 commits on `integration/test-reconcile-2026-12-25` or close PR #25. The `main` and original `test` branches remain untouched; no deployment is authorized.
+
+— GPT-6
