@@ -570,6 +570,16 @@
   .assign-group:first-child { margin-top: 0; }
   .assign-sub { font-size: 0.72rem; color: var(--sub); text-align: center; margin: -4px 0 10px; line-height: 1.35; }
   .assign-sub.warn { color: #d33; }
+  .assign-upload { grid-column: 1 / -1; border: 2px dashed var(--accent); background: transparent; color: var(--accent); border-radius: 10px; padding: 12px 8px; font-size: 0.86rem; font-weight: 700; cursor: pointer; }
+  .assign-upload:disabled { opacity: 0.5; cursor: default; }
+  .assign-upload-note { grid-column: 1 / -1; font-size: 0.72rem; line-height: 1.35; text-align: center; color: var(--sub); margin: -2px 0 2px; }
+  .assign-upload-note.ok { color: #1a8a3a; font-weight: 600; }
+  .assign-upload-note.err { color: #d33; }
+  .assign-user { position: relative; display: flex; }
+  .assign-user .assign-opt { flex: 1; min-width: 0; padding-right: 26px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .assign-user .assign-opt.fresh:not(.active) { border-color: #1a8a3a; box-shadow: inset 0 0 0 1px #1a8a3a; }
+  .assign-del { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; border: 0; background: transparent; color: var(--sub); font-size: 0.8rem; cursor: pointer; border-radius: 6px; }
+  .assign-opt.active + .assign-del { color: #fff; }
   .assign-actions { position: sticky; bottom: -14px; background: var(--card); display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 0 14px; margin-top: 8px; }
   .assign-actions .btn { flex: 1 1 auto; font-size: 0.76rem; padding: 9px 8px; }
   .confirm-panel { text-align: center; font-size: 0.9rem; }
@@ -581,8 +591,25 @@
   .hist-item span { flex: 1; }
 
   /* ---------- Pitch bend bar + keys lock ---------- */
-  #bendBar { display: none; position: fixed; left: 6px; top: 6px; width: 34px; height: 170px; z-index: 440; touch-action: none;
-    -webkit-user-select: none; user-select: none; }
+  /* Bottom-left, under the tab column, on every tab. Its height shrinks on short screens so it never runs into the tabs. */
+  #bendBar { display: block; position: fixed; left: 8px; top: auto; bottom: calc(8px + env(safe-area-inset-bottom)); width: 34px;
+    height: clamp(80px, calc(100vh - 546px - env(safe-area-inset-bottom)), 170px);
+    height: clamp(80px, calc(100dvh - 546px - env(safe-area-inset-bottom)), 170px);
+    z-index: 455; touch-action: none; -webkit-user-select: none; user-select: none; transition: opacity 0.15s; }
+  /* Off (any tab but Synths, or no keyboard showing): grayed out, the thumb stays parked at centre and touches do nothing. */
+  #bendBar.bend-off { opacity: 0.35; filter: grayscale(1); cursor: default; }
+  #bendBar.bend-off #bendThumb { background: var(--sub); box-shadow: none; }
+  /* Drums tab: the same wheel becomes the kit switcher. Double-tap the centre button (it lights up), then push it up or down. */
+  #bendBar.kit-mode #bendThumb { height: 30px; border-radius: 15px; display: flex; align-items: center; justify-content: center; }
+  #bendBar.kit-mode #bendThumb::after { content: "double\Atap"; white-space: pre; font-size: 7px; font-weight: 700; line-height: 8px; letter-spacing: -0.2px; color: #fff; text-align: center; }
+  #bendBar.kit-mode.kit-armed #bendThumb::after { content: "\25B2\A\25BC"; font-size: 8px; font-weight: 400; line-height: 9px; letter-spacing: 0; }
+  #bendBar.kit-mode.kit-armed #bendTrack { border-color: var(--accent); box-shadow: inset 0 0 6px var(--shadow), 0 0 0 2px var(--accent); }
+  #bendBar.kit-mode.kit-armed #bendThumb { transform: translateY(-50%) scale(0.92); }
+  #kitWheelLabel { position: fixed; left: 50px; bottom: calc(60px + env(safe-area-inset-bottom)); z-index: 2100; padding: 6px 12px; border-radius: 10px;
+    background: var(--accent); color: #fff; font-weight: 700; font-size: 15px; pointer-events: none; opacity: 0; transition: opacity 0.2s;
+    box-shadow: 0 2px 8px var(--shadow); white-space: pre-line; max-width: calc(100vw - 66px); box-sizing: border-box; }
+  #kitWheelLabel.show { opacity: 1; }
+  @media (max-height: 520px) { #kitWheelLabel { left: 94px; max-width: calc(100vw - 110px); } }
   #bendTrack { position: absolute; inset: 0; border-radius: 17px; background: var(--card); border: 1px solid var(--key-white-edge); box-shadow: inset 0 0 6px var(--shadow); }
   #bendTrack::before { content: ""; position: absolute; left: 6px; right: 6px; top: 50%; height: 2px; background: var(--key-white-edge); }
   #bendThumb { position: absolute; left: 2px; right: 2px; top: 50%; height: 26px; transform: translateY(-50%); border-radius: 13px; background: var(--accent); box-shadow: 0 2px 6px var(--shadow); }
@@ -679,9 +706,10 @@
   .tab-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
   #appShell { padding-left: 46px; }
   #padStage { padding-left: 46px; box-sizing: border-box; }
-  body:not(.tab-synths) #bendBar { display: none !important; }
   @media (max-height: 520px) {
-    #bendBar { height: 104px; }
+    /* Phone on its side: the tab column fills the left edge, so the wheel sits just right of it, still bottom-left. */
+    #bendBar { left: 52px; height: 104px; }
+    #padStage { padding-left: 92px; }
     #tabBar { top: 116px; }
     .tab-btn { height: 40px; }
     .tab-btn b { display: none; }
@@ -749,7 +777,8 @@
 </head>
 <body>
 
-<div id="bendBar" data-help="Pitch bend — drag up or down while you play. It springs back to centre when you let go."><div id="bendTrack"><div id="bendThumb"></div></div></div>
+<div id="bendBar" data-help="Bottom-left wheel. On Synths (keyboard showing) it's pitch bend — drag up or down while you play; it springs back to centre when you let go. On Drums it switches kits, but only after a double-tap: double-tap the centre button (it lights up and shows arrows), then push it up for the next kit or down for the previous one. You can lift your finger between the double-tap and the push, or keep holding. Once you've moved it and let go, it locks again. If you don't move it within 4 seconds, it locks again by itself. A customised built-in kit is saved to a free custom slot before switching away. Grayed out on Loops and Mix."><div id="bendTrack"><div id="bendThumb"></div></div></div>
+<div id="kitWheelLabel" aria-live="polite"></div>
 <button id="tuneBadge" title="Tuning reference for the whole app — tap to open the tuner">A = 440 Hz</button>
 <div id="tabBar">
   <button class="tab-btn" data-tab="loops" data-help="Loops tab — all your loops, plus Song, Mixdown, New, Import and Tuner."><span>🔁</span><b>Loops</b></button>
@@ -789,7 +818,7 @@
     </div>
     <div class="songs-list" id="songsList"></div>
     <div class="songs-backup-row">
-      <button class="btn ghost" id="backupBtn" data-help="Backup — saves one file with all your songs, loops, mic takes, kits and settings. Keep it somewhere safe (Files, iCloud, email).">⬇ Backup all</button>
+      <button class="btn ghost" id="backupBtn" data-help="Backup — saves one file with all your songs, loops, mic takes, kits, your uploaded sounds and settings. Keep it somewhere safe (Files, iCloud, email).">⬇ Backup all</button>
       <button class="btn ghost" id="restoreBtn" data-help="Restore — load a Backup file. Songs in the backup are added back; nothing on this device is deleted.">⬆ Restore</button>
       <input type="file" id="restoreInput" accept=".json,application/json" style="display:none;">
     </div>
@@ -980,7 +1009,7 @@
   <div id="stageSwitcher" data-help="Kit switcher. Top row: the five built-in kits. Bottom row: your five custom kits — tap an empty slot to save a copy of the current kit there. Switching never loses anything."></div>
   <div id="stageGrid" data-help="Eight drum pads. Tap to play. Hold a pad for about a second to choose its sound — any drum from any kit. Changing a built-in kit saves your version as a custom kit, so the original stays as it is."></div>
 </div>
-<div id="assignMenu"><div class="assign-panel" id="assignPanel"><div class="assign-title" id="assignTitle">Choose a sound for this pad</div><div class="assign-sub" id="assignSub"></div><div id="assignMenuList"></div><div class="assign-actions"><button class="btn ghost" id="assignSaveKit" data-help="Save the kit as it is now as a new custom kit.">＋ Save as custom kit</button><button class="btn ghost" id="assignRenameKit">Rename</button><button class="btn ghost" id="assignDeleteKit">Delete kit</button><button class="btn primary" id="assignDone">Done</button></div></div></div>
+<input type="file" id="sampleUploadInput" accept="audio/*,.wav,.wave,.aif,.aiff,.mp3,.m4a,.caf,.flac,.ogg" multiple style="display:none;"><div id="assignMenu"><div class="assign-panel" id="assignPanel"><div class="assign-title" id="assignTitle">Choose a sound for this pad</div><div class="assign-sub" id="assignSub"></div><div id="assignMenuList"></div><div class="assign-actions"><button class="btn ghost" id="assignSaveKit" data-help="Save the kit as it is now as a new custom kit.">＋ Save as custom kit</button><button class="btn ghost" id="assignRenameKit">Rename</button><button class="btn ghost" id="assignDeleteKit">Delete kit</button><button class="btn primary" id="assignDone">Done</button></div></div></div>
 <div id="historyPanel">
   <div class="songs-panel-row"><strong id="historyTitle" style="flex:1;font-size:0.85rem;">History</strong><button class="btn ghost" id="historyClearBtn">Delete all</button><button class="btn ghost" id="historyCloseBtn">✕</button></div>
   <div id="historyList"></div>
@@ -2280,6 +2309,118 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   function persistCustomKitSounds(){
     try { localStorage.setItem("web_instrument_custom_kit_v1", JSON.stringify(customKitSounds)); } catch(e){}
   }
+  // ---------- Your own drum samples ----------
+  // Uploaded hits are kept as audio files in the same on-device store as mic takes
+  // (so Save -> Backup all carries them), and their names in localStorage.
+  // A pad that uses one stores "user:<id>" in its kit, like any other sound.
+  const USER_SAMPLES_KEY = "web_instrument_user_samples_v1";
+  const USER_SAMPLE_PREFIX = "usersample_";
+  let userSamples = [];
+  try { userSamples = JSON.parse(localStorage.getItem(USER_SAMPLES_KEY) || "[]") || []; } catch(e){ userSamples = []; }
+  userSamples = userSamples.filter(u => u && u.id && u.name);
+  function persistUserSamples(){
+    try { localStorage.setItem(USER_SAMPLES_KEY, JSON.stringify(userSamples)); return true; }
+    catch(e){ warnSaveFailed("your sample list", e); return false; }
+  }
+  function userSampleById(id){ return userSamples.find(u => u.id === id); }
+  const userSampleBuffers = new Map(); // id -> AudioBuffer
+  function decodeAudioOffline(arrBuf){
+    const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    const ctx = audioCtx || new OAC(1, 1, 44100);
+    return new Promise((res, rej) => {
+      const p = ctx.decodeAudioData(arrBuf.slice(0), res, rej);
+      if (p && p.then) p.then(res, rej);
+    });
+  }
+  async function loadUserSampleBuffer(id){
+    if (userSampleBuffers.has(id)) return userSampleBuffers.get(id);
+    try {
+      const blob = await loadClipBlob(USER_SAMPLE_PREFIX + id);
+      if (!blob) return null;
+      const buf = await decodeAudioOffline(await blob.arrayBuffer());
+      userSampleBuffers.set(id, buf);
+      return buf;
+    } catch(e){ return null; }
+  }
+  let userSamplesReady = Promise.resolve();
+  function loadAllUserSamples(){
+    userSamplesReady = Promise.all(userSamples.map(u => loadUserSampleBuffer(u.id))).catch(() => {});
+    return userSamplesReady;
+  }
+  async function playUserSample(id){
+    // A sample may still be decoding when the musician first taps it after opening the app.
+    // Wait for that first load rather than silently dropping the first hit.
+    let buf = userSampleBuffers.get(id);
+    if (!buf) buf = await loadUserSampleBuffer(id);
+    if (!buf || !audioCtx) return;
+    const src = audioCtx.createBufferSource(); src.buffer = buf;
+    const g = audioCtx.createGain(); g.gain.value = 0.9;
+    src.connect(g); g.connect(currentDest());
+    src.start(audioNow());
+  }
+  function userSamplePad(id){
+    const u = userSampleById(id);
+    return { name: u ? u.name : "Missing sample", user: id, build: () => playUserSample(id) };
+  }
+  function cleanSampleName(fileName){
+    let n = String(fileName || "Sample").replace(/\.[a-z0-9]{1,5}$/i, "").replace(/[_]+/g, " ").trim().slice(0, 28) || "Sample";
+    const names = userSamples.map(u => u.name);
+    if (!names.includes(n)) return n;
+    let i = 2; while (names.includes(n + " " + i)) i++;
+    return n + " " + i;
+  }
+  // Adds the chosen files; returns { added: [sample], failed: [fileName] }.
+  async function addUserSampleFiles(files){
+    const added = [], failed = [];
+    for (const f of files){
+      try {
+        const arrBuf = await f.arrayBuffer();
+        const buf = await decodeAudioOffline(arrBuf);
+        if (!buf || !buf.duration) throw new Error("empty");
+        const id = Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);
+        await saveClipBlob(USER_SAMPLE_PREFIX + id, new Blob([arrBuf], { type: f.type || "audio/wav" }));
+        const u = { id, name: cleanSampleName(f.name), dur: Math.round(buf.duration * 1000), size: f.size, added: Date.now() };
+        userSamples.push(u);
+        userSampleBuffers.set(id, buf);
+        added.push(u);
+      } catch(e){ failed.push(f.name || "a file"); }
+    }
+    if (added.length){
+      // Do not leave kits pointing at samples whose names/IDs failed to persist.
+      if (!persistUserSamples()){
+        userSamples = userSamples.filter(u => !added.some(a => a.id === u.id));
+        for (const u of added){
+          userSampleBuffers.delete(u.id);
+          try { await deleteClipBlob(USER_SAMPLE_PREFIX + u.id); } catch(e){}
+          failed.push(u.name);
+        }
+        added.length = 0;
+        return { added, failed, saveFailed: true };
+      }
+      try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch(e){}
+    }
+    return { added, failed };
+  }
+  function kitsUsingUserSample(id){
+    const e = "user:" + id, names = [];
+    if (customKitSounds && customKitSounds.includes(e)) names.push("Custom");
+    savedKits.forEach(k => { if (k.sounds.includes(e)) names.push(k.name); });
+    return names;
+  }
+  async function removeUserSample(id){
+    const previous = userSamples;
+    userSamples = userSamples.filter(u => u.id !== id);
+    // Keep the audio blob if the metadata update fails; otherwise a saved kit
+    // could still reference a sample that has already been deleted.
+    if (!persistUserSamples()){
+      userSamples = previous;
+      return false;
+    }
+    userSampleBuffers.delete(id);
+    try { await deleteClipBlob(USER_SAMPLE_PREFIX + id); }
+    catch(e){ warnSaveFailed("the unused sample file", e); }
+    return true;
+  }
   // A pad entry is a library sound key, "tone:<category>|<label>" (a long-press tone
   // swap), or "kit:<builtin>:<pad>" (a factory pad copied from a built-in kit).
   function resolvePadEntry(entry){
@@ -2293,6 +2434,8 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
         const parts = entry.split(":");
         const pad = FACTORY_KITS[parts[1]] && FACTORY_KITS[parts[1]][parseInt(parts[2], 10)];
         if (pad) return pad;
+      } else if (entry.indexOf("user:") === 0){
+        return userSamplePad(entry.slice(5));
       } else if (SOUND_LIBRARY[entry]){
         return { name: SOUND_LIBRARY[entry].label, build: SOUND_LIBRARY[entry].build };
       }
@@ -2305,6 +2448,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   }
   loadCustomKitSounds();
   refreshCustomKit();
+  loadAllUserSamples();
 
   // ---------- Saved kit library: unlimited named kits, each a selectable preset ----------
   const SAVED_KITS_KEY = "web_instrument_saved_kits_v1";
@@ -2729,8 +2873,9 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     setBendVisible(show);
   }
 
-  // Pitch bend bar (top-left): drag up/down to bend every sounding note, springs back on release.
-  let currentBendSemi = 0, bendAnim = null, bendPid = null;
+  // Pitch bend bar (bottom-left, shown on every tab): drag up/down to bend every sounding note, springs back on release.
+  // It only works on the Synths tab with the keyboard showing; everywhere else it's grayed out and won't move.
+  let currentBendSemi = 0, bendAnim = null, bendPid = null, bendKbShown = false;
   const bendBar = document.getElementById("bendBar");
   const bendThumb = document.getElementById("bendThumb");
   function setBendAll(semi){
@@ -2743,14 +2888,16 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     const f = (r.top + r.height / 2 - e.clientY) / ((r.height / 2) || 1);
     setBendAll(Math.max(-1, Math.min(1, f)) * PITCH_BEND_RANGE);
   }
+  function bendIsOn(){ return bendKbShown && document.body.classList.contains("tab-synths"); }
   bendBar.addEventListener("pointerdown", (e) => {
     e.preventDefault();
+    if (!bendIsOn()) return;
     cancelAnimationFrame(bendAnim);
     bendPid = e.pointerId;
     try { bendBar.setPointerCapture(e.pointerId); } catch(err){}
     bendFromEvent(e);
   });
-  bendBar.addEventListener("pointermove", (e) => { if (e.pointerId === bendPid) bendFromEvent(e); });
+  bendBar.addEventListener("pointermove", (e) => { if (e.pointerId === bendPid && bendIsOn()) bendFromEvent(e); });
   function bendRelease(e){
     if (e.pointerId !== bendPid) return;
     bendPid = null;
@@ -2764,10 +2911,180 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   }
   bendBar.addEventListener("pointerup", bendRelease);
   bendBar.addEventListener("pointercancel", bendRelease);
-  function setBendVisible(show){
-    bendBar.style.display = show ? "block" : "none";
-    document.body.classList.toggle("bend-on", show);
+  function updateBendState(){
+    const on = bendIsOn();
+    const kitOn = kitWheelIsOn();
+    bendBar.classList.toggle("kit-mode", kitOn);
+    if (!kitOn){ try { kitWheelReset(); } catch(err){} }
+    bendBar.classList.toggle("bend-off", !on && !kitOn);
+    document.body.classList.toggle("bend-on", on);
+    if (!on){
+      // Switching away mid-bend: drop the drag and park the thumb at centre.
+      if (bendPid !== null){ try { bendBar.releasePointerCapture(bendPid); } catch(err){} bendPid = null; }
+      cancelAnimationFrame(bendAnim);
+      if (currentBendSemi !== 0) setBendAll(0);
+    }
   }
+  function setBendVisible(show){
+    bendKbShown = !!show;
+    updateBendState();
+  }
+
+  // ---------- Drums tab: the wheel is a kit switcher ----------
+  // Safety first: the wheel is locked until you double-tap the centre button (it says "double tap").
+  // Double-tap the centre: the wheel unlocks (it lights up and shows arrows) and stays unlocked after
+  // you lift your finger. Then press the centre and push up (next kit) or down (previous kit); or just
+  // keep holding after the second tap and push. Each push is one kit; come back toward the centre to
+  // push again in the same touch. Once you've moved it and let go, it springs back and locks again.
+  // If unlocked but not moved within KW_ARMED_MS, it locks again by itself.
+  // A single tap, a plain hold, a drag without the double-tap, or a touch off the centre does nothing.
+  // If you've customised a built-in kit (moved its drums or changed its sounds) and it isn't saved
+  // yet, switching away saves your version as a new custom kit in a free slot first.
+  // The order is the five built-in kits, then your saved custom kits (slot order), and it wraps around.
+  const kitWheelLabel = document.getElementById("kitWheelLabel");
+  const KW_DOUBLE_TAP_MS = 400, KW_TAP_MAX_MS = 350, KW_ARMED_MS = 4000;
+  let kwArmTimer = null, kwSwitched = false;
+  let kwPid = null, kwUnlocked = false, kwStartY = 0, kwDownAt = 0, kwMoved = false, kwLatched = 0, kwLastTapAt = 0, kwLabelTimer = null, kwAnim = null;
+  function kitWheelIsOn(){ return document.body.classList.contains("tab-drums"); }
+  function kitWheelList(){
+    const list = [0, 1, 2, 3, 4];
+    kitSlots.forEach(id => { if (id && savedKitById(id)) list.push(id); });
+    return list;
+  }
+  function kitWheelName(v){
+    if (typeof v === "number") return PRESET_LABELS.drums[v] || "Kit";
+    const k = savedKitById(v); return k ? k.name : "Kit";
+  }
+  function kitWheelShowLabel(text, ms){
+    kitWheelLabel.textContent = text;
+    kitWheelLabel.classList.add("show");
+    clearTimeout(kwLabelTimer);
+    kwLabelTimer = setTimeout(() => kitWheelLabel.classList.remove("show"), ms || 1200);
+  }
+  // A built-in kit counts as customised when its pad layout or any pad's sound differs from factory.
+  function kitWheelIsCustomisedBuiltIn(preset){
+    if (typeof preset !== "number") return false;
+    const key = DRUM_KIT_KEYS[preset];
+    if (OVERRIDABLE_KITS.indexOf(key) === -1) return false;
+    const ov = kitPadOverrides && kitPadOverrides[key];
+    if (ov && Object.keys(ov).length) return true;
+    const l = padLayouts[key];
+    return Array.isArray(l) && l.length === 8 && JSON.stringify(l) !== JSON.stringify(defaultPadLayoutFor(key));
+  }
+  // Save an unsaved customised built-in kit into a free custom slot. Returns
+  // {saved: kit} | {already: kit} | {full: true} | null (nothing to save).
+  function kitWheelAutoSave(){
+    const preset = currentPresets.drums;
+    if (!kitWheelIsCustomisedBuiltIn(preset)) return null;
+    const key = DRUM_KIT_KEYS[preset];
+    const state = kitStateFor(key);
+    const same = savedKits.find(k => JSON.stringify(k.sounds) === JSON.stringify(state.sounds)
+      && JSON.stringify(getPadLayout(k.id)) === JSON.stringify(state.layout));
+    if (same) return { already: same };
+    const slot = kitSlots.indexOf(null);
+    if (slot < 0) return { full: true };
+    const kit = { id: "kit_" + Date.now() + "_" + Math.floor(Math.random()*1000),
+      name: uniqueKitName("My " + drumPresetLabel(preset)), sounds: state.sounds.slice() };
+    savedKits.push(kit);
+    persistSavedKits();
+    registerSavedKit(kit);
+    setPadLayout(kit.id, state.layout);
+    kitSlots[slot] = kit.id; persistSlots();
+    return { saved: kit };
+  }
+  function kitWheelStep(dir){
+    const before = currentPresets.drums;
+    const auto = kitWheelAutoSave();
+    const list = kitWheelList();
+    let i = list.indexOf(before);
+    if (i < 0) i = dir > 0 ? -1 : 0;
+    const next = list[(i + dir + list.length) % list.length];
+    selectDrumKit(next);
+    let text = (dir > 0 ? "\u25B2 " : "\u25BC ") + kitWheelName(next), ms = 1200;
+    if (auto && auto.saved){ text = 'Saved "' + auto.saved.name + '"\n' + text; ms = 2200; }
+    else if (auto && auto.full){ text = "Custom slots full, " + kitWheelName(before) + " kept as is\n" + text; ms = 2600; }
+    kitWheelShowLabel(text, ms);
+  }
+  function kitWheelThumb(f){ bendThumb.style.top = (50 - f * 50) + "%"; }
+  function kitWheelSpringBack(){
+    cancelAnimationFrame(kwAnim);
+    const cur = parseFloat(bendThumb.style.top || "50");
+    const from = isNaN(cur) ? 0 : (50 - cur) / 50, t0 = performance.now();
+    const step = (t) => { const k = Math.min(1, (t - t0) / 140); kitWheelThumb(from * (1 - k)); if (k < 1) kwAnim = requestAnimationFrame(step); };
+    kwAnim = requestAnimationFrame(step);
+  }
+  function kitWheelLock(){
+    kwUnlocked = false;
+    clearTimeout(kwArmTimer); kwArmTimer = null;
+    bendBar.classList.remove("kit-armed");
+  }
+  function kitWheelArm(){
+    kwUnlocked = true;
+    cancelAnimationFrame(kwAnim);
+    bendBar.classList.add("kit-armed");
+    clearTimeout(kwArmTimer); kwArmTimer = null;
+  }
+  // Unlocked with no finger down: lock again by itself if it isn't used soon.
+  function kitWheelArmTimeout(){
+    clearTimeout(kwArmTimer);
+    kwArmTimer = setTimeout(() => { kwArmTimer = null; if (kwPid === null) kitWheelLock(); }, KW_ARMED_MS);
+  }
+  function kitWheelReset(){
+    if (kwPid !== null){ try { bendBar.releasePointerCapture(kwPid); } catch(err){} kwPid = null; }
+    kitWheelLock();
+    kwLastTapAt = 0;
+    cancelAnimationFrame(kwAnim);
+    if (!bendIsOn() && currentBendSemi === 0) kitWheelThumb(0);
+  }
+  function kitWheelFrac(e){
+    const r = bendBar.getBoundingClientRect();
+    return Math.max(-1, Math.min(1, (r.top + r.height / 2 - e.clientY) / ((r.height / 2) || 1)));
+  }
+  bendBar.addEventListener("pointerdown", (e) => {
+    if (!kitWheelIsOn() || kwPid !== null) return;
+    e.preventDefault();
+    const r = bendBar.getBoundingClientRect();
+    const onCentre = Math.abs(e.clientY - (r.top + r.height / 2)) <= 22;
+    if (!onCentre){ kwLastTapAt = 0; return; }   // off the centre: nothing, and it breaks a double-tap
+    const now = performance.now();
+    kwPid = e.pointerId; kwStartY = e.clientY; kwDownAt = now; kwMoved = false; kwLatched = 0; kwSwitched = false;
+    try { bendBar.setPointerCapture(e.pointerId); } catch(err){}
+    if (kwUnlocked){
+      // Already unlocked by a double-tap: this press grabs the wheel.
+      kitWheelArm(); kwLastTapAt = 0;
+    } else if (kwLastTapAt && now - kwLastTapAt <= KW_DOUBLE_TAP_MS){
+      // Second press of a double-tap: unlocked now, and it stays unlocked after this finger lifts.
+      kitWheelArm(); kwLastTapAt = 0;
+    } else {
+      kwUnlocked = false;   // first press: locked, it only counts as the first tap
+    }
+  });
+  bendBar.addEventListener("pointermove", (e) => {
+    if (e.pointerId !== kwPid || !kitWheelIsOn()) return;
+    if (Math.abs(e.clientY - kwStartY) > 6) kwMoved = true;
+    if (!kwUnlocked) return;   // locked: the wheel doesn't move
+    const f = kitWheelFrac(e);
+    kitWheelThumb(f);
+    if (kwLatched === 0 && Math.abs(f) >= 0.4){ kwLatched = f > 0 ? 1 : -1; kwSwitched = true; kitWheelStep(kwLatched); }
+    else if (kwLatched !== 0 && Math.abs(f) <= 0.15) kwLatched = 0;   // back near centre: ready to click again
+  });
+  function kitWheelUp(e){
+    if (e.pointerId !== kwPid) return;
+    kwPid = null;
+    const now = performance.now();
+    if (kwUnlocked){
+      kitWheelSpringBack();
+      kwLastTapAt = 0;
+      if (kwSwitched) kitWheelLock();   // moved it and let go: locked again, needs a new double-tap
+      else kitWheelArmTimeout();        // not moved yet: stays unlocked for a few seconds
+      kwSwitched = false;
+      return;
+    }
+    // Locked press: a quick, still tap starts the double-tap window; anything else does nothing.
+    kwLastTapAt = (e.type === "pointerup" && !kwMoved && now - kwDownAt <= KW_TAP_MAX_MS) ? now : 0;
+  }
+  bendBar.addEventListener("pointerup", kitWheelUp);
+  bendBar.addEventListener("pointercancel", kitWheelUp);
 
   function bindPianoKey(el, semitone){
     const id = el.dataset.id;
@@ -3156,6 +3473,53 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       b.addEventListener("click", onPick);
       assignMenuList.appendChild(b);
     };
+    // Your own sounds come first, with the Upload button right on top.
+    group("Your sounds");
+    const up = document.createElement("button");
+    up.className = "assign-upload"; up.id = "assignUploadBtn";
+    up.textContent = uploadBusy ? "Adding…" : "⬆ Upload your own sounds";
+    up.disabled = uploadBusy;
+    up.addEventListener("click", () => { sampleUploadInput.value = ""; sampleUploadInput.click(); });
+    assignMenuList.appendChild(up);
+    const note = document.createElement("div");
+    note.className = "assign-upload-note" + (uploadNote.cls ? " " + uploadNote.cls : "");
+    note.id = "assignUploadNote";
+    note.textContent = uploadNote.text || (userSamples.length
+      ? "Tap one of your sounds to put it on this pad. You can pick several files at once."
+      : "Pick WAV (or other audio) files from your phone. You can pick several at once; they're kept with your kits.");
+    assignMenuList.appendChild(note);
+    userSamples.forEach(u => {
+      const entry = "user:" + u.id;
+      const wrap = document.createElement("div"); wrap.className = "assign-user";
+      const b = document.createElement("button");
+      b.className = "assign-opt" + (curEntry === entry ? " active" : "") + (uploadNote.fresh && uploadNote.fresh.includes(u.id) ? " fresh" : "");
+      b.textContent = u.name; b.title = u.name;
+      b.addEventListener("click", () => {
+        ensureAudio(); playUserSample(u.id);
+        uploadNote = { text: "" };
+        if (assignSoundToSlot(slot, entry)) assignNote = assignNote || ('"' + u.name + '" is on this pad.');
+        openAssignMenu(slot, true);
+      });
+      const del = document.createElement("button");
+      del.className = "assign-del"; del.textContent = "✕"; del.title = "Remove " + u.name; del.setAttribute("aria-label", "Remove " + u.name);
+      del.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        const used = kitsUsingUserSample(u.id);
+        if (used.length){
+          uploadNote = { text: '"' + u.name + '" is on a pad in ' + used.join(", ") + ". Put another sound on that pad first, then you can remove it.", cls: "err" };
+          openAssignMenu(slot, true); return;
+        }
+        askConfirm('Remove "' + u.name + '" from your sounds?', async () => {
+          const removed = await removeUserSample(u.id);
+          uploadNote = removed
+            ? { text: 'Removed "' + u.name + '".', cls: "" }
+            : { text: 'Could not save the change. "' + u.name + '" has been kept.', cls: "err" };
+          openAssignMenu(slot, true);
+        }, "Remove", "Cancel");
+      });
+      wrap.appendChild(b); wrap.appendChild(del);
+      assignMenuList.appendChild(wrap);
+    });
     group("This kit (" + kitName + ")");
     pads.forEach((p, i) => addOpt(p.name, i === cur, () => {
       const l = getPadLayout(key); l[slot] = i; setPadLayout(key, l);
@@ -3197,7 +3561,38 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     assignMenu.style.display = "flex";
     panel.scrollTop = scrollTop;
   }
-  function closeAssignMenu(){ assignMenu.style.display = "none"; assignSlot = -1; assignNote = ""; }
+  function closeAssignMenu(){ assignMenu.style.display = "none"; assignSlot = -1; assignNote = ""; uploadNote = { text: "" }; }
+  // Upload: pick one or many audio files; each becomes one of "Your sounds".
+  // The first one goes straight onto the pad you're holding, and plays.
+  let uploadNote = { text: "" }, uploadBusy = false;
+  const sampleUploadInput = document.getElementById("sampleUploadInput");
+  sampleUploadInput.addEventListener("change", async () => {
+    const files = Array.from(sampleUploadInput.files || []);
+    sampleUploadInput.value = "";
+    if (!files.length || assignSlot < 0) return;
+    const slot = assignSlot;
+    ensureAudio();
+    uploadBusy = true;
+    uploadNote = { text: "Adding " + files.length + " sound" + (files.length === 1 ? "" : "s") + "…" };
+    openAssignMenu(slot, true);
+    let res = { added: [], failed: files.map(f => f.name) };
+    try { res = await addUserSampleFiles(files); } catch(e){}
+    uploadBusy = false;
+    if (assignSlot !== slot) return;
+    const parts = [];
+    if (res.added.length){
+      const first = res.added[0];
+      playUserSample(first.id);
+      assignSoundToSlot(slot, "user:" + first.id);
+      parts.push("✓ Added " + res.added.length + " sound" + (res.added.length === 1 ? "" : "s") + ": " + res.added.map(u => u.name).join(", ") + ".");
+      parts.push('"' + first.name + '" is now on this pad.' + (res.added.length > 1 ? " Tap any of the others to use it instead, or hold another pad to give it one." : ""));
+    }
+    if (res.saveFailed) parts.push("Couldn't save your sample list. No new sounds were added; check available device storage and try again.");
+    else if (res.failed.length) parts.push("Couldn't read " + res.failed.join(", ") + " — try a WAV or MP3 file.");
+    uploadNote = { text: parts.join(" "), cls: res.added.length ? "ok" : "err", fresh: res.added.map(u => u.id) };
+    openAssignMenu(slot, true);
+    if (res.added.length) showMicStatus("Added " + res.added.length + " sound" + (res.added.length === 1 ? "" : "s") + " to Your sounds.");
+  });
   assignMenu.addEventListener("click", (e) => { if (e.target === assignMenu) closeAssignMenu(); });
   document.getElementById("assignDone").addEventListener("click", closeAssignMenu);
   document.getElementById("assignSaveKit").addEventListener("click", () => {
@@ -3955,7 +4350,8 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       const name = "BeatBot-backup-" + d.getFullYear() + "-" + pad(d.getMonth()+1) + "-" + pad(d.getDate()) + "-" + pad(d.getHours()) + pad(d.getMinutes()) + ".json";
       await saveExportFile(blob, name);
       let songs = 0; try { songs = JSON.parse(data.storage[PROJECTS_KEY] || "[]").length; } catch(e){}
-      showMicStatus("Backup made: " + songs + " song" + (songs === 1 ? "" : "s") + ", " + data.clips.length + " mic take" + (data.clips.length === 1 ? "" : "s") + ".");
+      const nSamples = data.clips.filter(c => String(c.id).indexOf(USER_SAMPLE_PREFIX) === 0).length, nTakes = data.clips.length - nSamples;
+      showMicStatus("Backup made: " + songs + " song" + (songs === 1 ? "" : "s") + ", " + nTakes + " mic take" + (nTakes === 1 ? "" : "s") + (nSamples ? ", " + nSamples + " of your sounds" : "") + ".");
     } catch(e){
       warnSaveFailed("the backup file", e);
     }
@@ -3995,8 +4391,9 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     }
     let songs = 0; try { songs = JSON.parse(data.storage[PROJECTS_KEY] || "[]").length; } catch(e){}
     const when = data.createdAt ? new Date(data.createdAt).toLocaleString() : "an unknown date";
-    askConfirm("Restore the backup from " + when + "? It has " + songs + " song" + (songs === 1 ? "" : "s") + " and " + (data.clips || []).length +
-      " mic take" + ((data.clips || []).length === 1 ? "" : "s") + ". Its songs are added to your list and its loops and settings are loaded; nothing else on this device is deleted. The app will reload.",
+    const rSamples = (data.clips || []).filter(c => c && String(c.id).indexOf(USER_SAMPLE_PREFIX) === 0).length, rTakes = (data.clips || []).length - rSamples;
+    askConfirm("Restore the backup from " + when + "? It has " + songs + " song" + (songs === 1 ? "" : "s") + " and " + rTakes +
+      " mic take" + (rTakes === 1 ? "" : "s") + (rSamples ? " plus " + rSamples + " of your sounds" : "") + ". Its songs are added to your list and its loops and settings are loaded; nothing else on this device is deleted. The app will reload.",
       async () => {
         try {
           stopAllLoopPlayback();
@@ -4053,6 +4450,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   function applyTabClasses(t){
     TAB_NAMES.forEach(n => document.body.classList.toggle("tab-" + n, n === t));
     document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === t));
+    try { updateBendState(); } catch(e){}
   }
   function setTab(t, force){
     if (TAB_NAMES.indexOf(t) < 0) t = "drums";
@@ -5580,6 +5978,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   }
 
   async function renderOffline(entries, totalSec, onProgress){
+    try { await userSamplesReady; } catch(e){}
     const renderLenSec = totalSec + EXPORT_TAIL_SEC;
     const off = new OfflineAudioContext(2, Math.ceil(renderLenSec * EXPORT_SR), EXPORT_SR);
     const saved = { audioCtx, masterGain, compressor, activeDest };
@@ -7022,6 +7421,194 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   topHistoryBtn.classList.add("top-history");
   topHistoryBtn.title = "Kit history";
   document.body.appendChild(topHistoryBtn);
+
+  // ---------- Top row, left to right: tuning badge, Time, (Grid in the middle), Tuner, History, ❓ ----------
+  const topRow2Style = document.createElement("style");
+  topRow2Style.textContent = `
+    #tuneBadge { left: 6px; right: auto; top: 8px; }
+    #elapsed.top-time { left: var(--time-left, 96px); top: 8px; }
+    #tunerBtn.top-tuner { position: fixed; top: 6px; right: 74px; z-index: 700; width: 30px; height: 30px; border-radius: 50%;
+      border: 1px solid var(--key-white-edge); background: var(--card); color: var(--ink); padding: 0; margin: 0;
+      font-size: 0.85rem; line-height: 1; cursor: pointer; box-shadow: 0 2px 8px var(--shadow);
+      display: flex; align-items: center; justify-content: center; }
+  `;
+  document.head.appendChild(topRow2Style);
+  colTunerBtn.className = "top-tuner";
+  colTunerBtn.innerHTML = "🎸";
+  colTunerBtn.title = "Tuner";
+  document.body.appendChild(colTunerBtn);
+  // Time sits just right of the tuning badge, whatever width the badge has (e.g. "A = 432 Hz").
+  const tuneBadgeEl = document.getElementById("tuneBadge");
+  const placeTime = () => {
+    const r = tuneBadgeEl.getBoundingClientRect();
+    if (r.width) document.documentElement.style.setProperty("--time-left", Math.round(r.right + 8) + "px");
+  };
+  new MutationObserver(placeTime).observe(tuneBadgeEl, { childList: true, characterData: true, subtree: true });
+  window.addEventListener("resize", placeTime);
+  placeTime();
+
+  // ---------- Bottom of the screen: Record bottom-right, and a sideways scroll bar across the whole bottom ----------
+  // The scroll bar is locked like the Drums wheel: double-tap its centre button (it lights up), then press the
+  // centre and push left or right. Synths (keyboard showing): scrolls the keyboard while you hold it over.
+  // Mix (more than four channels): each push moves one set of four channels. Grayed out everywhere else.
+  // Let go after moving it: it springs back to centre and locks. Unlocked but not moved for 4 s: it locks.
+  const bottomStyle = document.createElement("style");
+  bottomStyle.textContent = `
+    :root { --hbar-h: 36px; --hbar-gap: 8px; --rec-size: 56px; }
+    #hBar { position: fixed; left: 8px; right: 8px; bottom: calc(var(--hbar-gap) + env(safe-area-inset-bottom)); height: var(--hbar-h);
+      z-index: 455; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; transition: opacity 0.15s; }
+    #hTrack { position: absolute; inset: 0; border-radius: 18px; background: var(--card); border: 1px solid var(--key-white-edge); box-shadow: inset 0 0 6px var(--shadow); }
+    #hTrack::before { content: ""; position: absolute; top: 8px; bottom: 8px; left: 50%; width: 2px; margin-left: -1px; background: var(--key-white-edge); }
+    #hThumb { position: absolute; top: 3px; bottom: 3px; left: 50%; width: 64px; transform: translateX(-50%); border-radius: 15px; background: var(--accent);
+      box-shadow: 0 2px 6px var(--shadow); display: flex; align-items: center; justify-content: center; color: #fff; pointer-events: none; }
+    #hThumb::after { content: "double tap"; font-size: 9px; font-weight: 700; letter-spacing: -0.2px; white-space: nowrap; }
+    #hBar.h-armed #hThumb::after { content: "\\25C0 \\25B6"; font-size: 10px; font-weight: 400; letter-spacing: 2px; }
+    #hBar.h-armed #hTrack { border-color: var(--accent); box-shadow: inset 0 0 6px var(--shadow), 0 0 0 2px var(--accent); }
+    #hBar.h-armed #hThumb { transform: translateX(-50%) scale(0.94); }
+    #hBar.h-off { opacity: 0.35; filter: grayscale(1); }
+    #hBar.h-off #hThumb { background: var(--sub); box-shadow: none; }
+    #hBarLabel { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--hbar-gap) + var(--hbar-h) + 10px + env(safe-area-inset-bottom));
+      z-index: 2100; padding: 6px 12px; border-radius: 10px; background: var(--accent); color: #fff; font-weight: 700; font-size: 14px;
+      pointer-events: none; opacity: 0; transition: opacity 0.2s; box-shadow: 0 2px 8px var(--shadow); white-space: nowrap; }
+    #hBarLabel.show { opacity: 1; }
+    /* The wheel sits on top of the bar's left end. */
+    #bendBar { bottom: calc(var(--hbar-gap) + var(--hbar-h) + 6px + env(safe-area-inset-bottom));
+      height: clamp(80px, calc(100vh - 588px - env(safe-area-inset-bottom)), 170px);
+      height: clamp(80px, calc(100dvh - 588px - env(safe-area-inset-bottom)), 170px); }
+    #kitWheelLabel { bottom: calc(102px + env(safe-area-inset-bottom)); }
+    /* Record: bottom right, on top of the bar's right end, level with the bottom of the wheel. */
+    #topTransport > #recBtn { position: fixed; right: 10px; left: auto; top: auto; bottom: calc(var(--hbar-gap) + var(--hbar-h) + 6px + env(safe-area-inset-bottom));
+      z-index: 470; height: var(--rec-size); min-width: var(--rec-size); width: auto; flex: none; padding: 0 16px; border-radius: 28px;
+      justify-content: center; gap: 6px; font-size: 0.85rem; line-height: 1; overflow: visible; margin: 0; background: var(--card); border: 1px solid var(--key-white-edge); box-shadow: 0 3px 10px var(--shadow); }
+    #topTransport > #recBtn.rec-idle { width: var(--rec-size); padding: 0; }
+    #topTransport > #recBtn .dot { width: 22px; height: 22px; }
+    #topTransport > #recBtn.recording { background: var(--danger); color: #fff; border-color: var(--danger); }
+    #topTransport > #recBtn.recording .dot { width: 12px; height: 12px; }
+    /* Keep the screens clear of the Record row and the bar. */
+    #appShell { padding-bottom: calc(var(--hbar-gap) + var(--hbar-h) + 12px + var(--rec-size) + env(safe-area-inset-bottom)); box-sizing: border-box; }
+    #padStage { padding-bottom: calc(var(--hbar-gap) + var(--hbar-h) + 12px + var(--rec-size) + env(safe-area-inset-bottom)); }
+    @media (max-height: 520px) {
+      /* Phone on its side: the bar starts right of the tab column, and Record sits on its right end's row. */
+      #hBar { left: 52px; }
+      #bendBar { height: 104px; }
+      #padStage { padding-right: calc(var(--rec-size) + 16px); padding-bottom: calc(var(--hbar-gap) + var(--hbar-h) + 6px + env(safe-area-inset-bottom)); }
+      #appShell { padding-right: calc(var(--rec-size) + 16px); padding-bottom: calc(var(--hbar-gap) + var(--hbar-h) + 6px + env(safe-area-inset-bottom)); }
+    }
+  `;
+  document.head.appendChild(bottomStyle);
+  recBtn.setAttribute("data-help", recBtn.getAttribute("data-help").replace(/^Record/, "Record (bottom right)"));
+
+  const hBar = document.createElement("div");
+  hBar.id = "hBar";
+  hBar.setAttribute("data-help", "Bottom scroll bar. Locked until you double-tap the centre button; it lights up. Then press the centre and push left or right. On Synths it scrolls the keyboard for as long as you hold it over. On Mix it moves one set of four channels per push. Let go and it springs back and locks again. Grayed out on Drums and Loops.");
+  hBar.innerHTML = '<div id="hTrack"></div><div id="hThumb"></div>';
+  document.body.appendChild(hBar);
+  const hBarLabel = document.createElement("div");
+  hBarLabel.id = "hBarLabel";
+  hBarLabel.setAttribute("aria-live", "polite");
+  document.body.appendChild(hBarLabel);
+  const hThumb = document.getElementById("hThumb");
+
+  let hbPid = null, hbUnlocked = false, hbStartX = 0, hbDownAt = 0, hbMoved = false, hbLatched = 0, hbUsed = false,
+      hbLastTapAt = 0, hbArmTimer = null, hbAnim = null, hbScrollAnim = null, hbFrac = 0, hbLabelTimer = null;
+  function hBarMode(){
+    const b = document.body.classList;
+    if (b.contains("tab-synths") && b.contains("bend-on")) return "keys";
+    if (b.contains("tab-mix") && document.querySelector("#mixView .mix-bank")) return "mix";
+    return null;
+  }
+  function hBarShowLabel(text){
+    hBarLabel.textContent = text;
+    hBarLabel.classList.add("show");
+    clearTimeout(hbLabelTimer);
+    hbLabelTimer = setTimeout(() => hBarLabel.classList.remove("show"), 1200);
+  }
+  function hBarThumb(f){ hbFrac = f; hThumb.style.left = "calc(50% + " + (f * 50) + "% - " + (f * 32) + "px)"; }
+  function hBarSpringBack(){
+    cancelAnimationFrame(hbAnim);
+    const from = hbFrac, t0 = performance.now();
+    const step = (t) => { const k = Math.min(1, (t - t0) / 140); hBarThumb(from * (1 - k)); if (k < 1) hbAnim = requestAnimationFrame(step); };
+    hbAnim = requestAnimationFrame(step);
+  }
+  function hBarStopScroll(){ cancelAnimationFrame(hbScrollAnim); hbScrollAnim = null; }
+  function hBarScrollLoop(){
+    // Keyboard: the further you push, the faster it scrolls (up to about 1000 px a second).
+    if (hbPid === null || hBarMode() !== "keys"){ hbScrollAnim = null; return; }
+    const f = Math.abs(hbFrac) < 0.12 ? 0 : hbFrac;
+    if (f) pianoWrapEl.scrollLeft += Math.sign(f) * f * f * 18;
+    hbScrollAnim = requestAnimationFrame(hBarScrollLoop);
+  }
+  function hBarLock(){ hbUnlocked = false; clearTimeout(hbArmTimer); hbArmTimer = null; hBar.classList.remove("h-armed"); }
+  function hBarArm(){ hbUnlocked = true; cancelAnimationFrame(hbAnim); hBar.classList.add("h-armed"); clearTimeout(hbArmTimer); hbArmTimer = null; }
+  function hBarArmTimeout(){
+    clearTimeout(hbArmTimer);
+    hbArmTimer = setTimeout(() => { hbArmTimer = null; if (hbPid === null) hBarLock(); }, KW_ARMED_MS);
+  }
+  function hBarReset(){
+    if (hbPid !== null){ try { hBar.releasePointerCapture(hbPid); } catch(err){} hbPid = null; }
+    hBarStopScroll(); hBarLock(); hbLastTapAt = 0; cancelAnimationFrame(hbAnim); hBarThumb(0);
+  }
+  let hbLastMode;
+  function hBarSync(){
+    const m = hBarMode();
+    hBar.classList.toggle("h-off", !m);
+    if (m !== hbLastMode){ hbLastMode = m; hBarReset(); }
+  }
+  function hBarFrac(e){
+    const r = hBar.getBoundingClientRect();
+    const half = (r.width - 64) / 2 || 1;
+    return Math.max(-1, Math.min(1, (e.clientX - (r.left + r.width / 2)) / half));
+  }
+  hBar.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    if (!hBarMode() || hbPid !== null) return;
+    const r = hBar.getBoundingClientRect();
+    const onCentre = Math.abs(e.clientX - (r.left + r.width / 2)) <= 32;
+    if (!onCentre){ hbLastTapAt = 0; return; }   // off the centre: nothing, and it breaks a double-tap
+    const now = performance.now();
+    hbPid = e.pointerId; hbStartX = e.clientX; hbDownAt = now; hbMoved = false; hbLatched = 0; hbUsed = false;
+    try { hBar.setPointerCapture(e.pointerId); } catch(err){}
+    if (hbUnlocked || (hbLastTapAt && now - hbLastTapAt <= KW_DOUBLE_TAP_MS)){ hBarArm(); hbLastTapAt = 0; }
+    else hbUnlocked = false;   // first press: locked, it only counts as the first tap
+  });
+  hBar.addEventListener("pointermove", (e) => {
+    if (e.pointerId !== hbPid) return;
+    if (Math.abs(e.clientX - hbStartX) > 6) hbMoved = true;
+    if (!hbUnlocked) return;   // locked: the bar doesn't move
+    const mode = hBarMode();
+    if (!mode) return;
+    const f = hBarFrac(e);
+    hBarThumb(f);
+    if (mode === "keys"){
+      if (Math.abs(f) >= 0.12) hbUsed = true;
+      if (!hbScrollAnim) hbScrollAnim = requestAnimationFrame(hBarScrollLoop);
+    } else if (mode === "mix"){
+      if (hbLatched === 0 && Math.abs(f) >= 0.4){
+        hbLatched = f > 0 ? 1 : -1; hbUsed = true;
+        mixBank += hbLatched; renderMixView();
+        const lab = document.querySelector("#mixView .mix-bank span");
+        if (lab) hBarShowLabel((hbLatched > 0 ? "\u25B6 " : "\u25C0 ") + lab.textContent);
+      } else if (hbLatched !== 0 && Math.abs(f) <= 0.15) hbLatched = 0;   // back near centre: ready to push again
+    }
+  });
+  function hBarUp(e){
+    if (e.pointerId !== hbPid) return;
+    hbPid = null;
+    hBarStopScroll();
+    const now = performance.now();
+    if (hbUnlocked){
+      hBarSpringBack(); hbLastTapAt = 0;
+      if (hbUsed) hBarLock(); else hBarArmTimeout();
+      hbUsed = false;
+      return;
+    }
+    hbLastTapAt = (e.type === "pointerup" && !hbMoved && now - hbDownAt <= KW_TAP_MAX_MS) ? now : 0;
+  }
+  hBar.addEventListener("pointerup", hBarUp);
+  hBar.addEventListener("pointercancel", hBarUp);
+  new MutationObserver(hBarSync).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+  new MutationObserver(hBarSync).observe(document.getElementById("mixView"), { childList: true, subtree: true });
+  hBarSync();
 
   let startTab = "drums";
   try { const st = localStorage.getItem("web_instrument_tab"); if (TAB_NAMES.indexOf(st) >= 0) startTab = st; } catch(e){}
