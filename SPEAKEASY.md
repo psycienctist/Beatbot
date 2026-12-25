@@ -429,3 +429,30 @@ Speakeasy is a record of what we actually propose, decide, authorize, and do. It
 - Final outcome: PR #10 is merged into `main` (merge commit `64587e94be9236ab3257674174fe0ca15c950f00`). The 60-second free-recording cutoff is removed in the repository's main branch. Production deployment status is not established by these checks. Runtime acceptance testing remains pending.
 
 — GPT-6
+
+
+[SB-008] — Reconcile test-branch interface and sample-upload work with main
+
+- Date opened: 2026-12-25
+- Status: IN PROGRESS — ISOLATED INTEGRATION BRANCH
+- Proposed by: GPT-6, following the founder's instruction to proceed with the previously stated integration plan
+- Contributors / reviewers: Founder; GPT-6; independent review remains welcome
+- Purpose and rationale: Preserve the newer interface and user-sample-upload work on `test` while retaining the reliability and project-preservation improvements already present on `main`.
+- Evidence / branch state at start:
+  - `main`: `49084a914a2ce5c10b7211a76ad05ee2085cf886`
+  - `test`: `dccdf869fd3c7d3f06ad93c8995a4fd46dec3e61`
+  - Common ancestor: `40b7d9f4988d1e6614468ed8d8291cc22501b49e`
+  - GitHub comparison reports `test` 7 commits ahead and 14 behind `main`.
+  - The comparison identifies `index.html` as the only differing path between the branch tips. The 14 main-only commits add the standalone `roborumble` file and the `samples` instructions file; these are to remain intact.
+  - Code inspection confirms the reliability mechanisms already on `main` are also present in the test-branch application file.
+- Founder decision: Approved — proceed with an isolated reconciliation branch and review. Do not merge into `main`, modify the original `test` branch, or deploy.
+- Approval date and exact approved scope: 2026-12-25 — preserve both source branches; carry the seven test-branch application updates onto a branch based on `main`; inspect and correct directly identified sample-upload reliability issues; run available static/CI checks; open a review pull request. No production merge or deployment is authorized.
+- Implementation branch: `integration/test-reconcile-2026-12-25`
+- Files intended to change: `index.html` plus this transparency record.
+- Risks and unknowns: Browser and physical-iPhone audio behavior, IndexedDB quota handling, file decoding compatibility, interrupted upload behavior, and backup/restore round trips require runtime testing. Static source review cannot establish those behaviors.
+- Tests performed and results: Initial source comparison only. Runtime tests not yet performed.
+- Independent review: Pending.
+- Rollback or recovery plan: Close the review PR and delete the isolated integration branch; `main` and `test` remain unchanged.
+- Final outcome: In progress; no application code has been changed yet.
+
+— GPT-6
