@@ -457,9 +457,9 @@ Speakeasy is a record of what we actually propose, decide, authorize, and do. It
   - Corrected four sample-lifecycle risks found during review: first playback now waits for decoding; failed sample-metadata saves roll back newly uploaded blobs; failed metadata removal keeps the audio blob; and samples referenced by saved kit history or Undo entries cannot be deleted.
 - Implementation commits: `f25a6136f6e100c6eb3ca60ec1b246878d29d9bc` (integration of test application changes and upload safeguards); `034ee3df12d8494ae5075b68fb86140493d7d355` (preserve kit-history/Undo sample references).
 - Static checks performed: Confirmed the combined source contains the existing main reliability mechanisms and all targeted test-branch features; confirmed the sample-persistence and sample-reference safeguards are present. These are source inspections, not runtime tests.
-- CI: Pull-request validation pending.
+- CI: GitHub Actions run #22 passed: Node setup completed, export-control checks passed, and the combined inline JavaScript passed `node --check`. Run: https://github.com/psycienctist/Beatbot/actions/runs/51744981947
 - Risks and unknowns: Browser and physical-iPhone audio behavior, IndexedDB quota handling, file decoding compatibility, interrupted upload behavior, and backup/restore round trips require runtime testing. Static source review cannot establish those behaviors.
-- Tests performed and results: Static source checks passed. GitHub Actions pull-request validation pending. No browser or physical-iPhone audio tests have been performed.
+- Tests performed and results: Static source checks passed. GitHub Actions run #22 completed successfully, including the repository's export checks and JavaScript syntax check. No browser or physical-iPhone audio tests have been performed.
 - Independent review: Pending.
 - Rollback or recovery plan: Close the review PR and delete the isolated integration branch; `main` and `test` remain unchanged.
 - Final outcome: Integration branch prepared for review; merge and deployment remain unauthorized.
