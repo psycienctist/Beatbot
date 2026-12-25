@@ -1382,6 +1382,7 @@ u.setModules(B,G,f,b,v,a,m,z,g);G.setModules(B,g,m,a);z.setModules(G,m);f.setMod
 a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buffer(q,a,b,a.length,r,0,p);return new Int8Array(r.subarray(0,a))};this.flush=function(){var a=u.lame_encode_flush(q,r,0,p);return new Int8Array(r.subarray(0,a))}};lamejs.WavHeader=Fa}lamejs();
 
 </script>
+<script src="vendor/mpg123-decoder.min.js" charset="UTF-8"></script>
 <script>
 (function(){
   const NOTE_NAMES = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
@@ -2324,20 +2325,96 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   }
   function userSampleById(id){ return userSamples.find(u => u.id === id); }
   const userSampleBuffers = new Map(); // id -> AudioBuffer
-  function decodeAudioOffline(arrBuf){
+  // Beat Bot owns sample-file decoding. Web Audio is used only to create
+  // playback buffers and send sound to the device; decodeAudioData is not used.
+  function sampleAudioBuffer(channelData, sampleRate){
+    if (!Array.isArray(channelData) || !channelData.length || !sampleRate) throw new Error("Invalid decoded audio.");
+    const frames = channelData.reduce((n, c) => Math.max(n, c ? c.length : 0), 0);
+    if (!frames) throw new Error("The file contains no audio samples.");
     const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
-    const ctx = audioCtx || new OAC(1, 1, 44100);
-    return new Promise((res, rej) => {
-      const p = ctx.decodeAudioData(arrBuf.slice(0), res, rej);
-      if (p && p.then) p.then(res, rej);
-    });
+    const ctx = audioCtx || new OAC(1, 1, sampleRate);
+    const buffer = ctx.createBuffer(channelData.length, frames, sampleRate);
+    channelData.forEach((source, ch) => buffer.copyToChannel(source, ch));
+    return buffer;
+  }
+  function decodePcmWav(arrBuf){
+    const view = new DataView(arrBuf);
+    const readTag = (p) => String.fromCharCode(view.getUint8(p), view.getUint8(p+1), view.getUint8(p+2), view.getUint8(p+3));
+    if (arrBuf.byteLength < 44 || readTag(0) !== "RIFF" || readTag(8) !== "WAVE") throw new Error("Not a supported RIFF/WAVE file.");
+    let offset = 12, fmt = null, data = null;
+    while (offset + 8 <= view.byteLength){
+      const tag = readTag(offset), size = view.getUint32(offset + 4, true), start = offset + 8;
+      if (start + size > view.byteLength) throw new Error("The WAV file has an incomplete chunk.");
+      if (tag === "fmt ") fmt = { start, size };
+      if (tag === "data" && !data) data = { start, size };
+      offset = start + size + (size & 1);
+    }
+    if (!fmt || fmt.size < 16 || !data) throw new Error("The WAV file is missing its format or audio-data chunk.");
+    const f = fmt.start;
+    let format = view.getUint16(f, true);
+    const channels = view.getUint16(f + 2, true);
+    const sampleRate = view.getUint32(f + 4, true);
+    const blockAlign = view.getUint16(f + 12, true);
+    const bits = view.getUint16(f + 14, true);
+    if (format === 0xfffe && fmt.size >= 40) format = view.getUint16(f + 24, true);
+    if (!channels || channels > 8 || !sampleRate || !blockAlign) throw new Error("The WAV channel or sample-rate settings are not supported.");
+    if (format !== 1 && format !== 3) throw new Error("Beat Bot supports PCM and IEEE-float WAV files.");
+    if ((format === 1 && ![8,16,24,32].includes(bits)) || (format === 3 && ![32,64].includes(bits))) {
+      throw new Error("This WAV bit depth is not supported.");
+    }
+    const bytesPerSample = bits / 8;
+    if (blockAlign < channels * bytesPerSample || data.size < blockAlign) throw new Error("The WAV audio-data layout is invalid.");
+    const frames = Math.floor(data.size / blockAlign);
+    const output = Array.from({length:channels}, () => new Float32Array(frames));
+    for (let frame=0; frame<frames; frame++){
+      const base = data.start + frame * blockAlign;
+      for (let ch=0; ch<channels; ch++){
+        const p = base + ch * bytesPerSample;
+        let value;
+        if (format === 3){
+          value = bits === 32 ? view.getFloat32(p, true) : view.getFloat64(p, true);
+          if (!Number.isFinite(value)) value = 0;
+        } else if (bits === 8) value = (view.getUint8(p) - 128) / 128;
+        else if (bits === 16) value = view.getInt16(p, true) / 32768;
+        else if (bits === 24){
+          let n = view.getUint8(p) | (view.getUint8(p+1) << 8) | (view.getUint8(p+2) << 16);
+          if (n & 0x800000) n -= 0x1000000;
+          value = n / 8388608;
+        } else value = view.getInt32(p, true) / 2147483648;
+        output[ch][frame] = Math.max(-1, Math.min(1, value));
+      }
+    }
+    return sampleAudioBuffer(output, sampleRate);
+  }
+  async function decodeMp3(arrBuf){
+    const api = window["mpg123-decoder"];
+    if (!api || !api.MPEGDecoder) throw new Error("The bundled MP3 decoder is unavailable.");
+    const decoder = new api.MPEGDecoder();
+    try {
+      await decoder.ready;
+      const result = decoder.decode(new Uint8Array(arrBuf));
+      if (!result || !result.channelData || !result.samplesDecoded || !result.sampleRate) throw new Error("The MP3 contains no decodable audio frames.");
+      const channels = result.channelData.map(channel => channel.subarray(0, result.samplesDecoded));
+      return sampleAudioBuffer(channels, result.sampleRate);
+    } finally {
+      try { decoder.free(); } catch(e){}
+    }
+  }
+  async function decodeSampleFile(arrBuf, fileName){
+    const bytes = new Uint8Array(arrBuf, 0, Math.min(arrBuf.byteLength, 12));
+    const isWav = bytes.length >= 12 && bytes[0] === 82 && bytes[1] === 73 && bytes[2] === 70 && bytes[3] === 70 && bytes[8] === 87 && bytes[9] === 65 && bytes[10] === 86 && bytes[11] === 69;
+    const isMp3 = (bytes.length >= 3 && bytes[0] === 73 && bytes[1] === 68 && bytes[2] === 51) ||
+      (bytes.length >= 2 && bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0);
+    if (isWav) return decodePcmWav(arrBuf);
+    if (isMp3 || /\.mp3$/i.test(fileName || "")) return decodeMp3(arrBuf);
+    throw new Error("Unsupported audio file. Choose a PCM WAV or MP3 file.");
   }
   async function loadUserSampleBuffer(id){
     if (userSampleBuffers.has(id)) return userSampleBuffers.get(id);
     try {
       const blob = await loadClipBlob(USER_SAMPLE_PREFIX + id);
       if (!blob) return null;
-      const buf = await decodeAudioOffline(await blob.arrayBuffer());
+      const buf = await decodeSampleFile(await blob.arrayBuffer(), blob.name || userSampleById(id)?.name || "sample.wav");
       userSampleBuffers.set(id, buf);
       return buf;
     } catch(e){ return null; }
@@ -2371,19 +2448,22 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   }
   // Adds the chosen files; returns { added: [sample], failed: [fileName] }.
   async function addUserSampleFiles(files){
-    const added = [], failed = [];
+    const added = [], failed = [], storageFailed = [];
     for (const f of files){
+      let arrBuf, buf;
+      try { arrBuf = await f.arrayBuffer(); }
+      catch(e){ failed.push({name:f.name || "a file", reason:"read"}); continue; }
       try {
-        const arrBuf = await f.arrayBuffer();
-        const buf = await decodeAudioOffline(arrBuf);
+        buf = await decodeSampleFile(arrBuf, f.name || "");
         if (!buf || !buf.duration) throw new Error("empty");
-        const id = Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);
-        await saveClipBlob(USER_SAMPLE_PREFIX + id, new Blob([arrBuf], { type: f.type || "audio/wav" }));
-        const u = { id, name: cleanSampleName(f.name), dur: Math.round(buf.duration * 1000), size: f.size, added: Date.now() };
-        userSamples.push(u);
-        userSampleBuffers.set(id, buf);
-        added.push(u);
-      } catch(e){ failed.push(f.name || "a file"); }
+      } catch(e){ failed.push({name:f.name || "a file", reason:"decode"}); continue; }
+      const id = Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);
+      try { await saveClipBlob(USER_SAMPLE_PREFIX + id, new Blob([arrBuf], { type: f.type || "application/octet-stream" })); }
+      catch(e){ storageFailed.push(f.name || "a file"); continue; }
+      const u = { id, name: cleanSampleName(f.name), dur: Math.round(buf.duration * 1000), size: f.size, added: Date.now() };
+      userSamples.push(u);
+      userSampleBuffers.set(id, buf);
+      added.push(u);
     }
     if (added.length){
       // Do not leave kits pointing at samples whose names/IDs failed to persist.
@@ -2395,11 +2475,11 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
           failed.push(u.name);
         }
         added.length = 0;
-        return { added, failed, saveFailed: true };
+        return { added, failed, storageFailed, saveFailed: true };
       }
       try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch(e){}
     }
-    return { added, failed };
+    return { added, failed, storageFailed };
   }
   function kitsUsingUserSample(id){
     const e = "user:" + id, names = [];
@@ -3591,7 +3671,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     uploadBusy = true;
     uploadNote = { text: "Adding " + files.length + " sound" + (files.length === 1 ? "" : "s") + "…" };
     openAssignMenu(slot, true);
-    let res = { added: [], failed: files.map(f => f.name) };
+    let res = { added: [], failed: files.map(f => ({name:f.name,reason:"read"})), storageFailed: [] };
     try { res = await addUserSampleFiles(files); } catch(e){}
     uploadBusy = false;
     if (assignSlot !== slot) return;
@@ -3604,7 +3684,8 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       parts.push('"' + first.name + '" is now on this pad.' + (res.added.length > 1 ? " Tap any of the others to use it instead, or hold another pad to give it one." : ""));
     }
     if (res.saveFailed) parts.push("Couldn't save your sample list. No new sounds were added; check available device storage and try again.");
-    else if (res.failed.length) parts.push("Couldn't read " + res.failed.join(", ") + " — try a WAV or MP3 file.");
+    if (res.failed && res.failed.length) parts.push("Beat Bot couldn't read or decode: " + res.failed.map(x => x.name || x).join(", ") + ". Supported formats are PCM WAV (8/16/24/32-bit integer or 32/64-bit float) and MP3.");
+    if (res.storageFailed && res.storageFailed.length) parts.push("Beat Bot decoded but couldn't store: " + res.storageFailed.join(", ") + ". Check available device storage and try again.");
     uploadNote = { text: parts.join(" "), cls: res.added.length ? "ok" : "err", fresh: res.added.map(u => u.id) };
     openAssignMenu(slot, true);
     if (res.added.length) showMicStatus("Added " + res.added.length + " sound" + (res.added.length === 1 ? "" : "s") + " to Your sounds.");
