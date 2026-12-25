@@ -7216,6 +7216,31 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   topHistoryBtn.title = "Kit history";
   document.body.appendChild(topHistoryBtn);
 
+  // ---------- Top row, left to right: tuning badge, Time, (Grid in the middle), Tuner, History, ❓ ----------
+  const topRow2Style = document.createElement("style");
+  topRow2Style.textContent = `
+    #tuneBadge { left: 6px; right: auto; top: 8px; }
+    #elapsed.top-time { left: var(--time-left, 96px); top: 8px; }
+    #tunerBtn.top-tuner { position: fixed; top: 6px; right: 74px; z-index: 700; width: 30px; height: 30px; border-radius: 50%;
+      border: 1px solid var(--key-white-edge); background: var(--card); color: var(--ink); padding: 0; margin: 0;
+      font-size: 0.85rem; line-height: 1; cursor: pointer; box-shadow: 0 2px 8px var(--shadow);
+      display: flex; align-items: center; justify-content: center; }
+  `;
+  document.head.appendChild(topRow2Style);
+  colTunerBtn.className = "top-tuner";
+  colTunerBtn.innerHTML = "🎸";
+  colTunerBtn.title = "Tuner";
+  document.body.appendChild(colTunerBtn);
+  // Time sits just right of the tuning badge, whatever width the badge has (e.g. "A = 432 Hz").
+  const tuneBadgeEl = document.getElementById("tuneBadge");
+  const placeTime = () => {
+    const r = tuneBadgeEl.getBoundingClientRect();
+    if (r.width) document.documentElement.style.setProperty("--time-left", Math.round(r.right + 8) + "px");
+  };
+  new MutationObserver(placeTime).observe(tuneBadgeEl, { childList: true, characterData: true, subtree: true });
+  window.addEventListener("resize", placeTime);
+  placeTime();
+
   let startTab = "drums";
   try { const st = localStorage.getItem("web_instrument_tab"); if (TAB_NAMES.indexOf(st) >= 0) startTab = st; } catch(e){}
   setTab(startTab, true);
