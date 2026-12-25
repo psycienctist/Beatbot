@@ -2324,18 +2324,15 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     catch(e){ warnSaveFailed("your sample list", e); return false; }
   }
   function userSampleById(id){ return userSamples.find(u => u.id === id); }
-  const userSampleBuffers = new Map(); // id -> AudioBuffer
-  // Beat Bot owns sample-file decoding. Web Audio is used only to create
-  // playback buffers and send sound to the device; decodeAudioData is not used.
+  const userSampleBuffers = new Map(); // id -> application-owned decoded PCM data
+  const userSamplePlaybackBuffers = new Map(); // id -> device playback buffer, created only on first trigger
+  // Beat Bot decodes files into its own channel/sample-rate representation.
+  // Web Audio is touched only when a decoded sample is triggered for playback.
   function sampleAudioBuffer(channelData, sampleRate){
     if (!Array.isArray(channelData) || !channelData.length || !sampleRate) throw new Error("Invalid decoded audio.");
     const frames = channelData.reduce((n, c) => Math.max(n, c ? c.length : 0), 0);
     if (!frames) throw new Error("The file contains no audio samples.");
-    const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
-    const ctx = audioCtx || new OAC(1, 1, sampleRate);
-    const buffer = ctx.createBuffer(channelData.length, frames, sampleRate);
-    channelData.forEach((source, ch) => buffer.getChannelData(ch).set(source));
-    return buffer;
+    return { channelData, sampleRate, length:frames, duration:frames / sampleRate };
   }
   function decodePcmWav(arrBuf){
     const view = new DataView(arrBuf);
@@ -2363,7 +2360,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       throw new Error("This WAV bit depth is not supported.");
     }
     const bytesPerSample = bits / 8;
-    if (blockAlign < channels * bytesPerSample || data.size < blockAlign) throw new Error("The WAV audio-data layout is invalid.");
+    if (blockAlign < channels * bytesPerSample || data.size < blockAlign || data.size % blockAlign !== 0) throw new Error("The WAV audio-data layout is invalid.");
     const frames = Math.floor(data.size / blockAlign);
     const output = Array.from({length:channels}, () => new Float32Array(frames));
     for (let frame=0; frame<frames; frame++){
@@ -2427,9 +2424,15 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   async function playUserSample(id){
     // A sample may still be decoding when the musician first taps it after opening the app.
     // Wait for that first load rather than silently dropping the first hit.
-    let buf = userSampleBuffers.get(id);
-    if (!buf) buf = await loadUserSampleBuffer(id);
-    if (!buf || !audioCtx) return;
+    let sample = userSampleBuffers.get(id);
+    if (!sample) sample = await loadUserSampleBuffer(id);
+    if (!sample || !audioCtx) return;
+    let buf = userSamplePlaybackBuffers.get(id);
+    if (!buf){
+      buf = audioCtx.createBuffer(sample.channelData.length, sample.length, sample.sampleRate);
+      sample.channelData.forEach((channel, ch) => buf.getChannelData(ch).set(channel));
+      userSamplePlaybackBuffers.set(id, buf);
+    }
     const src = audioCtx.createBufferSource(); src.buffer = buf;
     const g = audioCtx.createGain(); g.gain.value = 0.9;
     src.connect(g); g.connect(currentDest());
@@ -2471,6 +2474,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
         userSamples = userSamples.filter(u => !added.some(a => a.id === u.id));
         for (const u of added){
           userSampleBuffers.delete(u.id);
+          userSamplePlaybackBuffers.delete(u.id);
           try { await deleteClipBlob(USER_SAMPLE_PREFIX + u.id); } catch(e){}
           storageFailed.push(u.name);
         }
@@ -2513,6 +2517,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       return false;
     }
     userSampleBuffers.delete(id);
+    userSamplePlaybackBuffers.delete(id);
     try { await deleteClipBlob(USER_SAMPLE_PREFIX + id); }
     catch(e){ warnSaveFailed("the unused sample file", e); }
     return true;
