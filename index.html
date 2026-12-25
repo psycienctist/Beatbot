@@ -2405,7 +2405,23 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     const e = "user:" + id, names = [];
     if (customKitSounds && customKitSounds.includes(e)) names.push("Custom");
     savedKits.forEach(k => { if (k.sounds.includes(e)) names.push(k.name); });
-    return names;
+    // A sample referenced by a saved kit version must remain available for restore.
+    Object.keys(kitHistory).forEach(key => {
+      if ((kitHistory[key] || []).some(v => v && v.state && Array.isArray(v.state.sounds) && v.state.sounds.includes(e))) {
+        names.push("kit history");
+      }
+    });
+    // Deleted kits and deleted kit versions can still be restored with Undo.
+    (trash || []).forEach(entry => {
+      if (entry.kind === "kit" && entry.kit && Array.isArray(entry.kit.sounds) && entry.kit.sounds.includes(e)) {
+        names.push("Undo history");
+      }
+      if (entry.kind === "kitver" && (entry.items || []).some(item =>
+        item && item.entry && item.entry.state && Array.isArray(item.entry.state.sounds) && item.entry.state.sounds.includes(e))) {
+        names.push("Undo history");
+      }
+    });
+    return Array.from(new Set(names));
   }
   async function removeUserSample(id){
     const previous = userSamples;
@@ -3506,7 +3522,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
         ev.stopPropagation();
         const used = kitsUsingUserSample(u.id);
         if (used.length){
-          uploadNote = { text: '"' + u.name + '" is on a pad in ' + used.join(", ") + ". Put another sound on that pad first, then you can remove it.", cls: "err" };
+          uploadNote = { text: '"' + u.name + '" is still used by ' + used.join(", ") + ". Replace it in the current kit, remove saved versions that use it, and let any Undo entry expire before removing it.", cls: "err" };
           openAssignMenu(slot, true); return;
         }
         askConfirm('Remove "' + u.name + '" from your sounds?', async () => {
