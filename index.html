@@ -1061,7 +1061,7 @@
     <div class="export-sub" id="exportSub"></div>
     <div class="export-row"><span>Format</span><div class="seg" id="exportFormatSeg"><button data-v="wav">WAV</button><button data-v="mp3">MP3</button></div></div>
     <div class="export-row" id="exportQualityRow"><span>MP3 quality</span><div class="seg" id="exportQualitySeg"><button data-v="192">192 kbps</button><button data-v="320">320 kbps</button></div></div>
-    <div class="export-row" id="exportSourceRow"><span>Loops</span><div class="seg" id="exportSourceSeg"><button data-v="all">All loops</button><button data-v="playing">Playing now</button></div></div>
+    <div class="export-row" id="exportSourceRow"><span>Loops</span><div class="seg" id="exportSourceSeg"><button data-v="song" id="exportSourceSong">Whole song</button><button data-v="all">This part</button><button data-v="playing">Playing now</button></div></div>
     <div class="export-row"><span id="exportRepeatsLabel">Repeats</span>
       <select id="exportRepeats"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option><option value="16">16×</option></select></div>
     <div class="export-row" id="exportStemsRow"><span>Stems</span>
@@ -2677,6 +2677,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     if (currentBendSemi && voice && voice.setBend) voice.setBend(currentBendSemi);
     activeNoteMeta.set(id, {instrument: currentInstrument, preset: presetIdx});
     recordEvent({kind:"on", id, instrument: currentInstrument, preset: presetIdx, freq});
+    try { synthMapOn(id, 60 + semitone + octaveShift * 12); } catch(e){}
   }
   function noteOff(id){
     const v = activeVoices.get(id);
@@ -2685,6 +2686,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     const meta = activeNoteMeta.get(id) || {};
     activeNoteMeta.delete(id);
     recordEvent({kind:"off", id, instrument: meta.instrument, preset: meta.preset});
+    try { synthMapOff(id); } catch(e){}
   }
   function triggerDrum(padIdx, variant){
     ensureAudio();
@@ -2873,6 +2875,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   bendBar.addEventListener("pointerdown", (e) => {
     e.preventDefault();
     if (!bendIsOn()) return;
+    if (kwUnlocked) return;   // unlocked by a tap: this press opens the sound drawer instead of bending
     cancelAnimationFrame(bendAnim);
     bendPid = e.pointerId;
     try { bendBar.setPointerCapture(e.pointerId); } catch(err){}
@@ -2925,7 +2928,8 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   const KW_TAP_MAX_MS = 350, KW_ARMED_MS = 4000;
   let kwArmTimer = null, kwSwitched = false;
   let kwPid = null, kwUnlocked = false, kwStartY = 0, kwDownAt = 0, kwMoved = false, kwLatched = 0, kwLastTapAt = 0, kwLabelTimer = null, kwAnim = null;
-  function kitWheelIsOn(){ return document.body.classList.contains("tab-drums"); }
+  // Drums: the wheel opens the kit drawer. Synths (keyboard showing): it bends, and after a tap it opens the sound drawer.
+  function kitWheelIsOn(){ return document.body.classList.contains("tab-drums") || bendIsOn(); }
   function kitWheelList(){
     const list = [0, 1, 2, 3, 4];
     kitSlots.forEach(id => { if (id && savedKitById(id)) list.push(id); });
@@ -3038,7 +3042,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     if (!kwUnlocked) return;   // locked: the wheel doesn't move
     const f = kitWheelFrac(e);
     kitWheelThumb(f);
-    if (kwLatched === 0 && Math.abs(f) >= 0.4){ kwLatched = f > 0 ? 1 : -1; kwSwitched = true; openKitDrawer(kwLatched > 0 ? "presets" : "custom"); }
+    if (kwLatched === 0 && Math.abs(f) >= 0.4){ kwLatched = f > 0 ? 1 : -1; kwSwitched = true; openKitDrawer(document.body.classList.contains("tab-synths") ? (kwLatched > 0 ? "instruments" : "sounds") : (kwLatched > 0 ? "presets" : "custom")); }
     else if (kwLatched !== 0 && Math.abs(f) <= 0.15) kwLatched = 0;   // back near centre: ready to click again
   });
   function kitWheelUp(e){
@@ -4091,11 +4095,12 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     const doNew = () => {
       stopAllLoopPlayback();
       loops = [];
+      sectionsReset();
       setCurrentProject(null);
       persistLoops();
       renderLoopList();
     };
-    if (loops.length > 0) askConfirm("Start a new project? Your current song is already saved in the Song list.", doNew, "Start new");
+    if (loops.length > 0 || sectionsHaveOtherLoops()) askConfirm("Start a new project? Your current song is already saved in the Song list.", doNew, "Start new");
     else doNew();
   });
 
@@ -4112,7 +4117,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   // Keeps the song library in step with the working session: every change
   // updates the current song, creating one automatically on first save.
   function autosaveProject(){
-    if (!loops.length) return;
+    if (!loops.length && !sectionsHaveOtherLoops()) return;
     const projects = loadProjects();
     const snapshot = JSON.parse(JSON.stringify(loops));
     let idx = currentProjectId ? projects.findIndex(p => p.id === currentProjectId) : -1;
@@ -4120,10 +4125,11 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       projects[idx].loops = snapshot;
       projects[idx].savedAt = Date.now();
       projects[idx].refA = refA;
+      attachSectionsToProject(projects[idx]);
     } else {
       const id = "song_" + Date.now() + "_" + Math.floor(Math.random()*1000);
       const stamp = new Date().toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-      projects.push({ id, name: "Session " + stamp, loops: snapshot, savedAt: Date.now(), refA });
+      projects.push(attachSectionsToProject({ id, name: "Session " + stamp, loops: snapshot, savedAt: Date.now(), refA }));
       setCurrentProject(id);
     }
     persistProjects(projects);
@@ -4185,6 +4191,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
         const doLoad = () => {
           stopAllLoopPlayback();
           loops = JSON.parse(JSON.stringify(p.loops));
+          sectionsFromProject(p);
           setCurrentProject(p.id);
           persistLoops();
           renderLoopList();
@@ -4214,7 +4221,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       });
       const exp = document.createElement("button");
       exp.textContent = "⬇"; exp.title = "Export this song as WAV or MP3";
-      exp.addEventListener("click", () => { songsPanel.style.display = "none"; openExportDialog({ kind: "song", songLoops: p.loops, songName: p.name }); });
+      exp.addEventListener("click", () => { songsPanel.style.display = "none"; openExportDialog({ kind: "song", songLoops: projectAllLoops(p), songArr: projectArrangement(p), songName: p.name }); });
       row.appendChild(name); row.appendChild(exp); row.appendChild(del);
       songsList.appendChild(row);
     });
@@ -4236,10 +4243,10 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     const existingIdx = currentProjectId ? projects.findIndex(p => p.id === currentProjectId) : -1;
     const snapshot = JSON.parse(JSON.stringify(loops));
     if (existingIdx >= 0){
-      projects[existingIdx] = { id: currentProjectId, name, loops: snapshot, savedAt: Date.now(), refA };
+      projects[existingIdx] = attachSectionsToProject({ id: currentProjectId, name, loops: snapshot, savedAt: Date.now(), refA });
     } else {
       setCurrentProject("song_" + Date.now() + "_" + Math.floor(Math.random()*1000));
-      projects.push({ id: currentProjectId, name, loops: snapshot, savedAt: Date.now(), refA });
+      projects.push(attachSectionsToProject({ id: currentProjectId, name, loops: snapshot, savedAt: Date.now(), refA }));
     }
     persistProjects(projects);
     renderSongsList();
@@ -4796,6 +4803,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   }
   function persistLoops(){
     let ok = true;
+    try { saveSectionsState(); } catch(e){ ok = false; warnSaveFailed("your song parts", e); }
     try { localStorage.setItem("web_instrument_loops_v1", JSON.stringify(loops)); }
     catch(e){ ok = false; warnSaveFailed("your loops", e); }
     try { autosaveProject(); } catch(e){ ok = false; warnSaveFailed("the current song", e); }
@@ -4829,6 +4837,11 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   }
   function updateUndoBtn(){ undoBtn.disabled = trash.length === 0; }
   function trashClipIds(e){
+    if (e.kind === "section"){
+      const out = [];
+      (e.section.loops || []).forEach(l => (l.tracks || []).forEach(t => { if (t.type === "audio" && t.clipId) out.push(t.clipId); }));
+      return out;
+    }
     if (e.kind === "song"){
       const out = [];
       ((e.project && e.project.loops) || []).forEach(l => (l.tracks || []).forEach(t => { if (t.type === "audio" && t.clipId) out.push(t.clipId); }));
@@ -4851,6 +4864,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     persistTrash(); updateUndoBtn();
     undoToastText.textContent = entry.kind === "loop" ? 'Deleted "' + entry.loop.name + '"'
       : entry.kind === "song" ? 'Deleted song "' + entry.project.name + '"'
+      : entry.kind === "section" ? 'Deleted part "' + entry.section.name + '"'
       : entry.kind === "kit" ? 'Deleted kit "' + entry.kit.name + '"'
       : entry.kind === "kitver" ? "Kit version deleted" : "Track removed";
     undoToast.style.display = "flex";
@@ -4862,6 +4876,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     if (!e) return;
     persistTrash(); updateUndoBtn();
     undoToast.style.display = "none";
+    if (e.kind === "section"){ restoreSectionFromTrash(e); return; }
     if (e.kind === "kit"){
       savedKits.push(e.kit); registerSavedKit(e.kit); persistSavedKits();
       if (e.slot >= 0 && kitSlots[e.slot] == null){ kitSlots[e.slot] = e.kit.id; persistSlots(); }
@@ -5894,28 +5909,37 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       const cycleSec = loopCycleSec(loop);
       const mixGraph = buildLoopMixGraph(loop);
       const tracks = loop.tracks.filter(t => entry.trackIds ? entry.trackIds.has(t.id) : !t.muted);
-      for (let c = 0; c * cycleSec < totalSec - 1e-6; c++){
-        const base = c * cycleSec;
+      // A song part plays its loops only inside its window [off, off + win); without one, the whole length.
+      const off = entry.offsetSec || 0;
+      const win = entry.windowSec != null ? entry.windowSec : totalSec;
+      const winEnd = Math.min(totalSec, off + win);
+      const entryVoices = [];
+      for (let c = 0; c * cycleSec < win - 1e-6; c++){
+        const base = off + c * cycleSec;
         const voices = new Map();
-        voiceMaps.push(voices);
+        voiceMaps.push(voices); entryVoices.push(voices);
         tracks.forEach(track => {
           const bus = ensureTrackBus(mixGraph, track);
           if (track.type === "audio"){
             if (!track.clipId) return;
             const t = base + (track.startOffsetMs || 0) * scale / 1000;
-            if (t < totalSec) items.push({ t, fn: () => fireAudioTrack(track, voices, bus.input) });
+            if (t < winEnd) items.push({ t, fn: () => fireAudioTrack(track, voices, bus.input) });
             return;
           }
           (track.events || []).forEach(ev => {
             let t = base + ev.t * scale / 1000;
-            if (t >= totalSec){
+            if (t >= winEnd){
               if (ev.kind !== "off") return;        // only let held notes end
-              t = Math.min(t, renderLenSec - 0.02);
+              t = winEnd < totalSec ? winEnd - 0.002 : Math.min(t, renderLenSec - 0.02);
             }
             items.push({ t, fn: () => fireTrackEvent(track, ev, voices, bus.input) });
           });
         });
       }
+      // A part that ends before the song does: release what it left sounding (a mic take mid-clip) as the next part starts.
+      if (winEnd < totalSec - 1e-6) items.push({ t: Math.max(0, winEnd - 0.001), fn: () => {
+        entryVoices.forEach(m => { m.forEach(v => { try { if (v && v.release) v.release(); } catch(e){} }); m.clear(); });
+      }});
     });
     // Anything still sounding at the end (a note with no recorded release,
     // a mic take mid-clip) is released at the export length.
@@ -6121,8 +6145,17 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     return p ? p.name : "Beat bot song";
   }
 
+  // The song's arrangement (its parts in order) when the export follows it, else null.
+  function exportArrangement(){
+    if (!exportJob || exportJob.kind !== "song") return null;
+    if (exportJob.songLoops) return exportJob.songArr || null;
+    if (segVal(exportEls.sourceSeg) !== "song") return null;
+    return liveArrangement();
+  }
   function exportSongLoops(){
     if (!exportJob) return [];
+    const arr = exportArrangement();
+    if (arr) return arrangementLoops(arr);
     if (exportJob.songLoops) return exportJob.songLoops;
     if (segVal(exportEls.sourceSeg) === "playing") return loops.filter(l => exportJob.playingIds.includes(l.id));
     return loops;
@@ -6132,6 +6165,8 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     const reps = parseInt(exportEls.repeats.value, 10) || 1;
     if (!exportJob) return 0;
     if (exportJob.kind === "song"){
+      const arr = exportArrangement();
+      if (arr) return reps * arrangementLenSec(arr);
       const ls = exportSongLoops();
       return ls.length ? reps * Math.max(...ls.map(loopCycleSec)) : 0;
     }
@@ -6148,7 +6183,11 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     if (exportJob.kind === "song"){
       const ls = exportSongLoops();
       if (!ls.length){ ok = false; parts.push(segVal(exportEls.sourceSeg) === "playing" ? "Nothing is playing — pick All loops, or start some loops first." : "This song has no loops yet."); }
-      else parts.push(ls.length + " loop" + (ls.length === 1 ? "" : "s"));
+      else {
+        const arr = exportArrangement();
+        if (arr) parts.push("Song: " + arr.order.map(s => s.name).join(" → "));
+        parts.push(ls.length + " loop" + (ls.length === 1 ? "" : "s"));
+      }
     }
     if (ok){
       parts.push("Length " + fmtTime(sec * 1000) + (segVal(exportEls.formatSeg) && !exportEls.loopReady.checked ? " + release tail" : ""));
@@ -6175,8 +6214,11 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       exportEls.title.textContent = "Export song mixdown";
       exportEls.sub.textContent = job.songName || currentSongName();
       exportEls.sourceRow.style.display = job.songLoops ? "none" : "";
-      setSeg(exportEls.sourceSeg, exportJob.playingIds.length ? "playing" : "all");
-      exportEls.repeatsLabel.textContent = "Repeats (of longest loop)";
+      const hasSong = !job.songLoops && !!liveArrangement();
+      document.getElementById("exportSourceSong").style.display = hasSong ? "" : "none";
+      exportEls.sourceSeg.querySelector('[data-v="all"]').textContent = hasSong ? "This part" : "All loops";
+      setSeg(exportEls.sourceSeg, hasSong ? "song" : (exportJob.playingIds.length ? "playing" : "all"));
+      exportEls.repeatsLabel.textContent = (job.songLoops ? job.songArr : hasSong) ? "Repeats (of the whole song)" : "Repeats (of longest loop)";
       exportEls.stemsRow.style.display = "";
       exportEls.loopReady.checked = false;
     } else {
@@ -6243,10 +6285,20 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     } else {
       const songLoops = exportSongLoops();
       const songName = safeFileName(job.songName || currentSongName(), "song");
+      const arr = exportArrangement();
+      if (arr){
+        const reps = parseInt(exportEls.repeats.value, 10) || 1;
+        const all = arrangementEntries(arr, reps, null);
+        files.push({ name: songName + " - mixdown", entries: all });
+        if (stems === "loops") songLoops.forEach(l => files.push({ name: songName + " - " + safeFileName(l.name, "loop"), entries: arrangementEntries(arr, reps, l, null) }));
+        if (stems === "tracks") songLoops.forEach(l => l.tracks.filter(t => !t.muted).forEach(t =>
+          files.push({ name: songName + " - " + safeFileName(l.name, "loop") + " - " + safeFileName(exportTrackLabel(l, t), "track"), entries: arrangementEntries(arr, reps, l, new Set([t.id])) })));
+      } else {
       files.push({ name: songName + " - mixdown", entries: songLoops.map(l => ({ loop: l, trackIds: null })) });
       if (stems === "loops") songLoops.forEach(l => files.push({ name: songName + " - " + safeFileName(l.name, "loop"), entries: [{ loop: l, trackIds: null }] }));
       if (stems === "tracks") songLoops.forEach(l => l.tracks.filter(t => !t.muted).forEach(t =>
         files.push({ name: songName + " - " + safeFileName(l.name, "loop") + " - " + safeFileName(exportTrackLabel(l, t), "track"), entries: [{ loop: l, trackIds: new Set([t.id]) }] })));
+      }
     }
     // Make names unique
     const seen = new Map();
@@ -7575,7 +7627,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       height: var(--rec-size); z-index: 468; display: none; align-items: center; gap: 6px; padding: 0 4px 0 8px; box-sizing: border-box;
       background: var(--card); border: 1px solid var(--accent); border-radius: 14px; box-shadow: 0 3px 10px var(--shadow);
       touch-action: pan-x; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-    body.tab-drums #kitDrawer.open { display: flex; animation: kdIn 0.16s ease-out; }
+    body.tab-drums #kitDrawer.open, body.tab-synths #kitDrawer.open { display: flex; animation: kdIn 0.16s ease-out; }
     @keyframes kdIn { from { opacity: 0; transform: translateX(-12px); } to { opacity: 1; transform: none; } }
     #kitDrawer .kd-head { flex: none; font-size: 9px; font-weight: 700; color: var(--accent); line-height: 11px; text-align: center; width: 34px; }
     #kitDrawer .kd-list { flex: 1 1 auto; min-width: 0; display: flex; gap: 6px; overflow-x: auto; overflow-y: hidden; padding: 6px 0; scrollbar-width: none; }
@@ -7609,7 +7661,8 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   function renderKitDrawer(){
     if (!kitDrawerMode) return;
     const keep = kdList.scrollLeft;
-    kdHead.textContent = kitDrawerMode === "presets" ? "\u25B2\nKits" : "\u25BC\nMy kits";
+    kdHead.textContent = kitDrawerMode === "presets" ? "\u25B2\nKits" : kitDrawerMode === "custom" ? "\u25BC\nMy kits"
+      : kitDrawerMode === "instruments" ? "\u25B2\nSynths" : "\u25BC\nSounds";
     kdHead.style.whiteSpace = "pre-line";
     kdList.innerHTML = "";
     const add = (label, cls, onPick, title) => {
@@ -7620,7 +7673,18 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       kdList.appendChild(b);
       return b;
     };
-    if (kitDrawerMode === "presets"){
+    if (kitDrawerMode === "instruments"){
+      INSTRUMENTS.filter(inst => inst.id !== "drums").forEach(inst =>
+        add(inst.label, currentInstrument === inst.id ? "active" : "", () => { if (currentInstrument !== inst.id) selectInstrument(inst.id); renderKitDrawer(); }));
+    } else if (kitDrawerMode === "sounds"){
+      const active = currentPresets[currentInstrument] || 0;
+      (PRESET_LABELS[currentInstrument] || []).forEach((label, i) =>
+        add(label, active === i ? "active" : "", () => {
+          currentPresets[currentInstrument] = i;
+          renderPresetRow(); updatePanelVisibility(); renderKitDrawer();
+          try { renderSynthMap(); } catch(e){}
+        }));
+    } else if (kitDrawerMode === "presets"){
       for (let i = 0; i < 5; i++) add(PRESET_LABELS.drums[i], currentPresets.drums === i ? "active" : "", () => kitDrawerPick(i));
     } else {
       for (let sl = 0; sl < 5; sl++){
@@ -7644,7 +7708,11 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   document.getElementById("kdClose").addEventListener("click", closeKitDrawer);
   kitDrawer.addEventListener("contextmenu", (e) => e.preventDefault());
   // Keep the drawer in step when a kit changes some other way, and close it when you leave Drums.
-  new MutationObserver(() => { if (!document.body.classList.contains("tab-drums") && kitDrawerMode) closeKitDrawer(); })
+  new MutationObserver(() => {
+    if (!kitDrawerMode) return;
+    const drumMode = kitDrawerMode === "presets" || kitDrawerMode === "custom";
+    if (!document.body.classList.contains(drumMode ? "tab-drums" : "tab-synths")) closeKitDrawer();
+  })
     .observe(document.body, { attributes: true, attributeFilter: ["class"] });
 
   // ---------- Drums: pattern map above the pads ----------
@@ -7738,6 +7806,581 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   try { document.getElementById("tempoSlider").addEventListener("input", () => { try { renderPatternMap(); } catch(e){} }); } catch(e){}
 
   try { renderPatternMap(); } catch(e){}
+
+  // ---------- Synths: the controls above the keys moved out; the pattern map sits there now ----------
+  // The instrument and sound choices open from the wheel (tap its centre, push up for instruments,
+  // down for that instrument's sounds), in the same drawer left of Record that Drums uses for kits.
+  // Octave, volume and Keys scroll moved into Settings (⚙).
+  var synthStyle = document.createElement("style");
+  synthStyle.textContent = `
+    #synthMapWrap { display: none; }
+    body.tab-synths #synthMapWrap { display: flex; flex-direction: column; gap: 4px; flex: none; height: max(170px, calc(100vh - 560px)); margin-bottom: 6px; }
+    #synthMap { flex: 1 1 0; min-height: 0; position: relative; border: 1px solid var(--key-white-edge); border-radius: 10px; background: var(--card); overflow: hidden; }
+    #synthMap canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+    body.tab-synths .zone-sound-controls { display: none !important; }
+    body.tab-synths #hintText { display: none; }
+    #movedControls { border-top: 1px solid var(--key-white-edge); margin-top: 10px; padding-top: 10px; }
+    #movedControls .controls-row { margin-bottom: 0; gap: 10px; }
+    #movedControls .sb-note { font-size: 0.68rem; color: var(--sub); text-align: center; margin-bottom: 6px; }
+    #secBar { flex: none; display: flex; flex-direction: column; gap: 3px; margin-bottom: 4px; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+    #secBar .sb-row { display: flex; align-items: center; gap: 5px; min-width: 0; }
+    #secBar .sb-lbl { flex: none; width: 34px; font-size: 9px; font-weight: 700; color: var(--sub); text-transform: uppercase; letter-spacing: 0.3px; }
+    #secBar .sb-chips { flex: 1 1 auto; min-width: 0; display: flex; gap: 5px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; align-items: center; touch-action: pan-x; }
+    #secBar .sb-chips::-webkit-scrollbar { display: none; }
+    #secBar .sb-chip { flex: none; height: 28px; padding: 0 10px; border-radius: 9px; border: 1.5px solid var(--key-white-edge); background: var(--card); color: var(--ink);
+      font-size: 0.72rem; font-weight: 600; white-space: nowrap; cursor: pointer; display: flex; align-items: center; gap: 4px; max-width: 140px; overflow: hidden; }
+    #secBar .sb-chip small { font-weight: 500; color: var(--sub); font-size: 0.62rem; }
+    #secBar .sb-chip.cur { color: #fff; }
+    #secBar .sb-chip.cur small { color: rgba(255,255,255,0.85); }
+    #secBar .sb-chip.add { border-style: dashed; color: var(--sub); font-weight: 500; }
+    #secBar .sb-block { height: 24px; padding: 0 8px; font-size: 0.66rem; border-radius: 7px; }
+    #secBar .sb-block.now { box-shadow: 0 0 0 2px var(--accent); }
+    #secBar .sb-arrow { flex: none; color: var(--sub); font-size: 0.6rem; }
+    #secBar .sb-empty { font-size: 0.66rem; color: var(--sub); white-space: nowrap; }
+    #secBar .sb-play { flex: none; height: 26px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--accent); background: var(--accent); color: #fff; font-size: 0.7rem; font-weight: 700; cursor: pointer; }
+    #secBar .sb-play:disabled { opacity: 0.4; }
+    body.tab-loops #secBar { padding: 6px 4px 2px; }
+    @media (orientation: landscape) and (max-height: 500px) { body.tab-drums #secBar { display: none; } }
+    #secMenu { position: fixed; inset: 0; z-index: 620; display: none; background: rgba(0,0,0,0.28); align-items: flex-end; justify-content: center; }
+    #secMenu.show { display: flex; }
+    #secMenu .sm-box { width: min(420px, calc(100vw - 16px)); margin-bottom: calc(10px + env(safe-area-inset-bottom)); background: var(--card); border-radius: 14px; padding: 10px; box-shadow: 0 8px 24px var(--shadow); box-sizing: border-box; }
+    #secMenu .sm-title { font-size: 0.78rem; font-weight: 700; color: var(--ink); text-align: center; padding: 4px 0 8px; }
+    #secMenu .sm-btn { display: block; width: 100%; min-height: 42px; margin: 0 0 6px; border-radius: 10px; border: 1px solid var(--key-white-edge); background: var(--bg); color: var(--ink); font-size: 0.86rem; font-weight: 600; cursor: pointer; }
+    #secMenu .sm-btn.danger { color: #b3261e; }
+    #secMenu .sm-btn.cancel { background: transparent; border: none; color: var(--sub); margin-bottom: 0; }
+  `;
+  document.head.appendChild(synthStyle);
+
+  var synthMapWrap = document.createElement("div");
+  synthMapWrap.id = "synthMapWrap";
+  synthMapWrap.innerHTML = '<div id="synthMap" data-help="Pattern map — the notes you just played, one row per note, one column per sixteenth note at the current tempo. While you record, it shows the take."><canvas id="synthCanvas"></canvas></div>';
+  zoneCenterEl().insertBefore(synthMapWrap, zoneCenterEl().firstChild);
+  function zoneCenterEl(){ return document.getElementById("zoneCenter"); }
+  // Octave / Vol / Keys scroll now live in Settings.
+  (function moveControls(){
+    var row = document.querySelector("#zoneSoundControls .controls-row");
+    var panel = document.getElementById("transportPanel");
+    if (!row || !panel) return;
+    var box = document.createElement("div");
+    box.id = "movedControls";
+    box.innerHTML = '<div class="sb-note">Keyboard</div>';
+    box.appendChild(row);
+    panel.appendChild(box);
+  })();
+
+  // Synth pattern map: what you just played (or the take while recording), up to four bars.
+  var spm = { mode: "free", t0: 0, last: 0, notes: [] };
+  var spmAnim = null;
+  function synthMapOn(id, midi){
+    var now = performance.now();
+    var held = spm.notes.some(function(n){ return n.end == null; });
+    if (isRecording){
+      if (spm.mode !== "take" || spm.t0 !== recordStartTime) spm = { mode: "take", t0: recordStartTime, last: now, notes: [] };
+    } else if (spm.mode !== "free" || !spm.notes.length || (!held && now - spm.last > PM_GAP_MS)){
+      spm = { mode: "free", t0: now, last: now, notes: [] };
+    }
+    spm.last = now;
+    spm.notes.push({ id: id, midi: midi, t: Math.max(0, now - spm.t0), end: null });
+    renderSynthMap();
+    if (!spmAnim) spmAnim = requestAnimationFrame(synthMapTick);
+  }
+  function synthMapOff(id){
+    var now = performance.now();
+    for (var i = spm.notes.length - 1; i >= 0; i--){
+      if (spm.notes[i].id === id && spm.notes[i].end == null){ spm.notes[i].end = Math.max(spm.notes[i].t + 1, now - spm.t0); break; }
+    }
+    spm.last = now;
+    renderSynthMap();
+  }
+  function synthMapTick(){
+    spmAnim = null;
+    if (!spm.notes.some(function(n){ return n.end == null; })) return;
+    renderSynthMap();
+    spmAnim = requestAnimationFrame(synthMapTick);
+  }
+  function renderSynthMap(){
+    var cv = document.getElementById("synthCanvas");
+    if (!cv || !document.body.classList.contains("tab-synths")) return;
+    var box = cv.parentNode.getBoundingClientRect();
+    var W = Math.max(1, Math.round(box.width)), H = Math.max(1, Math.round(box.height));
+    if (W < 4 || H < 4) return;
+    var dpr = window.devicePixelRatio || 1;
+    if (cv.width !== W * dpr || cv.height !== H * dpr){ cv.width = W * dpr; cv.height = H * dpr; }
+    var g = cv.getContext("2d");
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, W, H);
+    var css = getComputedStyle(document.documentElement);
+    var col = function(n, d){ return (css.getPropertyValue(n) || "").trim() || d; };
+    var ink = col("--ink", "#222"), sub = col("--sub", "#888"), edge = col("--key-white-edge", "#ccc"), accent = col("--accent", "#c0492f"), bg = col("--bg", "#f4efe6");
+    var now = performance.now() - spm.t0;
+    var notes = spm.notes;
+    var lo, hi;
+    if (notes.length){
+      lo = Math.min.apply(null, notes.map(function(n){ return n.midi; }));
+      hi = Math.max.apply(null, notes.map(function(n){ return n.midi; }));
+    } else { lo = 60 + octaveShift * 12; hi = lo + 11; }
+    while (hi - lo < 11){ if ((hi - lo) % 2) lo--; else hi++; }
+    var rows = hi - lo + 1;
+    var stepMs = 60000 / currentBPM() / 4;
+    var maxStep = notes.reduce(function(m, n){ return Math.max(m, Math.floor(((n.end != null ? n.end : now) - 1) / stepMs), Math.round(n.t / stepMs)); }, 0);
+    var totalBars = Math.max(1, Math.ceil((maxStep + 1) / 16));
+    var bars = Math.min(PM_MAX_BARS, totalBars);
+    var firstBar = totalBars - bars;
+    var cols = bars * 16, firstStep = firstBar * 16;
+    var headH = 16, labelW = 40, padX = 6, padB = 4;
+    var gw = W - labelW - padX, gh = H - headH - padB;
+    var rh = gh / rows, cw = gw / cols;
+    g.font = "700 10px -apple-system, system-ui, sans-serif";
+    g.textBaseline = "middle";
+    g.fillStyle = sub;
+    var inst = INSTRUMENTS.find(function(i){ return i.id === currentInstrument; });
+    var pl = PRESET_LABELS[currentInstrument] || [];
+    var pi = currentPresets[currentInstrument] || 0;
+    var sound = (inst ? inst.label : "") + (typeof pi === "number" && pl[pi] ? " · " + pl[pi] : "");
+    var what = !notes.length ? sound + " — play the keys and the notes show here"
+      : sound + " — " + (spm.mode === "take" ? (isRecording ? "Recording" : "Last take") : "Just played") + " · " + fmtBpm(currentBPM()) + " BPM · "
+        + (totalBars > bars ? "bars " + (firstBar + 1) + "–" + totalBars : bars + (bars === 1 ? " bar" : " bars"));
+    while (what.length > 8 && g.measureText(what).width > W - 14) what = what.slice(0, -2);
+    g.fillText(what, 8, headH / 2 + 1);
+    var played = {}; notes.forEach(function(n){ played[n.midi] = true; });
+    for (var r = 0; r < rows; r++){
+      var midi = hi - r;
+      var y = headH + r * rh;
+      var pc = ((midi % 12) + 12) % 12;
+      var black = [1, 3, 6, 8, 10].indexOf(pc) >= 0;
+      if (black){ g.fillStyle = bg; g.fillRect(labelW, y, gw, rh); }
+      if (pc === 0){ g.fillStyle = edge; g.fillRect(labelW, Math.round(y + rh) - 1, gw, 1); }
+      if (pc === 0 || played[midi]){
+        g.fillStyle = played[midi] ? ink : sub;
+        g.font = (played[midi] ? "700 " : "500 ") + Math.max(7, Math.min(10, rh * 0.8)) + "px -apple-system, system-ui, sans-serif";
+        g.fillText(NOTE_NAMES[pc] + (Math.floor(midi / 12) - 1), 6, y + rh / 2);
+      }
+    }
+    for (var c = 0; c <= cols; c++){
+      if (c % 4 !== 0) continue;
+      g.fillStyle = c % 16 === 0 ? sub : edge;
+      g.fillRect(Math.round(labelW + c * cw), headH, c % 16 === 0 ? 1.5 : 1, gh);
+    }
+    g.fillStyle = accent;
+    notes.forEach(function(n){
+      var s0 = n.t / stepMs - firstStep;
+      var s1 = (n.end != null ? n.end : now) / stepMs - firstStep;
+      if (s1 < 0) return;
+      s0 = Math.max(0, s0); s1 = Math.min(cols, Math.max(s1, s0 + 0.5));
+      var r = hi - n.midi;
+      var h = Math.max(2, rh - 2);
+      var x = labelW + s0 * cw + 1, w = Math.max(3, (s1 - s0) * cw - 2), y = headH + r * rh + (rh - h) / 2;
+      var rad = Math.min(3, w / 2, h / 2);
+      g.globalAlpha = n.end == null ? 0.75 : 1;
+      g.beginPath();
+      if (g.roundRect) g.roundRect(x, y, w, h, rad); else g.rect(x, y, w, h);
+      g.fill();
+      g.globalAlpha = 1;
+    });
+  }
+  window.addEventListener("resize", function(){ try { renderSynthMap(); } catch(e){} });
+  new MutationObserver(function(){ try { renderSynthMap(); } catch(e){} }).observe(recBtnLabel, { childList: true, characterData: true, subtree: true });
+  try { document.getElementById("tempoSlider").addEventListener("input", function(){ try { renderSynthMap(); } catch(e){} }); } catch(e){}
+
+  // ---------- Song parts: verse, chorus, bridge… and the song order ----------
+  // Each part is its own set of loops (its own notes and takes). The loops you see on every tab
+  // are the current part's. The Song row puts parts in order; ▶ Song plays them one after another,
+  // each part lasting as long as its longest loop, and Mixdown can export the whole song.
+  var SEC_KEY = "web_instrument_sections_v1";
+  var SEC_COLORS = ["#c0492f", "#2f6f5e", "#3a5ba0", "#8a5a9e", "#b07a1f", "#4f7a28", "#a04060", "#2f7f8f"];
+  var SEC_NAMES = ["Intro", "Verse", "Pre-chorus", "Chorus", "Bridge", "Breakdown", "Outro"];
+  var secState = null;
+  var songPlay = null;
+  function newSecId(){ return "sec_" + Date.now() + "_" + Math.floor(Math.random() * 1000); }
+  function freshSection(name, color){ return { id: newSecId(), name: name, color: color || SEC_COLORS[0], loops: null }; }
+  function secById(id){ return secState ? secState.sections.find(function(s){ return s.id === id; }) : null; }
+  function secLoops(s){ return s.id === secState.cur ? loops : (s.loops || []); }
+  function sectionsHaveOtherLoops(){
+    return !!secState && secState.sections.some(function(s){ return s.id !== secState.cur && (s.loops || []).length > 0; });
+  }
+  function nextSecColor(){
+    var used = secState.sections.map(function(s){ return s.color; });
+    return SEC_COLORS.find(function(c){ return used.indexOf(c) < 0; }) || SEC_COLORS[secState.sections.length % SEC_COLORS.length];
+  }
+  function uniqueSecName(base){
+    var names = secState.sections.map(function(s){ return s.name.toLowerCase(); });
+    if (names.indexOf(base.toLowerCase()) < 0) return base;
+    for (var n = 2; ; n++) if (names.indexOf((base + " " + n).toLowerCase()) < 0) return base + " " + n;
+  }
+  function saveSectionsState(){
+    if (!secState) return;
+    localStorage.setItem(SEC_KEY, JSON.stringify({ v: 1, cur: secState.cur, arr: secState.arr, sections: secState.sections.map(function(s){
+      return { id: s.id, name: s.name, color: s.color, loops: s.id === secState.cur ? null : (s.loops || []) };
+    }) }));
+  }
+  function validSections(list){
+    return Array.isArray(list) && list.length > 0 && list.every(function(s){ return s && typeof s.id === "string" && typeof s.name === "string"; });
+  }
+  function secInit(){
+    var st = null;
+    try { st = JSON.parse(localStorage.getItem(SEC_KEY) || "null"); } catch(e){ st = null; }
+    if (st && validSections(st.sections) && st.sections.some(function(s){ return s.id === st.cur; })){
+      secState = { cur: st.cur, sections: st.sections.map(function(s){ return { id: s.id, name: s.name, color: s.color || SEC_COLORS[0], loops: s.id === st.cur ? null : (Array.isArray(s.loops) ? s.loops : []) }; }), arr: [] };
+      secState.arr = (Array.isArray(st.arr) ? st.arr : []).filter(function(id){ return !!secById(id); });
+    } else {
+      // First run with parts: the loops you already have become the first part.
+      secState = { cur: null, sections: [freshSection("Verse")], arr: [] };
+      secState.cur = secState.sections[0].id;
+    }
+  }
+  function sectionsReset(){
+    stopSong();
+    secState = { cur: null, sections: [freshSection("Verse")], arr: [] };
+    secState.cur = secState.sections[0].id;
+    try { saveSectionsState(); } catch(e){}
+    renderSectionBar();
+  }
+  function attachSectionsToProject(p){
+    if (!secState) return p;
+    if (secState.sections.length <= 1 && !secState.arr.length){ delete p.sections; delete p.secCur; delete p.arrangement; return p; }
+    p.sections = secState.sections.map(function(s){ return { id: s.id, name: s.name, color: s.color, loops: JSON.parse(JSON.stringify(secLoops(s))) }; });
+    p.secCur = secState.cur;
+    p.arrangement = secState.arr.slice();
+    return p;
+  }
+  function sectionsFromProject(p){
+    stopSong();
+    if (p && validSections(p.sections)){
+      var cur = p.sections.some(function(s){ return s.id === p.secCur; }) ? p.secCur : p.sections[0].id;
+      secState = { cur: cur, sections: p.sections.map(function(s){ return { id: s.id, name: s.name, color: s.color || SEC_COLORS[0], loops: JSON.parse(JSON.stringify(s.loops || [])) }; }), arr: [] };
+      secState.arr = (p.arrangement || []).filter(function(id){ return !!secById(id); });
+      var c = secById(cur);
+      loops = c.loops || []; c.loops = null;
+      loops.forEach(function(l){ if (!l.tracks) l.tracks = []; });
+    } else {
+      secState = { cur: null, sections: [freshSection("Verse")], arr: [] };
+      secState.cur = secState.sections[0].id;
+    }
+    renderSectionBar();
+  }
+  function projectAllLoops(p){
+    if (p && validSections(p.sections)){ var out = []; p.sections.forEach(function(s){ (s.loops || []).forEach(function(l){ out.push(l); }); }); return out; }
+    return p.loops;
+  }
+  function projectArrangement(p){
+    if (!p || !validSections(p.sections) || !Array.isArray(p.arrangement) || !p.arrangement.length) return null;
+    var order = p.arrangement.map(function(id){ return p.sections.find(function(s){ return s.id === id; }); }).filter(Boolean)
+      .map(function(s){ return { name: s.name, loops: s.loops || [] }; });
+    return order.length ? { order: order } : null;
+  }
+  function liveArrangement(){
+    if (!secState || !secState.arr.length) return null;
+    var order = secState.arr.map(secById).filter(Boolean).map(function(s){ return { name: s.name, loops: secLoops(s) }; });
+    return order.length ? { order: order } : null;
+  }
+  function playableLoop(l){ return !(l.freeTake && l.freeTake.pending); }
+  function partLenSec(list){
+    var ls = (list || []).filter(playableLoop);
+    return ls.length ? Math.max.apply(null, ls.map(loopCycleSec)) : 0;
+  }
+  function arrangementLoops(arr){
+    var out = [];
+    arr.order.forEach(function(part){ part.loops.forEach(function(l){ if (out.indexOf(l) < 0) out.push(l); }); });
+    return out;
+  }
+  function arrangementLenSec(arr){ return arr.order.reduce(function(sum, part){ return sum + partLenSec(part.loops); }, 0); }
+  function arrangementEntries(arr, reps, onlyLoop, trackIds){
+    var out = [], off = 0;
+    for (var r = 0; r < reps; r++){
+      arr.order.forEach(function(part){
+        var len = partLenSec(part.loops);
+        if (len <= 0) return;
+        part.loops.forEach(function(l){
+          if (!playableLoop(l) || (onlyLoop && l !== onlyLoop)) return;
+          out.push({ loop: l, trackIds: trackIds || null, offsetSec: off, windowSec: len });
+        });
+        off += len;
+      });
+    }
+    return out;
+  }
+  function barsText(sec){
+    if (!sec) return "empty";
+    var b = sec / (240 / currentBPM());
+    var rb = Math.round(b * 10) / 10;
+    return (Math.abs(rb - Math.round(rb)) < 0.05 ? Math.round(rb) : rb) + (Math.abs(rb - 1) < 0.05 ? " bar" : " bars");
+  }
+  function refreshAfterPartChange(){
+    renderLoopList();
+    try { if (document.body.classList.contains("tab-mix")) renderMixView(); } catch(e){}
+    try { if (typeof renderGrid === "function") renderGrid(); } catch(e){}
+    try { updatePlayAllLabels(); } catch(e){}
+    renderSectionBar();
+  }
+  function switchSection(id, opts){
+    opts = opts || {};
+    if (!secState || !secById(id)) return false;
+    if (isRecording){ showMicStatus("Stop recording first, then switch parts."); return false; }
+    if (!opts.keepSong) stopSong();
+    stopAllLoopPlayback();
+    try { if (typeof gridPlaying !== "undefined" && gridPlaying) stopGridPreview(); } catch(e){}
+    if (id !== secState.cur){
+      var cur = secById(secState.cur), nx = secById(id);
+      cur.loops = loops;
+      loops = nx.loops || []; nx.loops = null;
+      secState.cur = id;
+      persistLoops();
+    }
+    if (!opts.quiet) refreshAfterPartChange();
+    return true;
+  }
+  function addSection(name){
+    stopSong();
+    var s = freshSection(uniqueSecName(name), nextSecColor());
+    s.loops = [];
+    secState.sections.push(s);
+    if (!secState.arr.length) secState.arr = secState.sections.map(function(x){ return x.id; });
+    else secState.arr.push(s.id);
+    if (!switchSection(s.id)){ persistLoops(); renderSectionBar(); return; }
+    showMicStatus('Added "' + s.name + '" — it starts empty. Record its loops; your other parts are kept as they are.');
+  }
+  function duplicateSection(id){
+    var src = secById(id); if (!src) return;
+    stopSong();
+    var copy = JSON.parse(JSON.stringify(secLoops(src)));
+    copy.forEach(function(l){ l.id = "loop_" + Date.now() + "_" + Math.floor(Math.random() * 100000); });
+    var s = freshSection(uniqueSecName(src.name), nextSecColor());
+    s.loops = copy;
+    secState.sections.splice(secState.sections.indexOf(src) + 1, 0, s);
+    secState.arr.push(s.id);
+    if (!switchSection(s.id)){ persistLoops(); renderSectionBar(); }
+  }
+  function renameSection(id){
+    var s = secById(id); if (!s) return;
+    var name = window.prompt("Name this part", s.name);
+    if (name == null) return;
+    name = name.trim().slice(0, 30);
+    if (!name) return;
+    s.name = name;
+    persistLoops(); renderSectionBar();
+  }
+  function deleteSection(id){
+    var s = secById(id); if (!s) return;
+    if (secState.sections.length <= 1){ showMicStatus("This is the song's only part, so it can't be deleted."); return; }
+    var n = secLoops(s).length;
+    askConfirm('Delete the part "' + s.name + '"' + (n ? " and its " + n + " loop" + (n === 1 ? "" : "s") : "") + "? You can undo it.", function(){
+      stopSong();
+      if (isRecording){ showMicStatus("Stop recording first."); return; }
+      var wasCur = s.id === secState.cur;
+      if (wasCur) stopAllLoopPlayback();
+      var index = secState.sections.indexOf(s);
+      var arrIdx = []; secState.arr.forEach(function(x, i){ if (x === s.id) arrIdx.push(i); });
+      var entry = { kind: "section", section: { id: s.id, name: s.name, color: s.color, loops: JSON.parse(JSON.stringify(secLoops(s))) }, index: index, arrIdx: arrIdx };
+      secState.sections.splice(index, 1);
+      secState.arr = secState.arr.filter(function(x){ return x !== s.id; });
+      if (wasCur){
+        var nx = secState.sections[Math.max(0, index - 1)];
+        loops = nx.loops || []; nx.loops = null; secState.cur = nx.id;
+      }
+      persistLoops();
+      pushTrash(entry);
+      refreshAfterPartChange();
+    }, "Delete part");
+  }
+  function restoreSectionFromTrash(e){
+    if (!secState || secById(e.section.id)) return;
+    var s = { id: e.section.id, name: e.section.name, color: e.section.color, loops: e.section.loops || [] };
+    secState.sections.splice(Math.min(e.index, secState.sections.length), 0, s);
+    (e.arrIdx || []).slice().sort(function(a, b){ return a - b; }).forEach(function(i){ secState.arr.splice(Math.min(i, secState.arr.length), 0, s.id); });
+    persistLoops();
+    if (!switchSection(s.id)) renderSectionBar();
+  }
+  function arrMove(i, d){
+    var j = i + d; if (j < 0 || j >= secState.arr.length) return;
+    var t = secState.arr[i]; secState.arr[i] = secState.arr[j]; secState.arr[j] = t;
+    persistLoops(); renderSectionBar();
+  }
+  function arrRemove(i){ stopSong(); secState.arr.splice(i, 1); persistLoops(); renderSectionBar(); }
+  function arrAppend(id){ secState.arr.push(id); persistLoops(); renderSectionBar(); }
+
+  // Song playback: each part in order, for as long as its longest loop.
+  async function playSong(){
+    if (songPlay){ stopSong(); stopAllLoopPlayback(); refreshAfterPartChange(); return; }
+    if (isRecording){ showMicStatus("Stop recording first, then play the song."); return; }
+    var arr = secState.arr.filter(function(id){ return !!secById(id); });
+    if (!arr.length){ showMicStatus("Add parts to the Song row first."); return; }
+    if (!arr.some(function(id){ return partLenSec(secLoops(secById(id))) > 0; })){ showMicStatus("The parts in the song have no loops yet."); return; }
+    ensureAudio();
+    stopAllLoopPlayback();
+    var token = {};
+    songPlay = { token: token, pos: 0, next: 0, timer: null, loading: true };
+    renderSectionBar();
+    try {
+      var all = []; arr.forEach(function(id){ secLoops(secById(id)).forEach(function(l){ all.push(l); }); });
+      await Promise.all(all.map(function(l){ return ensureAllClipsLoaded(l).catch(function(){}); }));
+    } catch(e){}
+    if (!songPlay || songPlay.token !== token) return;
+    songPlay.loading = false;
+    songPlay.next = performance.now();
+    songStep();
+  }
+  function songStep(){
+    if (!songPlay) return;
+    var arr = secState.arr;
+    var len = 0, id = null;
+    while (songPlay.pos < arr.length){
+      id = arr[songPlay.pos];
+      var s = secById(id);
+      len = s ? partLenSec(secLoops(s)) : 0;
+      if (len > 0) break;
+      songPlay.pos++;
+    }
+    if (songPlay.pos >= arr.length){ stopSong(); stopAllLoopPlayback(); refreshAfterPartChange(); return; }
+    switchSection(id, { keepSong: true, quiet: true });
+    loops.filter(playableLoop).forEach(function(l){ playLoop(l); });
+    refreshAfterPartChange();
+    songPlay.next += len * 1000;
+    // A few ms early, so the next part's loops start before these would loop round again.
+    songPlay.timer = setTimeout(function(){ if (!songPlay) return; songPlay.pos++; songStep(); }, Math.max(0, songPlay.next - performance.now() - 8));
+  }
+  function stopSong(){
+    if (!songPlay) return;
+    clearTimeout(songPlay.timer);
+    songPlay = null;
+    renderSectionBar();
+  }
+  // Play / Stop at the top stops the whole song while it plays.
+  document.addEventListener("click", function(e){
+    if (!songPlay) return;
+    if ((playAllBtn && playAllBtn.contains(e.target)) || (stagePlayBtn && stagePlayBtn.contains(e.target))){
+      e.stopImmediatePropagation(); e.preventDefault();
+      stopSong(); stopAllLoopPlayback(); refreshAfterPartChange();
+    }
+  }, true);
+  // Starting a take while the song plays: the song stops moving on, so you record over the part you're in.
+  new MutationObserver(function(){ if (isRecording && songPlay) stopSong(); }).observe(recBtnLabel, { childList: true, characterData: true, subtree: true });
+  var _openExportDialog = openExportDialog;
+  openExportDialog = function(job){ if (songPlay){ stopSong(); stopAllLoopPlayback(); refreshAfterPartChange(); } return _openExportDialog(job); };
+
+  // Menu sheet for part and song actions.
+  var secMenu = document.createElement("div");
+  secMenu.id = "secMenu";
+  secMenu.innerHTML = '<div class="sm-box"><div class="sm-title" id="smTitle"></div><div id="smBtns"></div><button class="sm-btn cancel" id="smCancel">Cancel</button></div>';
+  document.body.appendChild(secMenu);
+  function closeSecMenu(){ secMenu.classList.remove("show"); }
+  function openSecMenu(title, items){
+    document.getElementById("smTitle").textContent = title;
+    var box = document.getElementById("smBtns"); box.innerHTML = "";
+    items.forEach(function(it){
+      var b = document.createElement("button");
+      b.className = "sm-btn" + (it.danger ? " danger" : "");
+      b.textContent = it.label;
+      b.addEventListener("click", function(){ closeSecMenu(); setTimeout(it.fn, 0); });
+      box.appendChild(b);
+    });
+    secMenu.classList.add("show");
+  }
+  document.getElementById("smCancel").addEventListener("click", closeSecMenu);
+  secMenu.addEventListener("click", function(e){ if (e.target === secMenu) closeSecMenu(); });
+
+  var secBar = document.createElement("div");
+  secBar.id = "secBar";
+  secBar.setAttribute("data-help", "Song parts. Parts: each part (Verse, Chorus…) has its own loops; tap one to work on it, tap the one you're on to rename, copy, add to the song or delete it, and ＋ adds a new empty part. Song: your parts in order; tap one to move or remove it, ＋ adds a part to the end, and ▶ Song plays them one after another. Mixdown exports the whole song.");
+  secBar.innerHTML = '<div class="sb-row"><span class="sb-lbl">Parts</span><div class="sb-chips" id="sbParts"></div></div>' +
+    '<div class="sb-row"><span class="sb-lbl">Song</span><div class="sb-chips" id="sbSong"></div><button class="sb-play" id="sbPlay">▶ Song</button></div>';
+  secBar.querySelector("#sbPlay").addEventListener("click", function(){ playSong(); });
+  function chip(parent, cls, html, onTap, color){
+    var b = document.createElement("button");
+    b.className = "sb-chip" + (cls ? " " + cls : "");
+    b.innerHTML = html;
+    if (color){ if (cls && cls.indexOf("cur") >= 0){ b.style.background = color; b.style.borderColor = color; } else b.style.borderColor = color; }
+    b.addEventListener("click", onTap);
+    parent.appendChild(b);
+    return b;
+  }
+  function escHtml(t){ return String(t).replace(/[&<>"]/g, function(c){ return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function renderSectionBar(){
+    if (!secState) return;
+    var parts = secBar.querySelector("#sbParts"), song = secBar.querySelector("#sbSong");
+    if (!parts || !song) return;
+    var pk = parts.scrollLeft, sk = song.scrollLeft;
+    parts.innerHTML = ""; song.innerHTML = "";
+    secState.sections.forEach(function(s){
+      var isCur = s.id === secState.cur;
+      chip(parts, isCur ? "cur" : "", escHtml(s.name) + " <small>" + barsText(partLenSec(secLoops(s))) + "</small>", function(){
+        if (!isCur){ switchSection(s.id); return; }
+        openSecMenu(s.name, [
+          { label: "Rename", fn: function(){ renameSection(s.id); } },
+          { label: "Copy this part (as a new part)", fn: function(){ duplicateSection(s.id); } },
+          { label: "Add to the end of the song", fn: function(){ arrAppend(s.id); } },
+          { label: "Delete part", danger: true, fn: function(){ deleteSection(s.id); } }
+        ]);
+      }, s.color);
+    });
+    chip(parts, "add", "＋ Part", function(){
+      openSecMenu("Add a new, empty part", SEC_NAMES.map(function(n){ return { label: n, fn: function(){ addSection(n); } }; })
+        .concat([{ label: "Other name…", fn: function(){ var n = window.prompt("Name the new part", "Part " + (secState.sections.length + 1)); if (n && n.trim()) addSection(n.trim().slice(0, 30)); } }]));
+    });
+    if (!secState.arr.length){
+      var em = document.createElement("span"); em.className = "sb-empty"; em.textContent = "Put parts in order here";
+      song.appendChild(em);
+    }
+    secState.arr.forEach(function(id, i){
+      var s = secById(id); if (!s) return;
+      if (i > 0){ var a = document.createElement("span"); a.className = "sb-arrow"; a.textContent = "›"; song.appendChild(a); }
+      var now = songPlay && !songPlay.loading && songPlay.pos === i;
+      chip(song, "sb-block" + (now ? " now" : ""), escHtml(s.name), function(){
+        var items = [{ label: 'Go to "' + s.name + '"', fn: function(){ switchSection(s.id); } }];
+        if (i > 0) items.push({ label: "Move earlier", fn: function(){ arrMove(i, -1); } });
+        if (i < secState.arr.length - 1) items.push({ label: "Move later", fn: function(){ arrMove(i, 1); } });
+        items.push({ label: "Remove from the song (the part is kept)", danger: true, fn: function(){ arrRemove(i); } });
+        openSecMenu((i + 1) + ". " + s.name, items);
+      }, s.color);
+    });
+    chip(song, "add sb-block", "＋", function(){
+      openSecMenu("Add a part to the end of the song", secState.sections.map(function(s){ return { label: s.name + " (" + barsText(partLenSec(secLoops(s))) + ")", fn: function(){ arrAppend(s.id); } }; }));
+    });
+    parts.scrollLeft = pk; song.scrollLeft = sk;
+    var play = secBar.querySelector("#sbPlay");
+    play.textContent = songPlay ? (songPlay.loading ? "…" : "■ Stop") : "▶ Song";
+    play.disabled = !songPlay && !secState.arr.length;
+    if (songPlay && !songPlay.loading){
+      var nowEl = song.querySelector(".sb-block.now");
+      if (nowEl && (nowEl.offsetLeft < song.scrollLeft || nowEl.offsetLeft + nowEl.offsetWidth > song.scrollLeft + song.clientWidth)) song.scrollLeft = nowEl.offsetLeft - 20;
+    }
+  }
+  // The parts bar sits above the pattern map on Drums and Synths, and above the loop list on Loops.
+  function placeSecBar(){
+    var b = document.body.classList;
+    var target = null, before = null;
+    if (b.contains("tab-drums")){
+      var pmEl = document.getElementById("patternMap");
+      if (pmEl){ target = pmEl.parentNode; before = pmEl; }
+    } else if (b.contains("tab-synths")){ target = synthMapWrap; before = document.getElementById("synthMap"); }
+    else if (b.contains("tab-loops")){ target = document.getElementById("zoneLoops"); before = document.getElementById("loopList"); }
+    if (!target){ if (secBar.parentNode) secBar.parentNode.removeChild(secBar); return; }
+    if (secBar.parentNode !== target || secBar.nextSibling !== before) target.insertBefore(secBar, before);
+    renderSectionBar();
+    try { renderPatternMap(); } catch(e){}
+    try { renderSynthMap(); } catch(e){}
+  }
+  var lastTabClass = "";
+  new MutationObserver(function(){
+    var t = ["tab-drums", "tab-synths", "tab-loops", "tab-mix"].find(function(c){ return document.body.classList.contains(c); }) || "";
+    if (t === lastTabClass) return;
+    lastTabClass = t;
+    try { kitWheelReset(); } catch(e){}
+    placeSecBar();
+  }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+  // Re-place after the pad stage rebuilds its map.
+  new MutationObserver(function(){ if (document.body.classList.contains("tab-drums") && document.getElementById("patternMap") && secBar.parentNode !== document.getElementById("patternMap").parentNode) placeSecBar(); })
+    .observe(document.getElementById("stageSwitcher"), { childList: true });
+  // Part lengths follow the loops and the tempo.
+  new MutationObserver(function(){ renderSectionBar(); }).observe(loopListEl, { childList: true });
+  try { document.getElementById("tempoSlider").addEventListener("input", function(){ renderSectionBar(); }); } catch(e){}
+
+  secInit();
+  try { saveSectionsState(); } catch(e){}
+  renderSectionBar();
+  window.__bbSections = { get state(){ return secState; }, get loops(){ return loops; }, addSection: addSection, switchSection: switchSection, playSong: playSong, stopSong: stopSong,
+    deleteSection: deleteSection, liveArrangement: liveArrangement, arrangementLenSec: arrangementLenSec, arrangementEntries: arrangementEntries, get songPlay(){ return songPlay; },
+    synthMapOn: synthMapOn, synthMapOff: synthMapOff, get spm(){ return spm; },
+    get inst(){ return currentInstrument; }, get preset(){ return currentPresets[currentInstrument]; }, get playingCount(){ return playbackState.size; } };
 
   let startTab = "drums";
   try { const st = localStorage.getItem("web_instrument_tab"); if (TAB_NAMES.indexOf(st) >= 0) startTab = st; } catch(e){}
