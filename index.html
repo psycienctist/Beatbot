@@ -6617,6 +6617,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   const gridEditingNote = document.getElementById("gridEditingNote");
 
   let gridPlaying = false;
+  let gridCycleStart = 0;   // when the current Preview cycle started (for the playhead)
   let gridTimeouts = [];
   let gridVoices = new Map();
   let gridTargetLoopId = null;  // null = building a standalone "New Loop"
@@ -6806,6 +6807,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   function scheduleGridCycle(){
     if (!gridPlaying) return;
     ensureAudio();
+    gridCycleStart = performance.now();
     const dur = stepDurationMs();
     const isDrums = currentInstrument === "drums";
     if (isDrums){
@@ -7461,7 +7463,8 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   const bottomStyle = document.createElement("style");
   bottomStyle.textContent = `
     :root { --hbar-h: 36px; --hbar-gap: 8px; --rec-size: 56px; }
-    #hBar { position: fixed; left: 8px; right: 8px; bottom: calc(var(--hbar-gap) + env(safe-area-inset-bottom)); height: var(--hbar-h);
+    /* Bottom row, one Record-button tall: the scroll bar on the left half, Play and Record in the right corner. */
+    #hBar { position: fixed; left: 8px; right: auto; width: calc(50vw - 12px); bottom: calc(var(--hbar-gap) + (var(--rec-size) - var(--hbar-h)) / 2 + env(safe-area-inset-bottom)); height: var(--hbar-h);
       z-index: 455; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; transition: opacity 0.15s; }
     #hTrack { position: absolute; inset: 0; border-radius: 18px; background: var(--card); border: 1px solid var(--key-white-edge); box-shadow: inset 0 0 6px var(--shadow); }
     #hTrack::before { content: ""; position: absolute; top: 8px; bottom: 8px; left: 50%; width: 2px; margin-left: -1px; background: var(--key-white-edge); }
@@ -7473,36 +7476,55 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     #hBar.h-armed #hThumb { transform: translateX(-50%) scale(0.94); }
     #hBar.h-off { opacity: 0.35; filter: grayscale(1); }
     #hBar.h-off #hThumb { background: var(--sub); box-shadow: none; }
-    #hBarLabel { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--hbar-gap) + var(--hbar-h) + 10px + env(safe-area-inset-bottom));
+    #hBarLabel { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--hbar-gap) + var(--rec-size) + 10px + env(safe-area-inset-bottom));
       z-index: 2100; padding: 6px 12px; border-radius: 10px; background: var(--accent); color: #fff; font-weight: 700; font-size: 14px;
       pointer-events: none; opacity: 0; transition: opacity 0.2s; box-shadow: 0 2px 8px var(--shadow); white-space: nowrap; }
     #hBarLabel.show { opacity: 1; }
-    /* The wheel sits on top of the bar's left end. */
-    #bendBar { bottom: calc(var(--hbar-gap) + var(--hbar-h) + 6px + env(safe-area-inset-bottom));
-      height: clamp(80px, calc(100vh - 588px - env(safe-area-inset-bottom)), 170px);
-      height: clamp(80px, calc(100dvh - 588px - env(safe-area-inset-bottom)), 170px); }
-    #kitWheelLabel { bottom: calc(102px + env(safe-area-inset-bottom)); }
-    /* Record: bottom right, on top of the bar's right end, level with the bottom of the wheel. */
-    #topTransport > #recBtn { position: fixed; right: 10px; left: auto; top: auto; bottom: calc(var(--hbar-gap) + var(--hbar-h) + 6px + env(safe-area-inset-bottom));
-      z-index: 470; height: var(--rec-size); min-width: var(--rec-size); width: auto; flex: none; padding: 0 16px; border-radius: 28px;
-      justify-content: center; gap: 6px; font-size: 0.85rem; line-height: 1; overflow: visible; margin: 0; background: var(--card); border: 1px solid var(--key-white-edge); box-shadow: 0 3px 10px var(--shadow); }
-    #topTransport > #recBtn.rec-idle { width: var(--rec-size); padding: 0; }
+    /* The wheel runs from just under the tab buttons down to the bottom row (--wheel-top is set from the tab column). */
+    #bendBar { top: var(--wheel-top, 480px); bottom: calc(var(--hbar-gap) + var(--rec-size) + 8px + env(safe-area-inset-bottom)); height: auto; }
+    #kitWheelLabel { bottom: calc(var(--hbar-gap) + var(--rec-size) + 14px + env(safe-area-inset-bottom)); }
+    /* Record: the bottom-right corner. Play sits just left of it. Both stay one round button wide, also while recording. */
+    #topTransport > #recBtn { position: fixed; right: 10px; left: auto; top: auto; bottom: calc(var(--hbar-gap) + env(safe-area-inset-bottom));
+      z-index: 470; height: var(--rec-size); width: var(--rec-size); min-width: var(--rec-size); flex: none; padding: 0; border-radius: 50%;
+      flex-direction: column; justify-content: center; align-items: center; gap: 2px; font-size: 0.66rem; line-height: 1; overflow: hidden; margin: 0;
+      background: var(--card); border: 1px solid var(--key-white-edge); box-shadow: 0 3px 10px var(--shadow); }
     #topTransport > #recBtn .dot { width: 22px; height: 22px; }
     #topTransport > #recBtn.recording { background: var(--danger); color: #fff; border-color: var(--danger); }
-    #topTransport > #recBtn.recording .dot { width: 12px; height: 12px; }
-    /* Keep the screens clear of the Record row and the bar. */
-    #appShell { padding-bottom: calc(var(--hbar-gap) + var(--hbar-h) + 12px + var(--rec-size) + env(safe-area-inset-bottom)); box-sizing: border-box; }
-    #padStage { padding-bottom: calc(var(--hbar-gap) + var(--hbar-h) + 12px + var(--rec-size) + env(safe-area-inset-bottom)); }
+    #topTransport > #recBtn.recording .dot { width: 10px; height: 10px; }
+    #playAllBtn.bottom-play { position: fixed; right: calc(var(--rec-size) + 18px); left: auto; top: auto; bottom: calc(var(--hbar-gap) + env(safe-area-inset-bottom));
+      z-index: 470; width: var(--rec-size); height: var(--rec-size); min-width: 0; margin: 0; padding: 0; border-radius: 50%; flex: none;
+      background: var(--card); color: var(--ink); border: 1px solid var(--key-white-edge); box-shadow: 0 3px 10px var(--shadow);
+      font-size: 0.62rem; font-weight: 700; line-height: 1.2; white-space: nowrap; cursor: pointer; }
+    /* Keep the screens clear of the bottom row. */
+    #appShell { padding-bottom: calc(var(--hbar-gap) + var(--rec-size) + 8px + env(safe-area-inset-bottom)); box-sizing: border-box; }
+    #padStage { padding-bottom: calc(var(--hbar-gap) + var(--rec-size) + 8px + env(safe-area-inset-bottom)); }
     @media (max-height: 520px) {
-      /* Phone on its side: the bar starts right of the tab column, and Record sits on its right end's row. */
-      #hBar { left: 52px; }
-      #bendBar { height: 104px; }
-      #padStage { padding-right: calc(var(--rec-size) + 16px); padding-bottom: calc(var(--hbar-gap) + var(--hbar-h) + 6px + env(safe-area-inset-bottom)); }
-      #appShell { padding-right: calc(var(--rec-size) + 16px); padding-bottom: calc(var(--hbar-gap) + var(--hbar-h) + 6px + env(safe-area-inset-bottom)); }
+      /* Phone on its side: the bar starts right of the tab column; the wheel sits right of the column too. */
+      #hBar { left: 52px; width: calc(50vw - 56px); }
     }
   `;
   document.head.appendChild(bottomStyle);
   recBtn.setAttribute("data-help", recBtn.getAttribute("data-help").replace(/^Record/, "Record (bottom right)"));
+  // Play leaves the top row and sits left of Record in the bottom-right corner.
+  playAllBtn.classList.add("bottom-play");
+  playAllBtn.setAttribute("data-help", "Play (bottom right, next to Record) — starts all your loops together. Tap again to stop them all.");
+  document.body.appendChild(playAllBtn);
+  // The wheel's top follows the tab column: just under its last button (upright), level with its top (on its side).
+  const wheelLandMq = window.matchMedia("(max-height: 520px)");
+  function placeWheelTop(){
+    const tb = document.getElementById("tabBar");
+    if (!tb) return;
+    const r = tb.getBoundingClientRect();
+    const vh = window.innerHeight;
+    const bottomRow = 8 + 56 + 8;
+    let top = wheelLandMq.matches ? r.top : r.bottom + 8;
+    top = Math.min(top, vh - bottomRow - 80);   // never shorter than 80 px
+    document.documentElement.style.setProperty("--wheel-top", Math.max(0, Math.round(top)) + "px");
+  }
+  window.addEventListener("resize", placeWheelTop);
+  try { new ResizeObserver(placeWheelTop).observe(document.getElementById("tabBar")); } catch(e){}
+  setTimeout(placeWheelTop, 0);
+  placeWheelTop();
 
   const hBar = document.createElement("div");
   hBar.id = "hBar";
@@ -7623,7 +7645,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   // ✕ closes it, and it closes by itself when you leave Drums.
   const kitDrawerStyle = document.createElement("style");
   kitDrawerStyle.textContent = `
-    #kitDrawer { position: fixed; left: 50px; right: calc(var(--rec-size) + 18px); bottom: calc(var(--hbar-gap) + var(--hbar-h) + 6px + env(safe-area-inset-bottom));
+    #kitDrawer { position: fixed; left: 8px; right: calc(var(--rec-size) * 2 + 26px); bottom: calc(var(--hbar-gap) + env(safe-area-inset-bottom));
       height: var(--rec-size); z-index: 468; display: none; align-items: center; gap: 6px; padding: 0 4px 0 8px; box-sizing: border-box;
       background: var(--card); border: 1px solid var(--accent); border-radius: 14px; box-shadow: 0 3px 10px var(--shadow);
       touch-action: pan-x; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -7637,8 +7659,8 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     #kitDrawer .kd-kit.active { background: var(--accent); color: #fff; border-color: var(--accent); }
     #kitDrawer .kd-kit.empty { color: var(--sub); border-style: dashed; font-weight: 500; }
     #kitDrawer .kd-x { flex: none; width: 28px; height: 28px; border-radius: 50%; border: none; background: transparent; color: var(--sub); font-size: 0.9rem; cursor: pointer; padding: 0; }
-    #kitWheelLabel { bottom: calc(var(--hbar-gap) + var(--hbar-h) + 14px + var(--rec-size) + env(safe-area-inset-bottom)); }
-    @media (max-height: 520px) { #kitDrawer { left: 94px; } }
+    #kitWheelLabel { bottom: calc(var(--hbar-gap) + 14px + var(--rec-size) + env(safe-area-inset-bottom)); }
+    @media (max-height: 520px) { #kitDrawer { left: 52px; } }
   `;
   document.head.appendChild(kitDrawerStyle);
   const kitDrawer = document.createElement("div");
@@ -7721,6 +7743,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   // starts after a pause of PM_GAP_MS. Up to four bars show; a longer pattern shows its last four bars.
   const PM_GAP_MS = 2000, PM_MAX_BARS = 4, PM_ROW_SLOTS = [1, 3, 5, 7, 0, 2, 4, 6];
   let pm = { mode: "free", t0: 0, last: 0, hits: [] };
+  let pmGeom = null;   // where the last drawing put its columns (the playhead uses it)
   function patternMapHit(padIdx, variant){
     const now = performance.now();
     const key = variant === "bell" ? "bell" : padIdx;
@@ -7762,6 +7785,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     const headH = 16, labelW = 64, padX = 6, padB = 4;
     const gw = W - labelW - padX, gh = H - headH - padB;
     const rh = gh / rows.length, cw = gw / cols;
+    pmGeom = { labelW, gw, headH, padB, cols, firstStep, stepMs };
     // Header
     g.font = "700 10px -apple-system, system-ui, sans-serif";
     g.textBaseline = "middle";
@@ -7870,6 +7894,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
 
   // Synth pattern map: what you just played (or the take while recording), up to four bars.
   var spm = { mode: "free", t0: 0, last: 0, notes: [] };
+  var smGeom = null;
   var spmAnim = null;
   function synthMapOn(id, midi){
     var now = performance.now();
@@ -7930,6 +7955,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     var headH = 16, labelW = 40, padX = 6, padB = 4;
     var gw = W - labelW - padX, gh = H - headH - padB;
     var rh = gh / rows, cw = gw / cols;
+    smGeom = { labelW: labelW, gw: gw, headH: headH, padB: padB, cols: cols, firstStep: firstStep, stepMs: stepMs };
     g.font = "700 10px -apple-system, system-ui, sans-serif";
     g.textBaseline = "middle";
     g.fillStyle = sub;
@@ -8234,6 +8260,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     switchSection(id, { keepSong: true, quiet: true });
     loops.filter(playableLoop).forEach(function(l){ playLoop(l); });
     refreshAfterPartChange();
+    songPlay.partStart = songPlay.next; songPlay.partLen = len * 1000;
     songPlay.next += len * 1000;
     // A few ms early, so the next part's loops start before these would loop round again.
     songPlay.timer = setTimeout(function(){ if (!songPlay) return; songPlay.pos++; songStep(); }, Math.max(0, songPlay.next - performance.now() - 8));
@@ -8373,6 +8400,113 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   // Part lengths follow the loops and the tempo.
   new MutationObserver(function(){ renderSectionBar(); }).observe(loopListEl, { childList: true });
   try { document.getElementById("tempoSlider").addEventListener("input", function(){ renderSectionBar(); }); } catch(e){}
+
+  // ---------- Playhead: a moving line that shows where playback is ----------
+  // In the pattern map above the pads / keys, in the Grid, and in the playing part of the Song row.
+  // Loops: the line follows the longest playing loop (the Grid follows the loop it is editing when that one plays).
+  // Grid Preview: the preview's own cycle. Recording: the take, from its first moment.
+  var phStyle = document.createElement("style");
+  phStyle.textContent =
+    ".bb-playhead { position: absolute; width: 2px; margin-left: -1px; background: var(--ink); border-radius: 1px; pointer-events: none; z-index: 5; display: none; box-shadow: 0 0 0 1px rgba(255,255,255,0.55); }" +
+    ".grid-rows { position: relative; }" +
+    "#secBar .sb-block { position: relative; overflow: hidden; }" +
+    "#secBar .sb-block .bb-playhead { top: 2px; bottom: 2px; }";
+  document.head.appendChild(phStyle);
+  function phLine(parent){
+    var el = parent.querySelector(":scope > .bb-playhead");
+    if (!el){ el = document.createElement("div"); el.className = "bb-playhead"; parent.appendChild(el); }
+    return el;
+  }
+  function phHide(parent){ if (!parent) return; var el = parent.querySelector(":scope > .bb-playhead"); if (el) el.style.display = "none"; }
+  function phLongestLoop(){
+    var best = null, now = performance.now();
+    playbackState.forEach(function(st, id){
+      if (!st || !st.cycleStartAt) return;
+      var l = loops.find(function(x){ return x.id === id; });
+      if (!l) return;
+      var len = Math.max(200, l.duration * (st.scale || 1));
+      if (!best || len > best.len) best = { id: id, len: len, e: Math.max(0, now - st.cycleStartAt) % len };
+    });
+    return best;
+  }
+  function phLoopPos(id){
+    var st = playbackState.get(id); if (!st || !st.cycleStartAt) return null;
+    var l = loops.find(function(x){ return x.id === id; }); if (!l) return null;
+    var len = Math.max(200, l.duration * (st.scale || 1));
+    return { len: len, e: Math.max(0, performance.now() - st.cycleStartAt) % len };
+  }
+  // Fraction across a map's shown bars for a time e (ms from the start of the take or loop).
+  function phMapFrac(gm, e){
+    var span = gm.cols * gm.stepMs, start = gm.firstStep * gm.stepMs;
+    if (!(span > 0)) return null;
+    if (e >= start && e <= start + span) return (e - start) / span;
+    return (e % span) / span;
+  }
+  function phDrawMap(mapEl, gm, e){
+    if (!mapEl) return;
+    if (e == null || !gm || mapEl.offsetParent === null){ phHide(mapEl); return; }
+    var f = phMapFrac(gm, e);
+    if (f == null){ phHide(mapEl); return; }
+    var el = phLine(mapEl);
+    el.style.display = "block";
+    el.style.top = gm.headH + "px"; el.style.bottom = gm.padB + "px";
+    el.style.left = (gm.labelW + Math.max(0, Math.min(1, f)) * gm.gw) + "px";
+  }
+  function phTick(){
+    var active = false;
+    try {
+      var now = performance.now();
+      var ref = phLongestLoop();
+      // Pattern map above the drum pads
+      var pmEl = document.getElementById("patternMap");
+      var ePm = null;
+      if (isRecording && recordStartTime) ePm = now - recordStartTime;
+      else if (ref) ePm = ref.e;
+      phDrawMap(pmEl, pmGeom, ePm);
+      // Pattern map above the keys
+      var smEl = document.getElementById("synthMap");
+      var eSm = null;
+      if (isRecording && recordStartTime) eSm = now - recordStartTime;
+      else if (ref) eSm = ref.e;
+      phDrawMap(smEl, smGeom, eSm);
+      // Grid
+      var gr = document.getElementById("gridRows");
+      var steps = gr && gr.querySelector(".grid-steps");
+      var gf = null;
+      if (gr && steps && gr.offsetParent !== null){
+        var span = STEPS * stepDurationMs();
+        if (gridPlaying && gridCycleStart) gf = ((now - gridCycleStart) % span) / span;
+        else {
+          var tp = gridTargetLoopId ? phLoopPos(gridTargetLoopId) : null;
+          if (tp) gf = tp.e / tp.len;
+          else if (ref) gf = (ref.e % span) / span;
+        }
+      }
+      if (gf != null){
+        var gR = gr.getBoundingClientRect(), sR = steps.getBoundingClientRect();
+        var allSteps = gr.querySelectorAll(".grid-steps"), lR = allSteps[allSteps.length - 1].getBoundingClientRect();
+        var gl = phLine(gr);
+        gl.style.display = "block"; gl.style.bottom = "auto";
+        gl.style.top = (sR.top - gR.top - 2) + "px"; gl.style.height = (lR.bottom - sR.top + 4) + "px";
+        gl.style.left = (sR.left - gR.left + Math.max(0, Math.min(1, gf)) * sR.width) + "px";
+      } else phHide(gr);
+      // Song row: the line moves across the part that is playing
+      var song = document.getElementById("sbSong");
+      if (song){
+        song.querySelectorAll(".sb-block .bb-playhead").forEach(function(el){ if (!el.parentNode.classList.contains("now")) el.style.display = "none"; });
+        var nowEl = song.querySelector(".sb-block.now");
+        if (nowEl && songPlay && !songPlay.loading && songPlay.partLen > 0){
+          var sf = Math.max(0, Math.min(1, (now - songPlay.partStart) / songPlay.partLen));
+          var sl = phLine(nowEl);
+          sl.style.display = "block";
+          sl.style.left = (sf * nowEl.clientWidth) + "px";
+        } else if (nowEl) phHide(nowEl);
+      }
+      active = !!(ref || gridPlaying || isRecording || songPlay);
+    } catch(e){}
+    if (active) requestAnimationFrame(phTick); else setTimeout(phTick, 150);
+  }
+  phTick();
 
   secInit();
   try { saveSectionsState(); } catch(e){}
