@@ -556,8 +556,34 @@
   .drum-view-row { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 8px; }
   #assignMenu, #confirmModal, #tempoModal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.55); align-items: center; justify-content: center; padding: 16px; }
   #assignMenu { z-index: 800; }
-  #confirmModal { z-index: 950; }
+  #confirmModal { z-index: 10050; }
   #tempoModal { z-index: 940; }
+  #samplesPanel { display: none; position: fixed; inset: 0; z-index: 1200; background: rgba(0,0,0,0.55); align-items: stretch; justify-content: center; padding: 12px; }
+  #samplesPanel.show { display: flex; }
+  .samples-sheet { background: var(--card); color: var(--ink); border-radius: 14px; width: min(560px, 100%); max-height: 100%; display: flex; flex-direction: column; box-shadow: 0 10px 30px var(--shadow); overflow: hidden; }
+  .samples-head { display: flex; align-items: center; gap: 8px; padding: 12px 14px 8px; }
+  .samples-head strong { flex: 1; font-size: 0.95rem; }
+  .samples-sub { font-size: 0.72rem; color: var(--sub); line-height: 1.35; padding: 0 14px 8px; }
+  .samples-toolbar { display: flex; gap: 6px; padding: 0 14px 10px; flex-wrap: wrap; }
+  .samples-toolbar .btn { flex: 1 1 auto; }
+  #samplesList { overflow-y: auto; padding: 0 14px 14px; display: flex; flex-direction: column; gap: 8px; }
+  .sample-card { border: 1px solid var(--key-white-edge); border-radius: 10px; padding: 10px; background: var(--bg); }
+  .sample-card.playing { border-color: var(--accent); }
+  .sample-card-name { font-weight: 700; font-size: 0.86rem; margin-bottom: 2px; word-break: break-word; }
+  .sample-card-meta { font-size: 0.7rem; color: var(--sub); margin-bottom: 8px; }
+  .sample-card-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+  .sample-card-actions .btn { flex: 1 1 28%; font-size: 0.72rem; padding: 8px 6px; min-height: 36px; }
+  .sample-pad-pick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
+  .sample-pad-pick button { border: 1px solid var(--key-white-edge); background: var(--card); color: var(--ink); border-radius: 8px; padding: 8px 4px; font-size: 0.7rem; }
+  .samples-empty { text-align: center; color: var(--sub); font-size: 0.8rem; padding: 24px 8px; }
+  .samples-note { font-size: 0.74rem; line-height: 1.35; padding: 0 14px 8px; color: var(--sub); }
+  .samples-note.ok { color: #1a8a3a; font-weight: 600; }
+  .samples-note.err { color: #d33; }
+  @media (max-width: 520px) {
+    #samplesPanel { padding: 0; }
+    .samples-sheet { width: 100%; border-radius: 0; max-height: 100%; }
+    .sample-card-actions .btn { flex: 1 1 46%; }
+  }
   .tempo-bars { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px; }
   .tempo-bars .assign-opt:disabled { opacity: 0.4; cursor: default; }
   .tempo-nudge { display: flex; gap: 5px; justify-content: center; align-items: center; flex-wrap: wrap; margin-top: 12px; font-size: 0.74rem; color: var(--sub); }
@@ -889,6 +915,8 @@ body.ov #historyPanel { z-index: 960 !important; }
 body.ov #assignMenu { z-index: 985 !important; }
 body.ov .songs-panel:not(.transport-panel) { z-index: 960 !important; top: 50px !important; left: 6px !important; right: 6px !important; width: auto !important; }
 body.ov #kitDrawer { z-index: 970 !important; left: 4px !important; right: 4px !important; bottom: calc(var(--bot) + 4px) !important; }
+body.ov #samplesPanel { z-index: 1200 !important; }
+body.ov #confirmModal { z-index: 10050 !important; }
 @media (orientation: landscape) and (max-height: 500px) { body.ov #kitDrawer { bottom: 60px !important; } }
 @media (orientation: landscape) and (max-height: 500px) {
   body.ov #ovBottom { right: 196px !important; }
@@ -1135,7 +1163,24 @@ body.ov #kitDrawer { z-index: 970 !important; left: 4px !important; right: 4px !
   <div id="stageSwitcher" data-help="Pattern map — shows the drum pattern you just played, one row per pad (cymbals on top, kick at the bottom), in sixteenth notes at the current tempo. While you record, it shows the take. When you play without recording, a new pattern starts after a pause of about two seconds."></div>
   <div id="stageGrid" data-help="Eight drum pads. Tap to play. Hold a pad for about a second to choose its sound — any drum from any kit. Changing a built-in kit saves your version as a custom kit, so the original stays as it is."></div>
 </div>
-<input type="file" id="sampleUploadInput" accept="audio/*,.wav,.wave,.aif,.aiff,.mp3,.m4a,.caf,.flac,.ogg" multiple style="display:none;"><div id="assignMenu"><div class="assign-panel" id="assignPanel"><div class="assign-title" id="assignTitle">Choose a sound for this pad</div><div class="assign-sub" id="assignSub"></div><div id="assignMenuList"></div><div class="assign-actions"><button class="btn ghost" id="assignSaveKit" data-help="Save the kit as it is now as a new custom kit.">＋ Save as custom kit</button><button class="btn ghost" id="assignRenameKit">Rename</button><button class="btn ghost" id="assignDeleteKit">Delete kit</button><button class="btn primary" id="assignDone">Done</button></div></div></div>
+<input type="file" id="sampleUploadInput" accept=".wav,.mp3,audio/wav,audio/wave,audio/mpeg,audio/mp3" multiple style="display:none;">
+<input type="file" id="samplesLibraryInput" accept=".wav,.mp3,audio/wav,audio/wave,audio/mpeg,audio/mp3" multiple style="display:none;">
+<button type="button" id="samplesPanelBtn" hidden>Samples</button>
+<div id="samplesPanel" role="dialog" aria-modal="true" aria-labelledby="samplesTitle">
+  <div class="samples-sheet">
+    <div class="samples-head">
+      <strong id="samplesTitle">Samples</strong>
+      <button type="button" class="btn ghost" id="samplesStopBtn">Stop</button>
+      <button type="button" class="btn ghost" id="samplesCloseBtn">✕</button>
+    </div>
+    <div class="samples-sub">Upload WAV or MP3 files into a library shared by every song on this device. Preview a sample, put it on a drum pad, or make a loop that waits for Play.</div>
+    <div class="samples-toolbar">
+      <button type="button" class="btn primary" id="samplesUploadBtn">⬆ Upload WAV or MP3</button>
+    </div>
+    <div class="samples-note" id="samplesNote"></div>
+    <div id="samplesList"></div>
+  </div>
+</div><div id="assignMenu"><div class="assign-panel" id="assignPanel"><div class="assign-title" id="assignTitle">Choose a sound for this pad</div><div class="assign-sub" id="assignSub"></div><div id="assignMenuList"></div><div class="assign-actions"><button class="btn ghost" id="assignSaveKit" data-help="Save the kit as it is now as a new custom kit.">＋ Save as custom kit</button><button class="btn ghost" id="assignRenameKit">Rename</button><button class="btn ghost" id="assignDeleteKit">Delete kit</button><button class="btn primary" id="assignDone">Done</button></div></div></div>
 <div id="historyPanel">
   <div class="songs-panel-row"><strong id="historyTitle" style="flex:1;font-size:0.85rem;">History</strong><button class="btn ghost" id="historyClearBtn">Delete all</button><button class="btn ghost" id="historyCloseBtn">✕</button></div>
   <div id="historyList"></div>
@@ -1772,6 +1817,9 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   const audioBufferCache = new Map(); // clipId -> decoded AudioBuffer
   async function ensureClipLoaded(clipId){
     if (audioBufferCache.has(clipId)) return audioBufferCache.get(clipId);
+    if (typeof clipId === "string" && clipId.indexOf("usersample_") === 0 && typeof loadUserSampleBuffer === "function"){
+      return loadUserSampleBuffer(clipId.slice("usersample_".length));
+    }
     try {
       const blob = await loadClipBlob(clipId);
       if (!blob) return null;
@@ -1787,6 +1835,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   }
   async function ensureAllClipsLoaded(loop){
     await Promise.all(clipIdsInLoop(loop).map(id => ensureClipLoaded(id)));
+    try { if (typeof ensureLoopUserSamples === "function") await ensureLoopUserSamples(loop); } catch(e){}
   }
 
   // ---------- downloads capability (lazy) ----------
@@ -2435,10 +2484,10 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   function persistCustomKitSounds(){
     try { localStorage.setItem("web_instrument_custom_kit_v1", JSON.stringify(customKitSounds)); } catch(e){}
   }
-  // ---------- Your own drum samples ----------
-  // Uploaded hits are kept as audio files in the same on-device store as mic takes
-  // (so Save -> Backup all carries them), and their names in localStorage.
-  // A pad that uses one stores "user:<id>" in its kit, like any other sound.
+  // ---------- Shared sample library (device-wide, all songs) ----------
+  // Original WAV/MP3 bytes live in the same IndexedDB clip store as mic takes.
+  // Names and metadata live in localStorage. Pads store "user:<id>"; sample
+  // loops store clipId "usersample_<id>" plus sampleId. Buffers decode lazily.
   const USER_SAMPLES_KEY = "web_instrument_user_samples_v1";
   const USER_SAMPLE_PREFIX = "usersample_";
   let userSamples = [];
@@ -2448,8 +2497,18 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     try { localStorage.setItem(USER_SAMPLES_KEY, JSON.stringify(userSamples)); return true; }
     catch(e){ warnSaveFailed("your sample list", e); return false; }
   }
+  function reloadUserSamplesFromStorage(){
+    try { userSamples = JSON.parse(localStorage.getItem(USER_SAMPLES_KEY) || "[]") || []; } catch(e){ userSamples = []; }
+    userSamples = userSamples.filter(u => u && u.id && u.name);
+  }
   function userSampleById(id){ return userSamples.find(u => u.id === id); }
+  function userSampleClipId(id){ return USER_SAMPLE_PREFIX + id; }
+  function sampleIdFromClipId(clipId){
+    const s = String(clipId || "");
+    return s.indexOf(USER_SAMPLE_PREFIX) === 0 ? s.slice(USER_SAMPLE_PREFIX.length) : null;
+  }
   const userSampleBuffers = new Map(); // id -> AudioBuffer
+  const userSampleLoadWait = new Map();
   function decodeAudioOffline(arrBuf){
     const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
     const ctx = audioCtx || new OAC(1, 1, 44100);
@@ -2460,69 +2519,275 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   }
   async function loadUserSampleBuffer(id){
     if (userSampleBuffers.has(id)) return userSampleBuffers.get(id);
-    try {
-      const blob = await loadClipBlob(USER_SAMPLE_PREFIX + id);
-      if (!blob) return null;
-      const buf = await decodeAudioOffline(await blob.arrayBuffer());
-      userSampleBuffers.set(id, buf);
-      return buf;
-    } catch(e){ return null; }
+    if (userSampleLoadWait.has(id)) return userSampleLoadWait.get(id);
+    const pending = (async () => {
+      try {
+        const blob = await loadClipBlob(USER_SAMPLE_PREFIX + id);
+        if (!blob) return null;
+        const buf = await decodeAudioOffline(await blob.arrayBuffer());
+        if (!buf) return null;
+        userSampleBuffers.set(id, buf);
+        audioBufferCache.set(USER_SAMPLE_PREFIX + id, buf);
+        return buf;
+      } catch(e){ return null; }
+      finally { userSampleLoadWait.delete(id); }
+    })();
+    userSampleLoadWait.set(id, pending);
+    return pending;
   }
   let userSamplesReady = Promise.resolve();
   function loadAllUserSamples(){
-    userSamplesReady = Promise.all(userSamples.map(u => loadUserSampleBuffer(u.id))).catch(() => {});
+    // Metadata is already in memory. Buffers stay unloaded until a sample is played.
+    userSamplesReady = Promise.resolve();
     return userSamplesReady;
   }
-  function playUserSample(id){
-    const buf = userSampleBuffers.get(id);
-    if (!buf){ loadUserSampleBuffer(id); return; }
-    if (!audioCtx) return;
+  const liveUserSampleVoices = new Set();
+  let previewSampleId = null;
+  let userSamplePlayGen = 0;
+  function trackUserSampleVoice(src){
+    liveUserSampleVoices.add(src);
+    src.addEventListener("ended", () => { liveUserSampleVoices.delete(src); if (previewSampleId && !liveUserSampleVoices.size) previewSampleId = null; });
+  }
+  function stopUserSampleVoices(){
+    userSamplePlayGen++;
+    liveUserSampleVoices.forEach(src => { try { src.stop(); } catch(e){} });
+    liveUserSampleVoices.clear();
+    previewSampleId = null;
+  }
+  function startUserSampleVoice(id, buf, dest){
+    if (!buf || !audioCtx) return null;
     const src = audioCtx.createBufferSource(); src.buffer = buf;
     const g = audioCtx.createGain(); g.gain.value = 0.9;
-    src.connect(g); g.connect(currentDest());
+    src.connect(g); g.connect(dest || currentDest());
+    trackUserSampleVoice(src);
     src.start(audioNow());
+    return src;
+  }
+  function playUserSample(id){
+    ensureAudio();
+    const gen = userSamplePlayGen;
+    const buf = userSampleBuffers.get(id);
+    if (buf){ startUserSampleVoice(id, buf); return; }
+    loadUserSampleBuffer(id).then(b => { if (b && gen === userSamplePlayGen) startUserSampleVoice(id, b); }).catch(() => {});
+  }
+  async function previewUserSample(id){
+    stopUserSampleVoices();
+    ensureAudio();
+    const buf = await loadUserSampleBuffer(id);
+    if (!buf) throw new Error("Couldn't decode that sample.");
+    previewSampleId = id;
+    startUserSampleVoice(id, buf);
+    return buf;
   }
   function userSamplePad(id){
     const u = userSampleById(id);
     return { name: u ? u.name : "Missing sample", user: id, build: () => playUserSample(id) };
   }
   function cleanSampleName(fileName){
-    let n = String(fileName || "Sample").replace(/\.[a-z0-9]{1,5}$/i, "").replace(/[_]+/g, " ").trim().slice(0, 28) || "Sample";
+    let n = String(fileName || "Sample").replace(/\.[a-z0-9]{1,5}$/i, "").replace(/[_]+/g, " ").trim().slice(0, 40) || "Sample";
     const names = userSamples.map(u => u.name);
     if (!names.includes(n)) return n;
     let i = 2; while (names.includes(n + " " + i)) i++;
     return n + " " + i;
   }
-  // Adds the chosen files; returns { added: [sample], failed: [fileName] }.
+  function isWavOrMp3File(file){
+    const name = String(file && file.name || "").toLowerCase();
+    const type = String(file && file.type || "").toLowerCase();
+    return /\.(wav|wave|mp3)$/.test(name) || type === "audio/wav" || type === "audio/wave" || type === "audio/x-wav" || type === "audio/mpeg" || type === "audio/mp3";
+  }
+  function sampleFileType(file){
+    const name = String(file && file.name || "").toLowerCase();
+    if (name.endsWith(".mp3") || /mpeg|mp3/.test(file.type || "")) return "audio/mpeg";
+    return file.type || "audio/wav";
+  }
+  // Adds the chosen files; returns { added: [sample], failed: [{name, reason}] }.
   async function addUserSampleFiles(files){
     const added = [], failed = [];
     for (const f of files){
+      const label = f.name || "a file";
+      if (!isWavOrMp3File(f)){ failed.push({ name: label, reason: "Only WAV and MP3 files can be added." }); continue; }
+      let id = null;
       try {
         const arrBuf = await f.arrayBuffer();
-        const buf = await decodeAudioOffline(arrBuf);
-        if (!buf || !buf.duration) throw new Error("empty");
-        const id = Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);
-        await saveClipBlob(USER_SAMPLE_PREFIX + id, new Blob([arrBuf], { type: f.type || "audio/wav" }));
-        const u = { id, name: cleanSampleName(f.name), dur: Math.round(buf.duration * 1000), size: f.size, added: Date.now() };
+        let buf;
+        try { buf = await decodeAudioOffline(arrBuf); }
+        catch(e){ throw new Error("The browser couldn't decode this file."); }
+        if (!buf || !buf.duration) throw new Error("The browser couldn't decode this file.");
+        id = Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);
+        try {
+          await saveClipBlob(USER_SAMPLE_PREFIX + id, new Blob([arrBuf], { type: sampleFileType(f) }));
+        } catch(e){
+          const msg = (e && (e.name === "QuotaExceededError" || /quota/i.test(String(e && e.message || e))))
+            ? "This device is out of storage space."
+            : "Couldn't save this sample on the device.";
+          throw new Error(msg);
+        }
+        const u = { id, name: cleanSampleName(f.name), dur: Math.round(buf.duration * 1000), size: f.size, added: Date.now(), format: sampleFileType(f) };
         userSamples.push(u);
-        userSampleBuffers.set(id, buf);
         added.push(u);
-      } catch(e){ failed.push(f.name || "a file"); }
+        // Keep startup memory light: drop the decode used only to validate the file.
+      } catch(e){
+        if (id){ try { await deleteClipBlob(USER_SAMPLE_PREFIX + id); } catch(err){} }
+        failed.push({ name: label, reason: (e && e.message) || "Couldn't read this file." });
+      }
     }
-    if (added.length){ persistUserSamples(); try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch(e){} }
+    if (added.length){
+      if (!persistUserSamples()){
+        for (const u of added){
+          userSamples = userSamples.filter(x => x.id !== u.id);
+          try { await deleteClipBlob(USER_SAMPLE_PREFIX + u.id); } catch(e){}
+        }
+        return { added: [], failed: failed.concat(added.map(u => ({ name: u.name, reason: "Couldn't save the sample list." }))) };
+      }
+      try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch(e){}
+    }
     return { added, failed };
   }
+  function sampleUseReport(id){
+    const e = "user:" + id, pads = [], loopsUsed = [];
+    if (customKitSounds && customKitSounds.includes(e)) pads.push("Custom kit");
+    try { savedKits.forEach(k => { if (k.sounds && k.sounds.includes(e)) pads.push(k.name); }); } catch(err){}
+    const scanLoops = (list, where) => {
+      (list || []).forEach(loop => {
+        (loop.tracks || []).forEach(t => {
+          if (t && (t.sampleId === id || t.clipId === USER_SAMPLE_PREFIX + id)) loopsUsed.push((where ? where + ": " : "") + (loop.name || "Loop"));
+        });
+      });
+    };
+    try { scanLoops(loops, ""); } catch(err){}
+    try {
+      const projects = JSON.parse(localStorage.getItem("web_instrument_projects_v1") || "[]") || [];
+      const currentId = (typeof currentProjectId !== "undefined") ? currentProjectId : null;
+      projects.forEach(p => {
+        if (currentId && p && p.id === currentId) return;
+        scanLoops(p.loops, p.name || "Saved song");
+      });
+    } catch(err){}
+    try {
+      Object.keys(kitHistory || {}).forEach(key => {
+        (kitHistory[key] || []).forEach(item => {
+          if (item && item.state && Array.isArray(item.state.sounds) && item.state.sounds.includes(e)) pads.push("kit history");
+        });
+      });
+    } catch(err){}
+    return { pads: Array.from(new Set(pads)), loops: Array.from(new Set(loopsUsed)) };
+  }
   function kitsUsingUserSample(id){
-    const e = "user:" + id, names = [];
-    if (customKitSounds && customKitSounds.includes(e)) names.push("Custom");
-    savedKits.forEach(k => { if (k.sounds.includes(e)) names.push(k.name); });
-    return names;
+    return sampleUseReport(id).pads;
+  }
+  function refreshUserSampleLabels(){
+    try { refreshCustomKit(); } catch(e){}
+    try { savedKits.forEach(registerSavedKit); } catch(e){}
+    try { renderAfterKitChange(); } catch(e){}
+    try { renderLoopList(); } catch(e){}
+    try { renderMixView(); } catch(e){}
+    try { if (typeof renderSamplesPanel === "function") renderSamplesPanel(); } catch(e){}
+  }
+  function renameUserSample(id, nextName){
+    const u = userSampleById(id);
+    if (!u) return false;
+    const clean = String(nextName || "").trim().slice(0, 40);
+    if (!clean) return false;
+    const old = u.name;
+    u.name = clean;
+    if (!persistUserSamples()){ u.name = old; return false; }
+    const touch = (list) => {
+      (list || []).forEach(loop => {
+        let hit = false;
+        (loop.tracks || []).forEach(t => {
+          if (t && (t.sampleId === id || t.clipId === USER_SAMPLE_PREFIX + id)){
+            t.sampleName = clean; hit = true;
+          }
+        });
+        if (hit && loop.name === old) loop.name = clean;
+      });
+    };
+    try { touch(loops); persistLoops(); } catch(e){}
+    try {
+      const projects = JSON.parse(localStorage.getItem("web_instrument_projects_v1") || "[]") || [];
+      projects.forEach(p => touch(p.loops));
+      localStorage.setItem("web_instrument_projects_v1", JSON.stringify(projects));
+    } catch(e){}
+    refreshUserSampleLabels();
+    return true;
   }
   async function removeUserSample(id){
+    stopUserSampleVoices();
     userSamples = userSamples.filter(u => u.id !== id);
     persistUserSamples();
     userSampleBuffers.delete(id);
+    audioBufferCache.delete(USER_SAMPLE_PREFIX + id);
     await deleteClipBlob(USER_SAMPLE_PREFIX + id);
+    refreshUserSampleLabels();
+  }
+  function userSampleIdsForKit(kitKey){
+    const ids = [];
+    try {
+      for (let i = 0; i < 12; i++){
+        const entry = padEntryFor(kitKey, i);
+        if (typeof entry === "string" && entry.indexOf("user:") === 0) ids.push(entry.slice(5));
+      }
+    } catch(e){}
+    return ids;
+  }
+  async function ensureLoopUserSamples(loop){
+    if (!loop || !loop.tracks) return;
+    const ids = new Set();
+    loop.tracks.forEach(t => {
+      if (t.sampleId) ids.add(t.sampleId);
+      const fromClip = sampleIdFromClipId(t.clipId);
+      if (fromClip) ids.add(fromClip);
+      if (t.instrument === "drums"){
+        userSampleIdsForKit(drumKitKey(t.preset != null ? t.preset : 0)).forEach(id => ids.add(id));
+      }
+    });
+    await Promise.all(Array.from(ids).map(id => loadUserSampleBuffer(id)));
+  }
+  async function ensureUserSamplesForExport(loopList){
+    const ids = new Set(userSamples.map(u => u.id));
+    // Decode only samples that a loop or kit in this export actually uses.
+    const needed = new Set();
+    (loopList || []).forEach(loop => {
+      (loop.tracks || []).forEach(t => {
+        if (t.sampleId) needed.add(t.sampleId);
+        const fromClip = sampleIdFromClipId(t.clipId);
+        if (fromClip) needed.add(fromClip);
+        if (t.instrument === "drums"){
+          userSampleIdsForKit(drumKitKey(t.preset != null ? t.preset : 0)).forEach(id => needed.add(id));
+        }
+      });
+    });
+    const loadIds = needed.size ? Array.from(needed) : [];
+    await Promise.all(loadIds.filter(id => ids.has(id) || userSampleById(id)).map(id => loadUserSampleBuffer(id)));
+  }
+  function audioTrackLabel(track){
+    const sid = track.sampleId || sampleIdFromClipId(track.clipId);
+    if (sid){
+      const u = userSampleById(sid);
+      const name = (u && u.name) || track.sampleName || "Sample";
+      return name + " · " + fmtTime(track.durationMs || 0);
+    }
+    return "🎤 Mic take · " + fmtTime(track.durationMs || 0);
+  }
+  async function createLoopFromUserSample(id){
+    const u = userSampleById(id);
+    if (!u) throw new Error("That sample is missing.");
+    const buf = await loadUserSampleBuffer(id);
+    if (!buf) throw new Error("Couldn't decode that sample.");
+    const durationMs = Math.max(1, Math.round(buf.duration * 1000));
+    const clipId = USER_SAMPLE_PREFIX + id;
+    audioBufferCache.set(clipId, buf);
+    const track = {
+      id: newTrackId(), type: "audio", muted: false,
+      clipId, sampleId: id, sampleName: u.name,
+      recordedBpm: currentBPM(), durationMs, startOffsetMs: 0
+    };
+    const loop = { id: "loop_" + Date.now() + "_" + Math.floor(Math.random()*1000), name: u.name, bpm: currentBPM(), duration: durationMs, tracks: [track] };
+    loops.push(loop);
+    persistLoops();
+    try { renderLoopList(); } catch(e){}
+    try { renderMixView(); } catch(e){}
+    return loop;
   }
   // A pad entry is a library sound key, "tone:<category>|<label>" (a long-press tone
   // swap), or "kit:<builtin>:<pad>" (a factory pad copied from a built-in kit).
@@ -3607,16 +3872,15 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       del.className = "assign-del"; del.textContent = "✕"; del.title = "Remove " + u.name; del.setAttribute("aria-label", "Remove " + u.name);
       del.addEventListener("click", (ev) => {
         ev.stopPropagation();
-        const used = kitsUsingUserSample(u.id);
-        if (used.length){
-          uploadNote = { text: '"' + u.name + '" is on a pad in ' + used.join(", ") + ". Put another sound on that pad first, then you can remove it.", cls: "err" };
-          openAssignMenu(slot, true); return;
-        }
-        askConfirm('Remove "' + u.name + '" from your sounds?', async () => {
+        const used = sampleUseReport(u.id);
+        const warn = (used.pads.length || used.loops.length)
+          ? ' "' + u.name + '" is used by ' + used.pads.concat(used.loops).join(", ") + "."
+          : "";
+        askConfirm("Are you sure you want to do this?" + warn + ' Delete "' + u.name + '" from your samples?', async () => {
           await removeUserSample(u.id);
           uploadNote = { text: 'Removed "' + u.name + '".', cls: "" };
           openAssignMenu(slot, true);
-        }, "Remove", "Cancel");
+        }, "Delete", "Cancel");
       });
       wrap.appendChild(b); wrap.appendChild(del);
       assignMenuList.appendChild(wrap);
@@ -3688,7 +3952,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       parts.push("✓ Added " + res.added.length + " sound" + (res.added.length === 1 ? "" : "s") + ": " + res.added.map(u => u.name).join(", ") + ".");
       parts.push('"' + first.name + '" is now on this pad.' + (res.added.length > 1 ? " Tap any of the others to use it instead, or hold another pad to give it one." : ""));
     }
-    if (res.failed.length) parts.push("Couldn't read " + res.failed.join(", ") + " — try a WAV or MP3 file.");
+    if (res.failed.length) parts.push("Couldn't add " + res.failed.map(f => (f && f.name) ? (f.name + (f.reason ? " (" + f.reason + ")" : "")) : f).join(", ") + ".");
     uploadNote = { text: parts.join(" "), cls: res.added.length ? "ok" : "err", fresh: res.added.map(u => u.id) };
     openAssignMenu(slot, true);
     if (res.added.length) showMicStatus("Added " + res.added.length + " sound" + (res.added.length === 1 ? "" : "s") + " to Your sounds.");
@@ -3742,6 +4006,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     confirmText.textContent = msg; confirmCb = cb;
     document.getElementById("confirmYes").textContent = yesLabel || "Delete";
     document.getElementById("confirmNo").textContent = noLabel || "Cancel";
+    confirmModal.style.zIndex = "10050";
     confirmModal.style.display = "flex";
   }
   document.getElementById("confirmYes").addEventListener("click", () => {
@@ -3815,6 +4080,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   const escBtn = document.getElementById("escBtn");
   const OVERLAYS = [
     { open: () => confirmModal.style.display === "flex", close: () => document.getElementById("confirmNo").click() },
+    { open: () => document.getElementById("samplesPanel").classList.contains("show"), close: () => closeSamplesPanel() },
     { open: () => assignMenu.style.display === "flex", close: () => closeAssignMenu() },
     { open: () => document.getElementById("toneMenuOverlay").classList.contains("show"), close: () => closeToneMenu() },
     { open: () => tunerOverlay.style.display === "flex", close: () => closeTuner() },
@@ -4435,10 +4701,28 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     delete storage[LIVE_EVENTS_KEY];
     const clips = [];
     let clipList = [];
-    try { clipList = await readAllClips(); } catch(e){ clipList = []; }
+    try { clipList = await readAllClips(); }
+    catch(e){ throw new Error("Couldn't read stored audio, so the backup was not made."); }
+    const clipMap = new Map(clipList.map(c => [String(c.id), c]));
+    for (const u of userSamples){
+      const c = clipMap.get(USER_SAMPLE_PREFIX + u.id);
+      if (!c || !c.blob) throw new Error('Sample "' + u.name + '" is missing its audio, so the backup was not made.');
+    }
     for (const c of clipList){
       if (!c.blob || String(c.id).indexOf(LIVE_PREFIX) === 0) continue;
-      clips.push({ id: c.id, type: c.blob.type || "", data: await blobToBase64(c.blob) });
+      let data;
+      try { data = await blobToBase64(c.blob); }
+      catch(e){
+        const sid = sampleIdFromClipId(c.id);
+        const u = sid && userSampleById(sid);
+        throw new Error((u ? ('Couldn\'t include sample "' + u.name + '" in the backup.') : "Couldn't include stored audio in the backup."));
+      }
+      if (!data){
+        const sid = sampleIdFromClipId(c.id);
+        const u = sid && userSampleById(sid);
+        throw new Error((u ? ('Couldn\'t include sample "' + u.name + '" in the backup.') : "Couldn't include stored audio in the backup."));
+      }
+      clips.push({ id: c.id, type: c.blob.type || "", data });
     }
     return { format: BACKUP_FORMAT, version: 1, createdAt: new Date().toISOString(), refA, storage, clips };
   }
@@ -4457,15 +4741,20 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       showMicStatus("Backup made: " + songs + " song" + (songs === 1 ? "" : "s") + ", " + nTakes + " mic take" + (nTakes === 1 ? "" : "s") + (nSamples ? ", " + nSamples + " of your sounds" : "") + ".");
     } catch(e){
       warnSaveFailed("the backup file", e);
+      try { showMicStatus((e && e.message) || "Backup failed."); } catch(err){}
     }
     btn.disabled = false; btn.textContent = label;
   }
   async function restoreBackup(data){
     // Audio first, so songs never point at missing takes. Existing clips are kept.
+    const restoredClipIds = new Set();
     for (const c of (data.clips || [])){
       if (!c || !c.id || typeof c.data !== "string") continue;
       await saveClipBlob(c.id, base64ToBlob(c.data, c.type));
       audioBufferCache.delete(c.id);
+      const sid = sampleIdFromClipId(c.id);
+      if (sid) userSampleBuffers.delete(sid);
+      restoredClipIds.add(String(c.id));
     }
     const st = data.storage || {};
     // Songs: merge, so songs saved on this device since the backup are kept.
@@ -4473,11 +4762,22 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     try { theirs = JSON.parse(st[PROJECTS_KEY] || "[]") || []; } catch(e){ theirs = []; }
     const byId = new Map(mine.map(p => [p.id, p]));
     theirs.forEach(p => { if (p && p.id) byId.set(p.id, p); });
+    // Keep samples already on this device, and add samples from the backup.
+    let backupSamples = [];
+    try { backupSamples = JSON.parse(st[USER_SAMPLES_KEY] || "[]") || []; } catch(e){ backupSamples = []; }
+    const sampleById = new Map(userSamples.map(u => [u.id, u]));
+    backupSamples.forEach(u => {
+      if (!u || !u.id || !u.name) return;
+      if (!restoredClipIds.has(USER_SAMPLE_PREFIX + u.id) && !sampleById.has(u.id)) return;
+      sampleById.set(u.id, u);
+    });
     Object.keys(st).forEach(k => {
-      if (!isAppStorageKey(k) || k === PROJECTS_KEY) return;
+      if (!isAppStorageKey(k) || k === PROJECTS_KEY || k === USER_SAMPLES_KEY) return;
       localStorage.setItem(k, st[k]);
     });
     localStorage.setItem(PROJECTS_KEY, JSON.stringify(Array.from(byId.values())));
+    localStorage.setItem(USER_SAMPLES_KEY, JSON.stringify(Array.from(sampleById.values())));
+    reloadUserSamplesFromStorage();
   }
   document.getElementById("backupBtn").addEventListener("click", makeBackup);
   const restoreInput = document.getElementById("restoreInput");
@@ -4881,7 +5181,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
 
   function trackLabel(track){
     if (track.type === "audio"){
-      return "🎤 Mic take · " + fmtTime(track.durationMs || 0);
+      return audioTrackLabel(track);
     }
     if (track.instrument === "drums"){
       return "Drums — " + drumPresetLabel(track.preset);
@@ -5878,10 +6178,12 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     if (state.mixGraph) teardownMixGraph(state.mixGraph);
     activeMixGraphs.delete(loopId);
     playbackState.delete(loopId);
+    try { stopUserSampleVoices(); } catch(e){}
   }
 
   function stopAllLoopPlayback(){
     Array.from(playbackState.keys()).forEach(stopLoopPlayback);
+    try { stopUserSampleVoices(); } catch(e){}
   }
 
   // ---------- Mic take merging (overdub two audio clips into one track) ----------
@@ -6002,7 +6304,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   // by ensureAllClipsLoaded before playback starts). playbackRate compensates
   // for any difference between the live tempo and the tempo it was recorded at.
   function fireAudioTrack(track, voices, trackDest, whenSeconds){
-    const buffer = audioBufferCache.get(track.clipId);
+    const buffer = audioBufferCache.get(track.clipId) || (track.sampleId && userSampleBuffers.get(track.sampleId)) || null;
     if (!buffer) return;
     const src = audioCtx.createBufferSource();
     src.buffer = buffer;
@@ -6099,7 +6401,12 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
 
   function exportTrackLabel(loop, track){
     if (track.type === "audio"){
-      const audioTracks = loop.tracks.filter(t => t.type === "audio");
+      const sid = track.sampleId || sampleIdFromClipId(track.clipId);
+      if (sid){
+        const u = userSampleById(sid);
+        return (u && u.name) || track.sampleName || "Sample";
+      }
+      const audioTracks = loop.tracks.filter(t => t.type === "audio" && !(t.sampleId || sampleIdFromClipId(t.clipId)));
       return audioTracks.length > 1 ? "Mic take " + (audioTracks.indexOf(track) + 1) : "Mic take";
     }
     const inst = INSTRUMENTS.find(i => i.id === track.instrument);
@@ -6170,6 +6477,12 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
 
   async function renderOffline(entries, totalSec, onProgress){
     try { await userSamplesReady; } catch(e){}
+    try {
+      const loopList = [];
+      (entries || []).forEach(entry => { if (entry && entry.loop) loopList.push(entry.loop); });
+      await ensureUserSamplesForExport(loopList);
+      await Promise.all(loopList.map(l => ensureAllClipsLoaded(l)));
+    } catch(e){}
     const renderLenSec = totalSec + EXPORT_TAIL_SEC;
     const off = new OfflineAudioContext(2, Math.ceil(renderLenSec * EXPORT_SR), EXPORT_SR);
     const saved = { audioCtx, masterGain, compressor, activeDest };
@@ -6763,7 +7076,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
         if (track.type === "audio"){
           const label = document.createElement("div");
           label.className = "track-audio-label";
-          label.textContent = "🎤 Mic take · " + fmtTime(track.durationMs || 0) + (track.mergeHistory && track.mergeHistory.length ? " · merged" : "");
+          label.textContent = audioTrackLabel(track) + (track.mergeHistory && track.mergeHistory.length ? " · merged" : "");
           row.appendChild(muteBtn); row.appendChild(makeSoloBtn(loop, track, "track-solo")); row.appendChild(label);
           if (track.mergeHistory && track.mergeHistory.length){
             const unmergeBtn = document.createElement("button");
@@ -8772,6 +9085,169 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     synthMapOn: synthMapOn, synthMapOff: synthMapOff, get spm(){ return spm; },
     get inst(){ return currentInstrument; }, get preset(){ return currentPresets[currentInstrument]; }, get playingCount(){ return playbackState.size; } };
 
+  // ---------- File → Samples library panel ----------
+  const samplesPanel = document.getElementById("samplesPanel");
+  const samplesListEl = document.getElementById("samplesList");
+  const samplesNoteEl = document.getElementById("samplesNote");
+  const samplesLibraryInput = document.getElementById("samplesLibraryInput");
+  let samplesNote = { text: "", cls: "" };
+  let samplesPadPickId = null;
+  let samplesRenameId = null;
+  function setSamplesNote(text, cls){
+    samplesNote = { text: text || "", cls: cls || "" };
+    if (samplesNoteEl){
+      samplesNoteEl.textContent = samplesNote.text;
+      samplesNoteEl.className = "samples-note" + (samplesNote.cls ? " " + samplesNote.cls : "");
+    }
+  }
+  function formatSampleMeta(u){
+    const bits = [];
+    if (u.format && /mpeg|mp3/.test(u.format)) bits.push("MP3");
+    else bits.push("WAV");
+    if (u.dur) bits.push(fmtTime(u.dur));
+    if (u.size) bits.push(u.size < 1024 * 1024 ? Math.max(1, Math.round(u.size / 1024)) + " KB" : (u.size / (1024 * 1024)).toFixed(1) + " MB");
+    return bits.join(" · ");
+  }
+  function closeSamplesPanel(){
+    stopUserSampleVoices();
+    samplesPadPickId = null;
+    samplesRenameId = null;
+    if (samplesPanel) samplesPanel.classList.remove("show");
+  }
+  function openSamplesPanel(){
+    if (!samplesPanel) return;
+    samplesPanel.classList.add("show");
+    renderSamplesPanel();
+  }
+  function visiblePadChoices(){
+    const key = drumKitKey(currentPresets.drums);
+    const layout = getPadLayout(key);
+    const pads = currentDrumPads();
+    return layout.map((a, slot) => {
+      const isBell = a === "bell";
+      const padIdx = isBell ? 9 : a;
+      const name = isBell ? "Ride Bell" : ((pads[padIdx] && pads[padIdx].name) || ("Pad " + (slot + 1)));
+      return { slot, name };
+    });
+  }
+  function renderSamplesPanel(){
+    if (!samplesListEl) return;
+    samplesListEl.innerHTML = "";
+    if (!userSamples.length){
+      samplesListEl.innerHTML = '<div class="samples-empty">No samples yet. Upload a WAV or MP3 file to start your library.</div>';
+      return;
+    }
+    userSamples.forEach(u => {
+      const card = document.createElement("div");
+      card.className = "sample-card" + (previewSampleId === u.id ? " playing" : "");
+      card.dataset.sampleId = u.id;
+      if (samplesRenameId === u.id){
+        const input = document.createElement("input");
+        input.type = "text"; input.value = u.name; input.maxLength = 40;
+        input.className = "sample-rename-input";
+        input.setAttribute("aria-label", "Sample name");
+        const save = document.createElement("button");
+        save.type = "button"; save.className = "btn primary"; save.textContent = "Save name";
+        const cancel = document.createElement("button");
+        cancel.type = "button"; cancel.className = "btn ghost"; cancel.textContent = "Cancel";
+        const row = document.createElement("div"); row.className = "sample-card-actions";
+        save.addEventListener("click", () => {
+          if (renameUserSample(u.id, input.value)) setSamplesNote('Renamed to "' + userSampleById(u.id).name + '".', "ok");
+          else setSamplesNote("Couldn't rename that sample.", "err");
+          samplesRenameId = null; renderSamplesPanel();
+        });
+        cancel.addEventListener("click", () => { samplesRenameId = null; renderSamplesPanel(); });
+        card.appendChild(input); row.appendChild(save); row.appendChild(cancel); card.appendChild(row);
+        samplesListEl.appendChild(card);
+        setTimeout(() => { try { input.focus(); input.select(); } catch(e){} }, 0);
+        return;
+      }
+      const nm = document.createElement("div"); nm.className = "sample-card-name"; nm.textContent = u.name;
+      const meta = document.createElement("div"); meta.className = "sample-card-meta"; meta.textContent = formatSampleMeta(u);
+      const actions = document.createElement("div"); actions.className = "sample-card-actions";
+      const previewBtn = document.createElement("button");
+      previewBtn.type = "button"; previewBtn.className = "btn ghost sample-preview";
+      previewBtn.textContent = previewSampleId === u.id ? "Stop" : "Preview";
+      previewBtn.addEventListener("click", async () => {
+        if (previewSampleId === u.id){ stopUserSampleVoices(); renderSamplesPanel(); return; }
+        try {
+          await previewUserSample(u.id);
+          setSamplesNote('Playing "' + u.name + '".', "ok");
+        } catch(e){ setSamplesNote((e && e.message) || "Couldn't play that sample.", "err"); }
+        renderSamplesPanel();
+      });
+      const padBtn = document.createElement("button");
+      padBtn.type = "button"; padBtn.className = "btn ghost sample-put-pad"; padBtn.textContent = "Put on pad";
+      padBtn.addEventListener("click", () => { samplesPadPickId = samplesPadPickId === u.id ? null : u.id; renderSamplesPanel(); });
+      const loopBtn = document.createElement("button");
+      loopBtn.type = "button"; loopBtn.className = "btn ghost sample-create-loop"; loopBtn.textContent = "Create loop";
+      loopBtn.addEventListener("click", async () => {
+        try {
+          const loop = await createLoopFromUserSample(u.id);
+          setSamplesNote('Created loop "' + loop.name + '". Tap Play when you want to hear it.', "ok");
+        } catch(e){ setSamplesNote((e && e.message) || "Couldn't create a loop from that sample.", "err"); }
+      });
+      const renameBtn = document.createElement("button");
+      renameBtn.type = "button"; renameBtn.className = "btn ghost sample-rename"; renameBtn.textContent = "Rename";
+      renameBtn.addEventListener("click", () => { samplesRenameId = u.id; samplesPadPickId = null; renderSamplesPanel(); });
+      const delBtn = document.createElement("button");
+      delBtn.type = "button"; delBtn.className = "btn ghost sample-delete"; delBtn.textContent = "Delete";
+      delBtn.addEventListener("click", () => {
+        const used = sampleUseReport(u.id);
+        const bits = used.pads.concat(used.loops);
+        const warn = bits.length ? ' "' + u.name + '" is used by ' + bits.join(", ") + "." : "";
+        askConfirm("Are you sure you want to do this?" + warn + ' Delete "' + u.name + '" from your samples?', async () => {
+          await removeUserSample(u.id);
+          setSamplesNote('Deleted "' + u.name + '".', "ok");
+          renderSamplesPanel();
+        }, "Delete", "Cancel");
+      });
+      actions.append(previewBtn, padBtn, loopBtn, renameBtn, delBtn);
+      card.append(nm, meta, actions);
+      if (samplesPadPickId === u.id){
+        const pick = document.createElement("div"); pick.className = "sample-pad-pick";
+        visiblePadChoices().forEach(p => {
+          const b = document.createElement("button");
+          b.type = "button"; b.textContent = (p.slot + 1) + " · " + p.name;
+          b.dataset.slot = String(p.slot);
+          b.addEventListener("click", () => {
+            ensureAudio();
+            loadUserSampleBuffer(u.id);
+            if (assignSoundToSlot(p.slot, "user:" + u.id)){
+              setSamplesNote('"' + u.name + '" is on pad ' + (p.slot + 1) + ".", "ok");
+              samplesPadPickId = null;
+              try { renderStageGrid(); } catch(e){}
+            } else {
+              setSamplesNote(assignNote || "Couldn't put that sample on a pad.", "err");
+            }
+            renderSamplesPanel();
+          });
+          pick.appendChild(b);
+        });
+        card.appendChild(pick);
+      }
+      samplesListEl.appendChild(card);
+    });
+  }
+  document.getElementById("samplesPanelBtn").addEventListener("click", openSamplesPanel);
+  document.getElementById("samplesCloseBtn").addEventListener("click", closeSamplesPanel);
+  document.getElementById("samplesStopBtn").addEventListener("click", () => { stopUserSampleVoices(); renderSamplesPanel(); });
+  document.getElementById("samplesUploadBtn").addEventListener("click", () => { samplesLibraryInput.value = ""; samplesLibraryInput.click(); });
+  samplesPanel.addEventListener("click", e => { if (e.target === samplesPanel) closeSamplesPanel(); });
+  samplesLibraryInput.addEventListener("change", async () => {
+    const files = Array.from(samplesLibraryInput.files || []);
+    samplesLibraryInput.value = "";
+    if (!files.length) return;
+    setSamplesNote("Adding " + files.length + " sample" + (files.length === 1 ? "" : "s") + "…");
+    let res = { added: [], failed: [] };
+    try { res = await addUserSampleFiles(files); } catch(e){ setSamplesNote("Couldn't add those files.", "err"); renderSamplesPanel(); return; }
+    const parts = [];
+    if (res.added.length) parts.push("Added " + res.added.map(u => u.name).join(", ") + ".");
+    if (res.failed.length) parts.push(res.failed.map(f => f.name + (f.reason ? " — " + f.reason : "")).join(" "));
+    setSamplesNote(parts.join(" "), res.added.length ? "ok" : "err");
+    renderSamplesPanel();
+  });
+
   // =====================================================================
   // ---------- Overhaul layout: loop column, docked grid, bottom row, File menu, meters ----------
   (function setupOverhaul(){
@@ -8802,9 +9278,9 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     function updatePresetLabel(){ const h = presetText(); if (presetBtn.innerHTML !== h) presetBtn.innerHTML = h; }
     presetBtn.addEventListener("click", () => { try { openKitDrawer(currentInstrument === "drums" ? "presets" : "instruments"); } catch(e){ toggleSettings(true); } });
 
-    // File menu: Save, Load, New, Import, Mixdown, History.
+    // File menu: Save, Load, New, Import, Samples, Mixdown, History.
     const fileMenu = mk("div", "ovFileMenu");
-    [["💾 Save", "saveOnlyBtn"], ["📂 Load", "loadOnlyBtn"], ["✨ New", "newProjectBtn"], ["📥 Import", "importAudioBtn"], ["🎚 Mixdown", "mixdownBtn"], ["🕘 History", "stageHistoryBtn"]].forEach(([label, id]) => {
+    [["💾 Save", "saveOnlyBtn"], ["📂 Load", "loadOnlyBtn"], ["✨ New", "newProjectBtn"], ["📥 Import", "importAudioBtn"], ["🎛 Samples", "samplesPanelBtn"], ["🎚 Mixdown", "mixdownBtn"], ["🕘 History", "stageHistoryBtn"]].forEach(([label, id]) => {
       const b = mk("button", null, label); b.type = "button"; b.dataset.target = id;
       b.addEventListener("click", () => { fileMenu.classList.remove("show"); const t = $(id); if (t) t.click(); });
       fileMenu.appendChild(b);
