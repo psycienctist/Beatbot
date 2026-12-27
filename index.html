@@ -529,7 +529,9 @@
   .stage-elapsed { font-size: 0.85rem; color: var(--sub); font-variant-numeric: tabular-nums; }
   .stage-spacer { flex: 1; }
   .stage-mini { width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--key-white-edge); background: var(--card); color: var(--ink); font-size: 1rem; cursor: pointer; }
-  #stageSwitcher { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 6px; padding: 4px 8px 8px; }
+  #stageSwitcher { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 0; padding: 4px 8px 8px; }
+  #patternMap { flex: 1 1 0; min-height: 0; position: relative; border: 1px solid var(--key-white-edge); border-radius: 10px; background: var(--card); overflow: hidden; }
+  #patternMap canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   .stage-row { flex: 1; display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
   .stage-kit { border: 1px solid var(--key-white-edge); border-radius: 10px; background: var(--card); color: var(--ink);
     font-size: 0.72rem; font-weight: 600; padding: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
@@ -570,6 +572,16 @@
   .assign-group:first-child { margin-top: 0; }
   .assign-sub { font-size: 0.72rem; color: var(--sub); text-align: center; margin: -4px 0 10px; line-height: 1.35; }
   .assign-sub.warn { color: #d33; }
+  .assign-upload { grid-column: 1 / -1; border: 2px dashed var(--accent); background: transparent; color: var(--accent); border-radius: 10px; padding: 12px 8px; font-size: 0.86rem; font-weight: 700; cursor: pointer; }
+  .assign-upload:disabled { opacity: 0.5; cursor: default; }
+  .assign-upload-note { grid-column: 1 / -1; font-size: 0.72rem; line-height: 1.35; text-align: center; color: var(--sub); margin: -2px 0 2px; }
+  .assign-upload-note.ok { color: #1a8a3a; font-weight: 600; }
+  .assign-upload-note.err { color: #d33; }
+  .assign-user { position: relative; display: flex; }
+  .assign-user .assign-opt { flex: 1; min-width: 0; padding-right: 26px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .assign-user .assign-opt.fresh:not(.active) { border-color: #1a8a3a; box-shadow: inset 0 0 0 1px #1a8a3a; }
+  .assign-del { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; border: 0; background: transparent; color: var(--sub); font-size: 0.8rem; cursor: pointer; border-radius: 6px; }
+  .assign-opt.active + .assign-del { color: #fff; }
   .assign-actions { position: sticky; bottom: -14px; background: var(--card); display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 0 14px; margin-top: 8px; }
   .assign-actions .btn { flex: 1 1 auto; font-size: 0.76rem; padding: 9px 8px; }
   .confirm-panel { text-align: center; font-size: 0.9rem; }
@@ -581,8 +593,25 @@
   .hist-item span { flex: 1; }
 
   /* ---------- Pitch bend bar + keys lock ---------- */
-  #bendBar { display: none; position: fixed; left: 6px; top: 6px; width: 34px; height: 170px; z-index: 440; touch-action: none;
-    -webkit-user-select: none; user-select: none; }
+  /* Bottom-left, under the tab column, on every tab. Its height shrinks on short screens so it never runs into the tabs. */
+  #bendBar { display: block; position: fixed; left: 8px; top: auto; bottom: calc(8px + env(safe-area-inset-bottom)); width: 34px;
+    height: clamp(80px, calc(100vh - 546px - env(safe-area-inset-bottom)), 170px);
+    height: clamp(80px, calc(100dvh - 546px - env(safe-area-inset-bottom)), 170px);
+    z-index: 455; touch-action: none; -webkit-user-select: none; user-select: none; transition: opacity 0.15s; }
+  /* Off (any tab but Synths, or no keyboard showing): grayed out, the thumb stays parked at centre and touches do nothing. */
+  #bendBar.bend-off { opacity: 0.35; filter: grayscale(1); cursor: default; }
+  #bendBar.bend-off #bendThumb { background: var(--sub); box-shadow: none; }
+  /* Drums tab: the same wheel opens the kit drawer. Tap the centre button (it lights up), then push it up (built-in kits) or down (your kits). */
+  #bendBar.kit-mode #bendThumb { height: 30px; border-radius: 15px; display: flex; align-items: center; justify-content: center; }
+  #bendBar.kit-mode #bendThumb::after { content: "tap"; white-space: pre; font-size: 7px; font-weight: 700; line-height: 8px; letter-spacing: -0.2px; color: #fff; text-align: center; }
+  #bendBar.kit-mode.kit-armed #bendThumb::after { content: "\25B2\A\25BC"; font-size: 8px; font-weight: 400; line-height: 9px; letter-spacing: 0; }
+  #bendBar.kit-mode.kit-armed #bendTrack { border-color: var(--accent); box-shadow: inset 0 0 6px var(--shadow), 0 0 0 2px var(--accent); }
+  #bendBar.kit-mode.kit-armed #bendThumb { transform: translateY(-50%) scale(0.92); }
+  #kitWheelLabel { position: fixed; left: 50px; bottom: calc(60px + env(safe-area-inset-bottom)); z-index: 2100; padding: 6px 12px; border-radius: 10px;
+    background: var(--accent); color: #fff; font-weight: 700; font-size: 15px; pointer-events: none; opacity: 0; transition: opacity 0.2s;
+    box-shadow: 0 2px 8px var(--shadow); white-space: pre-line; max-width: calc(100vw - 66px); box-sizing: border-box; }
+  #kitWheelLabel.show { opacity: 1; }
+  @media (max-height: 520px) { #kitWheelLabel { left: 94px; max-width: calc(100vw - 110px); } }
   #bendTrack { position: absolute; inset: 0; border-radius: 17px; background: var(--card); border: 1px solid var(--key-white-edge); box-shadow: inset 0 0 6px var(--shadow); }
   #bendTrack::before { content: ""; position: absolute; left: 6px; right: 6px; top: 50%; height: 2px; background: var(--key-white-edge); }
   #bendThumb { position: absolute; left: 2px; right: 2px; top: 50%; height: 26px; transform: translateY(-50%); border-radius: 13px; background: var(--accent); box-shadow: 0 2px 6px var(--shadow); }
@@ -679,9 +708,10 @@
   .tab-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
   #appShell { padding-left: 46px; }
   #padStage { padding-left: 46px; box-sizing: border-box; }
-  body:not(.tab-synths) #bendBar { display: none !important; }
   @media (max-height: 520px) {
-    #bendBar { height: 104px; }
+    /* Phone on its side: the tab column fills the left edge, so the wheel sits just right of it, still bottom-left. */
+    #bendBar { left: 52px; height: 104px; }
+    #padStage { padding-left: 92px; }
     #tabBar { top: 116px; }
     .tab-btn { height: 40px; }
     .tab-btn b { display: none; }
@@ -749,7 +779,8 @@
 </head>
 <body>
 
-<div id="bendBar" data-help="Pitch bend — drag up or down while you play. It springs back to centre when you let go."><div id="bendTrack"><div id="bendThumb"></div></div></div>
+<div id="bendBar" data-help="Bottom-left wheel. On Synths (keyboard showing) it's pitch bend — drag up or down while you play; it springs back to centre when you let go. On Drums it opens your kits, but only after a tap: tap the centre button once (it lights up and shows arrows), then push it up to open the built-in kits (Rock, Hip-Hop, Pop, Tribal, Aux Perc) left of Record, or down to open your custom kits there. Tap a kit to switch to it. Once you've pushed it and let go, it locks again. If you don't move it within 4 seconds, it locks again by itself. A customised built-in kit is saved to a free custom slot before switching away. Grayed out on Loops and Mix."><div id="bendTrack"><div id="bendThumb"></div></div></div>
+<div id="kitWheelLabel" aria-live="polite"></div>
 <button id="tuneBadge" title="Tuning reference for the whole app — tap to open the tuner">A = 440 Hz</button>
 <div id="tabBar">
   <button class="tab-btn" data-tab="loops" data-help="Loops tab — all your loops, plus Song, Mixdown, New, Import and Tuner."><span>🔁</span><b>Loops</b></button>
@@ -789,7 +820,7 @@
     </div>
     <div class="songs-list" id="songsList"></div>
     <div class="songs-backup-row">
-      <button class="btn ghost" id="backupBtn" data-help="Backup — saves one file with all your songs, loops, mic takes, kits and settings. Keep it somewhere safe (Files, iCloud, email).">⬇ Backup all</button>
+      <button class="btn ghost" id="backupBtn" data-help="Backup — saves one file with all your songs, loops, mic takes, kits, your uploaded sounds and settings. Keep it somewhere safe (Files, iCloud, email).">⬇ Backup all</button>
       <button class="btn ghost" id="restoreBtn" data-help="Restore — load a Backup file. Songs in the backup are added back; nothing on this device is deleted.">⬆ Restore</button>
       <input type="file" id="restoreInput" accept=".json,application/json" style="display:none;">
     </div>
@@ -977,10 +1008,10 @@
     <button class="stage-mini" id="stageKitViewBtn" data-help="Switch to the drawn drum-kit layout.">🥁</button>
     <button class="stage-mini" id="stageStudioBtn" data-help="Studio — instruments, loops, songs, mixdown, and the kit sound editor.">☰</button>
   </div>
-  <div id="stageSwitcher" data-help="Kit switcher. Top row: the five built-in kits. Bottom row: your five custom kits — tap an empty slot to save a copy of the current kit there. Switching never loses anything."></div>
+  <div id="stageSwitcher" data-help="Pattern map — shows the drum pattern you just played, one row per pad (cymbals on top, kick at the bottom), in sixteenth notes at the current tempo. While you record, it shows the take. When you play without recording, a new pattern starts after a pause of about two seconds."></div>
   <div id="stageGrid" data-help="Eight drum pads. Tap to play. Hold a pad for about a second to choose its sound — any drum from any kit. Changing a built-in kit saves your version as a custom kit, so the original stays as it is."></div>
 </div>
-<div id="assignMenu"><div class="assign-panel" id="assignPanel"><div class="assign-title" id="assignTitle">Choose a sound for this pad</div><div class="assign-sub" id="assignSub"></div><div id="assignMenuList"></div><div class="assign-actions"><button class="btn ghost" id="assignSaveKit" data-help="Save the kit as it is now as a new custom kit.">＋ Save as custom kit</button><button class="btn ghost" id="assignRenameKit">Rename</button><button class="btn ghost" id="assignDeleteKit">Delete kit</button><button class="btn primary" id="assignDone">Done</button></div></div></div>
+<input type="file" id="sampleUploadInput" accept="audio/*,.wav,.wave,.aif,.aiff,.mp3,.m4a,.caf,.flac,.ogg" multiple style="display:none;"><div id="assignMenu"><div class="assign-panel" id="assignPanel"><div class="assign-title" id="assignTitle">Choose a sound for this pad</div><div class="assign-sub" id="assignSub"></div><div id="assignMenuList"></div><div class="assign-actions"><button class="btn ghost" id="assignSaveKit" data-help="Save the kit as it is now as a new custom kit.">＋ Save as custom kit</button><button class="btn ghost" id="assignRenameKit">Rename</button><button class="btn ghost" id="assignDeleteKit">Delete kit</button><button class="btn primary" id="assignDone">Done</button></div></div></div>
 <div id="historyPanel">
   <div class="songs-panel-row"><strong id="historyTitle" style="flex:1;font-size:0.85rem;">History</strong><button class="btn ghost" id="historyClearBtn">Delete all</button><button class="btn ghost" id="historyCloseBtn">✕</button></div>
   <div id="historyList"></div>
@@ -1030,7 +1061,7 @@
     <div class="export-sub" id="exportSub"></div>
     <div class="export-row"><span>Format</span><div class="seg" id="exportFormatSeg"><button data-v="wav">WAV</button><button data-v="mp3">MP3</button></div></div>
     <div class="export-row" id="exportQualityRow"><span>MP3 quality</span><div class="seg" id="exportQualitySeg"><button data-v="192">192 kbps</button><button data-v="320">320 kbps</button></div></div>
-    <div class="export-row" id="exportSourceRow"><span>Loops</span><div class="seg" id="exportSourceSeg"><button data-v="all">All loops</button><button data-v="playing">Playing now</button></div></div>
+    <div class="export-row" id="exportSourceRow"><span>Loops</span><div class="seg" id="exportSourceSeg"><button data-v="song" id="exportSourceSong">Whole song</button><button data-v="all">This part</button><button data-v="playing">Playing now</button></div></div>
     <div class="export-row"><span id="exportRepeatsLabel">Repeats</span>
       <select id="exportRepeats"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option><option value="16">16×</option></select></div>
     <div class="export-row" id="exportStemsRow"><span>Stems</span>
@@ -2280,6 +2311,95 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   function persistCustomKitSounds(){
     try { localStorage.setItem("web_instrument_custom_kit_v1", JSON.stringify(customKitSounds)); } catch(e){}
   }
+  // ---------- Your own drum samples ----------
+  // Uploaded hits are kept as audio files in the same on-device store as mic takes
+  // (so Save -> Backup all carries them), and their names in localStorage.
+  // A pad that uses one stores "user:<id>" in its kit, like any other sound.
+  const USER_SAMPLES_KEY = "web_instrument_user_samples_v1";
+  const USER_SAMPLE_PREFIX = "usersample_";
+  let userSamples = [];
+  try { userSamples = JSON.parse(localStorage.getItem(USER_SAMPLES_KEY) || "[]") || []; } catch(e){ userSamples = []; }
+  userSamples = userSamples.filter(u => u && u.id && u.name);
+  function persistUserSamples(){
+    try { localStorage.setItem(USER_SAMPLES_KEY, JSON.stringify(userSamples)); return true; }
+    catch(e){ warnSaveFailed("your sample list", e); return false; }
+  }
+  function userSampleById(id){ return userSamples.find(u => u.id === id); }
+  const userSampleBuffers = new Map(); // id -> AudioBuffer
+  function decodeAudioOffline(arrBuf){
+    const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    const ctx = audioCtx || new OAC(1, 1, 44100);
+    return new Promise((res, rej) => {
+      const p = ctx.decodeAudioData(arrBuf.slice(0), res, rej);
+      if (p && p.then) p.then(res, rej);
+    });
+  }
+  async function loadUserSampleBuffer(id){
+    if (userSampleBuffers.has(id)) return userSampleBuffers.get(id);
+    try {
+      const blob = await loadClipBlob(USER_SAMPLE_PREFIX + id);
+      if (!blob) return null;
+      const buf = await decodeAudioOffline(await blob.arrayBuffer());
+      userSampleBuffers.set(id, buf);
+      return buf;
+    } catch(e){ return null; }
+  }
+  let userSamplesReady = Promise.resolve();
+  function loadAllUserSamples(){
+    userSamplesReady = Promise.all(userSamples.map(u => loadUserSampleBuffer(u.id))).catch(() => {});
+    return userSamplesReady;
+  }
+  function playUserSample(id){
+    const buf = userSampleBuffers.get(id);
+    if (!buf){ loadUserSampleBuffer(id); return; }
+    if (!audioCtx) return;
+    const src = audioCtx.createBufferSource(); src.buffer = buf;
+    const g = audioCtx.createGain(); g.gain.value = 0.9;
+    src.connect(g); g.connect(currentDest());
+    src.start(audioNow());
+  }
+  function userSamplePad(id){
+    const u = userSampleById(id);
+    return { name: u ? u.name : "Missing sample", user: id, build: () => playUserSample(id) };
+  }
+  function cleanSampleName(fileName){
+    let n = String(fileName || "Sample").replace(/\.[a-z0-9]{1,5}$/i, "").replace(/[_]+/g, " ").trim().slice(0, 28) || "Sample";
+    const names = userSamples.map(u => u.name);
+    if (!names.includes(n)) return n;
+    let i = 2; while (names.includes(n + " " + i)) i++;
+    return n + " " + i;
+  }
+  // Adds the chosen files; returns { added: [sample], failed: [fileName] }.
+  async function addUserSampleFiles(files){
+    const added = [], failed = [];
+    for (const f of files){
+      try {
+        const arrBuf = await f.arrayBuffer();
+        const buf = await decodeAudioOffline(arrBuf);
+        if (!buf || !buf.duration) throw new Error("empty");
+        const id = Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);
+        await saveClipBlob(USER_SAMPLE_PREFIX + id, new Blob([arrBuf], { type: f.type || "audio/wav" }));
+        const u = { id, name: cleanSampleName(f.name), dur: Math.round(buf.duration * 1000), size: f.size, added: Date.now() };
+        userSamples.push(u);
+        userSampleBuffers.set(id, buf);
+        added.push(u);
+      } catch(e){ failed.push(f.name || "a file"); }
+    }
+    if (added.length){ persistUserSamples(); try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch(e){} }
+    return { added, failed };
+  }
+  function kitsUsingUserSample(id){
+    const e = "user:" + id, names = [];
+    if (customKitSounds && customKitSounds.includes(e)) names.push("Custom");
+    savedKits.forEach(k => { if (k.sounds.includes(e)) names.push(k.name); });
+    return names;
+  }
+  async function removeUserSample(id){
+    userSamples = userSamples.filter(u => u.id !== id);
+    persistUserSamples();
+    userSampleBuffers.delete(id);
+    await deleteClipBlob(USER_SAMPLE_PREFIX + id);
+  }
   // A pad entry is a library sound key, "tone:<category>|<label>" (a long-press tone
   // swap), or "kit:<builtin>:<pad>" (a factory pad copied from a built-in kit).
   function resolvePadEntry(entry){
@@ -2293,6 +2413,8 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
         const parts = entry.split(":");
         const pad = FACTORY_KITS[parts[1]] && FACTORY_KITS[parts[1]][parseInt(parts[2], 10)];
         if (pad) return pad;
+      } else if (entry.indexOf("user:") === 0){
+        return userSamplePad(entry.slice(5));
       } else if (SOUND_LIBRARY[entry]){
         return { name: SOUND_LIBRARY[entry].label, build: SOUND_LIBRARY[entry].build };
       }
@@ -2305,6 +2427,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   }
   loadCustomKitSounds();
   refreshCustomKit();
+  loadAllUserSamples();
 
   // ---------- Saved kit library: unlimited named kits, each a selectable preset ----------
   const SAVED_KITS_KEY = "web_instrument_saved_kits_v1";
@@ -2419,6 +2542,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     renderPresetRow();
     updatePanelVisibility();
     try { renderStage(); } catch(e){}
+    try { renderKitDrawer(); } catch(e){}
   }
   function selectDrumKit(value){
     const prev = currentPresets.drums;
@@ -2553,6 +2677,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     if (currentBendSemi && voice && voice.setBend) voice.setBend(currentBendSemi);
     activeNoteMeta.set(id, {instrument: currentInstrument, preset: presetIdx});
     recordEvent({kind:"on", id, instrument: currentInstrument, preset: presetIdx, freq});
+    try { synthMapOn(id, 60 + semitone + octaveShift * 12); } catch(e){}
   }
   function noteOff(id){
     const v = activeVoices.get(id);
@@ -2561,6 +2686,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     const meta = activeNoteMeta.get(id) || {};
     activeNoteMeta.delete(id);
     recordEvent({kind:"off", id, instrument: meta.instrument, preset: meta.preset});
+    try { synthMapOff(id); } catch(e){}
   }
   function triggerDrum(padIdx, variant){
     ensureAudio();
@@ -2569,6 +2695,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     const ev = {kind:"hit", padIdx, preset: currentPresets.drums};
     if (variant) ev.variant = variant;
     recordEvent(ev);
+    try { patternMapHit(padIdx, variant); } catch(e){}
   }
 
   // ---------- Build instrument UI ----------
@@ -2729,8 +2856,9 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     setBendVisible(show);
   }
 
-  // Pitch bend bar (top-left): drag up/down to bend every sounding note, springs back on release.
-  let currentBendSemi = 0, bendAnim = null, bendPid = null;
+  // Pitch bend bar (bottom-left, shown on every tab): drag up/down to bend every sounding note, springs back on release.
+  // It only works on the Synths tab with the keyboard showing; everywhere else it's grayed out and won't move.
+  let currentBendSemi = 0, bendAnim = null, bendPid = null, bendKbShown = false;
   const bendBar = document.getElementById("bendBar");
   const bendThumb = document.getElementById("bendThumb");
   function setBendAll(semi){
@@ -2743,14 +2871,17 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     const f = (r.top + r.height / 2 - e.clientY) / ((r.height / 2) || 1);
     setBendAll(Math.max(-1, Math.min(1, f)) * PITCH_BEND_RANGE);
   }
+  function bendIsOn(){ return bendKbShown && document.body.classList.contains("tab-synths"); }
   bendBar.addEventListener("pointerdown", (e) => {
     e.preventDefault();
+    if (!bendIsOn()) return;
+    if (kwUnlocked) return;   // unlocked by a tap: this press opens the sound drawer instead of bending
     cancelAnimationFrame(bendAnim);
     bendPid = e.pointerId;
     try { bendBar.setPointerCapture(e.pointerId); } catch(err){}
     bendFromEvent(e);
   });
-  bendBar.addEventListener("pointermove", (e) => { if (e.pointerId === bendPid) bendFromEvent(e); });
+  bendBar.addEventListener("pointermove", (e) => { if (e.pointerId === bendPid && bendIsOn()) bendFromEvent(e); });
   function bendRelease(e){
     if (e.pointerId !== bendPid) return;
     bendPid = null;
@@ -2764,10 +2895,173 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   }
   bendBar.addEventListener("pointerup", bendRelease);
   bendBar.addEventListener("pointercancel", bendRelease);
-  function setBendVisible(show){
-    bendBar.style.display = show ? "block" : "none";
-    document.body.classList.toggle("bend-on", show);
+  function updateBendState(){
+    const on = bendIsOn();
+    const kitOn = kitWheelIsOn();
+    bendBar.classList.toggle("kit-mode", kitOn);
+    if (!kitOn){ try { kitWheelReset(); } catch(err){} }
+    bendBar.classList.toggle("bend-off", !on && !kitOn);
+    document.body.classList.toggle("bend-on", on);
+    if (!on){
+      // Switching away mid-bend: drop the drag and park the thumb at centre.
+      if (bendPid !== null){ try { bendBar.releasePointerCapture(bendPid); } catch(err){} bendPid = null; }
+      cancelAnimationFrame(bendAnim);
+      if (currentBendSemi !== 0) setBendAll(0);
+    }
   }
+  function setBendVisible(show){
+    bendKbShown = !!show;
+    updateBendState();
+  }
+
+  // ---------- Drums tab: the wheel opens the kit drawer ----------
+  // Safety first: the wheel is locked until you tap the centre button once (it says "tap").
+  // Tap the centre: the wheel unlocks (it lights up and shows arrows) and stays unlocked after you
+  // lift your finger. Then press the centre and push up: the built-in kits (Rock, Hip-Hop, Pop, Tribal,
+  // Aux Perc) open in the drawer left of Record. Push down: your custom kits open there instead.
+  // Tap a kit in the drawer to switch to it. Once you've pushed it and let go, it springs back and locks.
+  // If unlocked but not moved within KW_ARMED_MS, it locks again by itself.
+  // A plain hold, a drag without the tap first, or a touch off the centre does nothing.
+  // If you've customised a built-in kit (moved its drums or changed its sounds) and it isn't saved
+  // yet, switching away from it in the drawer saves your version as a new custom kit in a free slot first.
+  const kitWheelLabel = document.getElementById("kitWheelLabel");
+  const KW_TAP_MAX_MS = 350, KW_ARMED_MS = 4000;
+  let kwArmTimer = null, kwSwitched = false;
+  let kwPid = null, kwUnlocked = false, kwStartY = 0, kwDownAt = 0, kwMoved = false, kwLatched = 0, kwLastTapAt = 0, kwLabelTimer = null, kwAnim = null;
+  // Drums: the wheel opens the kit drawer. Synths (keyboard showing): it bends, and after a tap it opens the sound drawer.
+  function kitWheelIsOn(){ return document.body.classList.contains("tab-drums") || bendIsOn(); }
+  function kitWheelList(){
+    const list = [0, 1, 2, 3, 4];
+    kitSlots.forEach(id => { if (id && savedKitById(id)) list.push(id); });
+    return list;
+  }
+  function kitWheelName(v){
+    if (typeof v === "number") return PRESET_LABELS.drums[v] || "Kit";
+    const k = savedKitById(v); return k ? k.name : "Kit";
+  }
+  function kitWheelShowLabel(text, ms){
+    kitWheelLabel.textContent = text;
+    kitWheelLabel.classList.add("show");
+    clearTimeout(kwLabelTimer);
+    kwLabelTimer = setTimeout(() => kitWheelLabel.classList.remove("show"), ms || 1200);
+  }
+  // A built-in kit counts as customised when its pad layout or any pad's sound differs from factory.
+  function kitWheelIsCustomisedBuiltIn(preset){
+    if (typeof preset !== "number") return false;
+    const key = DRUM_KIT_KEYS[preset];
+    if (OVERRIDABLE_KITS.indexOf(key) === -1) return false;
+    const ov = kitPadOverrides && kitPadOverrides[key];
+    if (ov && Object.keys(ov).length) return true;
+    const l = padLayouts[key];
+    return Array.isArray(l) && l.length === 8 && JSON.stringify(l) !== JSON.stringify(defaultPadLayoutFor(key));
+  }
+  // Save an unsaved customised built-in kit into a free custom slot. Returns
+  // {saved: kit} | {already: kit} | {full: true} | null (nothing to save).
+  function kitWheelAutoSave(){
+    const preset = currentPresets.drums;
+    if (!kitWheelIsCustomisedBuiltIn(preset)) return null;
+    const key = DRUM_KIT_KEYS[preset];
+    const state = kitStateFor(key);
+    const same = savedKits.find(k => JSON.stringify(k.sounds) === JSON.stringify(state.sounds)
+      && JSON.stringify(getPadLayout(k.id)) === JSON.stringify(state.layout));
+    if (same) return { already: same };
+    const slot = kitSlots.indexOf(null);
+    if (slot < 0) return { full: true };
+    const kit = { id: "kit_" + Date.now() + "_" + Math.floor(Math.random()*1000),
+      name: uniqueKitName("My " + drumPresetLabel(preset)), sounds: state.sounds.slice() };
+    savedKits.push(kit);
+    persistSavedKits();
+    registerSavedKit(kit);
+    setPadLayout(kit.id, state.layout);
+    kitSlots[slot] = kit.id; persistSlots();
+    return { saved: kit };
+  }
+  function kitWheelStep(dir){
+    const before = currentPresets.drums;
+    const auto = kitWheelAutoSave();
+    const list = kitWheelList();
+    let i = list.indexOf(before);
+    if (i < 0) i = dir > 0 ? -1 : 0;
+    const next = list[(i + dir + list.length) % list.length];
+    selectDrumKit(next);
+    let text = (dir > 0 ? "\u25B2 " : "\u25BC ") + kitWheelName(next), ms = 1200;
+    if (auto && auto.saved){ text = 'Saved "' + auto.saved.name + '"\n' + text; ms = 2200; }
+    else if (auto && auto.full){ text = "Custom slots full, " + kitWheelName(before) + " kept as is\n" + text; ms = 2600; }
+    kitWheelShowLabel(text, ms);
+  }
+  function kitWheelThumb(f){ bendThumb.style.top = (50 - f * 50) + "%"; }
+  function kitWheelSpringBack(){
+    cancelAnimationFrame(kwAnim);
+    const cur = parseFloat(bendThumb.style.top || "50");
+    const from = isNaN(cur) ? 0 : (50 - cur) / 50, t0 = performance.now();
+    const step = (t) => { const k = Math.min(1, (t - t0) / 140); kitWheelThumb(from * (1 - k)); if (k < 1) kwAnim = requestAnimationFrame(step); };
+    kwAnim = requestAnimationFrame(step);
+  }
+  function kitWheelLock(){
+    kwUnlocked = false;
+    clearTimeout(kwArmTimer); kwArmTimer = null;
+    bendBar.classList.remove("kit-armed");
+  }
+  function kitWheelArm(){
+    kwUnlocked = true;
+    cancelAnimationFrame(kwAnim);
+    bendBar.classList.add("kit-armed");
+    clearTimeout(kwArmTimer); kwArmTimer = null;
+  }
+  // Unlocked with no finger down: lock again by itself if it isn't used soon.
+  function kitWheelArmTimeout(){
+    clearTimeout(kwArmTimer);
+    kwArmTimer = setTimeout(() => { kwArmTimer = null; if (kwPid === null) kitWheelLock(); }, KW_ARMED_MS);
+  }
+  function kitWheelReset(){
+    if (kwPid !== null){ try { bendBar.releasePointerCapture(kwPid); } catch(err){} kwPid = null; }
+    kitWheelLock();
+    kwLastTapAt = 0;
+    cancelAnimationFrame(kwAnim);
+    if (!bendIsOn() && currentBendSemi === 0) kitWheelThumb(0);
+  }
+  function kitWheelFrac(e){
+    const r = bendBar.getBoundingClientRect();
+    return Math.max(-1, Math.min(1, (r.top + r.height / 2 - e.clientY) / ((r.height / 2) || 1)));
+  }
+  bendBar.addEventListener("pointerdown", (e) => {
+    if (!kitWheelIsOn() || kwPid !== null) return;
+    e.preventDefault();
+    const r = bendBar.getBoundingClientRect();
+    const onCentre = Math.abs(e.clientY - (r.top + r.height / 2)) <= 22;
+    if (!onCentre) return;   // off the centre: nothing
+    const now = performance.now();
+    kwPid = e.pointerId; kwStartY = e.clientY; kwDownAt = now; kwMoved = false; kwLatched = 0; kwSwitched = false;
+    try { bendBar.setPointerCapture(e.pointerId); } catch(err){}
+    if (kwUnlocked) kitWheelArm();   // already unlocked by a tap: this press grabs the wheel
+    else kwUnlocked = false;         // locked: this press only counts as the unlocking tap
+  });
+  bendBar.addEventListener("pointermove", (e) => {
+    if (e.pointerId !== kwPid || !kitWheelIsOn()) return;
+    if (Math.abs(e.clientY - kwStartY) > 6) kwMoved = true;
+    if (!kwUnlocked) return;   // locked: the wheel doesn't move
+    const f = kitWheelFrac(e);
+    kitWheelThumb(f);
+    if (kwLatched === 0 && Math.abs(f) >= 0.4){ kwLatched = f > 0 ? 1 : -1; kwSwitched = true; openKitDrawer(document.body.classList.contains("tab-synths") ? (kwLatched > 0 ? "instruments" : "sounds") : (kwLatched > 0 ? "presets" : "custom")); }
+    else if (kwLatched !== 0 && Math.abs(f) <= 0.15) kwLatched = 0;   // back near centre: ready to click again
+  });
+  function kitWheelUp(e){
+    if (e.pointerId !== kwPid) return;
+    kwPid = null;
+    const now = performance.now();
+    if (kwUnlocked){
+      kitWheelSpringBack();
+      kwLastTapAt = 0;
+      if (kwSwitched) kitWheelLock();   // moved it and let go: locked again, needs a new tap
+      else kitWheelArmTimeout();        // not moved yet: stays unlocked for a few seconds
+      kwSwitched = false;
+      return;
+    }
+    // Locked press: a quick, still tap unlocks it; a hold or a drag does nothing.
+    if (e.type === "pointerup" && !kwMoved && now - kwDownAt <= KW_TAP_MAX_MS){ kitWheelArm(); kitWheelArmTimeout(); }
+  }
+  bendBar.addEventListener("pointerup", kitWheelUp);
+  bendBar.addEventListener("pointercancel", kitWheelUp);
 
   function bindPianoKey(el, semitone){
     const id = el.dataset.id;
@@ -2997,28 +3291,12 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   }
   function renderStage(){ if (stageActive()){ renderStageSwitcher(); renderStageGrid(); } }
 
+  // The kits used to sit here; they now open from the wheel, left of Record (see the kit drawer). This space is the pattern map.
   function renderStageSwitcher(){
-    stageSwitcher.innerHTML = "";
-    const row1 = document.createElement("div"); row1.className = "stage-row";
-    for (let i = 0; i < 5; i++){
-      const b = document.createElement("button");
-      b.className = "stage-kit" + (currentPresets.drums === i ? " active" : "");
-      b.textContent = PRESET_LABELS.drums[i];
-      b.addEventListener("click", () => selectDrumKit(i));
-      row1.appendChild(b);
+    if (!document.getElementById("patternMap")){
+      stageSwitcher.innerHTML = '<div id="patternMap"><canvas id="patternCanvas"></canvas></div>';
     }
-    const row2 = document.createElement("div"); row2.className = "stage-row";
-    for (let s = 0; s < 5; s++){
-      const kit = kitSlots[s] ? savedKitById(kitSlots[s]) : null;
-      const b = document.createElement("button");
-      b.className = "stage-kit" + (kit ? "" : " empty") + (kit && currentPresets.drums === kit.id ? " active" : "");
-      b.textContent = kit ? kit.name : "＋ Slot " + (s + 1);
-      b.title = kit ? "Your custom kit" : "Empty slot — tap to save a copy of the current kit here";
-      b.addEventListener("click", () => { if (kit) selectDrumKit(kit.id); else newKitFromCurrent(s); });
-      row2.appendChild(b);
-    }
-    stageSwitcher.appendChild(row1);
-    stageSwitcher.appendChild(row2);
+    try { renderPatternMap(); } catch(e){}
   }
 
   function sqClass(padIdx, isBell){
@@ -3156,6 +3434,51 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       b.addEventListener("click", onPick);
       assignMenuList.appendChild(b);
     };
+    // Your own sounds come first, with the Upload button right on top.
+    group("Your sounds");
+    const up = document.createElement("button");
+    up.className = "assign-upload"; up.id = "assignUploadBtn";
+    up.textContent = uploadBusy ? "Adding…" : "⬆ Upload your own sounds";
+    up.disabled = uploadBusy;
+    up.addEventListener("click", () => { sampleUploadInput.value = ""; sampleUploadInput.click(); });
+    assignMenuList.appendChild(up);
+    const note = document.createElement("div");
+    note.className = "assign-upload-note" + (uploadNote.cls ? " " + uploadNote.cls : "");
+    note.id = "assignUploadNote";
+    note.textContent = uploadNote.text || (userSamples.length
+      ? "Tap one of your sounds to put it on this pad. You can pick several files at once."
+      : "Pick WAV (or other audio) files from your phone. You can pick several at once; they're kept with your kits.");
+    assignMenuList.appendChild(note);
+    userSamples.forEach(u => {
+      const entry = "user:" + u.id;
+      const wrap = document.createElement("div"); wrap.className = "assign-user";
+      const b = document.createElement("button");
+      b.className = "assign-opt" + (curEntry === entry ? " active" : "") + (uploadNote.fresh && uploadNote.fresh.includes(u.id) ? " fresh" : "");
+      b.textContent = u.name; b.title = u.name;
+      b.addEventListener("click", () => {
+        ensureAudio(); playUserSample(u.id);
+        uploadNote = { text: "" };
+        if (assignSoundToSlot(slot, entry)) assignNote = assignNote || ('"' + u.name + '" is on this pad.');
+        openAssignMenu(slot, true);
+      });
+      const del = document.createElement("button");
+      del.className = "assign-del"; del.textContent = "✕"; del.title = "Remove " + u.name; del.setAttribute("aria-label", "Remove " + u.name);
+      del.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        const used = kitsUsingUserSample(u.id);
+        if (used.length){
+          uploadNote = { text: '"' + u.name + '" is on a pad in ' + used.join(", ") + ". Put another sound on that pad first, then you can remove it.", cls: "err" };
+          openAssignMenu(slot, true); return;
+        }
+        askConfirm('Remove "' + u.name + '" from your sounds?', async () => {
+          await removeUserSample(u.id);
+          uploadNote = { text: 'Removed "' + u.name + '".', cls: "" };
+          openAssignMenu(slot, true);
+        }, "Remove", "Cancel");
+      });
+      wrap.appendChild(b); wrap.appendChild(del);
+      assignMenuList.appendChild(wrap);
+    });
     group("This kit (" + kitName + ")");
     pads.forEach((p, i) => addOpt(p.name, i === cur, () => {
       const l = getPadLayout(key); l[slot] = i; setPadLayout(key, l);
@@ -3197,7 +3520,37 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     assignMenu.style.display = "flex";
     panel.scrollTop = scrollTop;
   }
-  function closeAssignMenu(){ assignMenu.style.display = "none"; assignSlot = -1; assignNote = ""; }
+  function closeAssignMenu(){ assignMenu.style.display = "none"; assignSlot = -1; assignNote = ""; uploadNote = { text: "" }; }
+  // Upload: pick one or many audio files; each becomes one of "Your sounds".
+  // The first one goes straight onto the pad you're holding, and plays.
+  let uploadNote = { text: "" }, uploadBusy = false;
+  const sampleUploadInput = document.getElementById("sampleUploadInput");
+  sampleUploadInput.addEventListener("change", async () => {
+    const files = Array.from(sampleUploadInput.files || []);
+    sampleUploadInput.value = "";
+    if (!files.length || assignSlot < 0) return;
+    const slot = assignSlot;
+    ensureAudio();
+    uploadBusy = true;
+    uploadNote = { text: "Adding " + files.length + " sound" + (files.length === 1 ? "" : "s") + "…" };
+    openAssignMenu(slot, true);
+    let res = { added: [], failed: files.map(f => f.name) };
+    try { res = await addUserSampleFiles(files); } catch(e){}
+    uploadBusy = false;
+    if (assignSlot !== slot) return;
+    const parts = [];
+    if (res.added.length){
+      const first = res.added[0];
+      playUserSample(first.id);
+      assignSoundToSlot(slot, "user:" + first.id);
+      parts.push("✓ Added " + res.added.length + " sound" + (res.added.length === 1 ? "" : "s") + ": " + res.added.map(u => u.name).join(", ") + ".");
+      parts.push('"' + first.name + '" is now on this pad.' + (res.added.length > 1 ? " Tap any of the others to use it instead, or hold another pad to give it one." : ""));
+    }
+    if (res.failed.length) parts.push("Couldn't read " + res.failed.join(", ") + " — try a WAV or MP3 file.");
+    uploadNote = { text: parts.join(" "), cls: res.added.length ? "ok" : "err", fresh: res.added.map(u => u.id) };
+    openAssignMenu(slot, true);
+    if (res.added.length) showMicStatus("Added " + res.added.length + " sound" + (res.added.length === 1 ? "" : "s") + " to Your sounds.");
+  });
   assignMenu.addEventListener("click", (e) => { if (e.target === assignMenu) closeAssignMenu(); });
   document.getElementById("assignDone").addEventListener("click", closeAssignMenu);
   document.getElementById("assignSaveKit").addEventListener("click", () => {
@@ -3742,11 +4095,12 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     const doNew = () => {
       stopAllLoopPlayback();
       loops = [];
+      sectionsReset();
       setCurrentProject(null);
       persistLoops();
       renderLoopList();
     };
-    if (loops.length > 0) askConfirm("Start a new project? Your current song is already saved in the Song list.", doNew, "Start new");
+    if (loops.length > 0 || sectionsHaveOtherLoops()) askConfirm("Start a new project? Your current song is already saved in the Song list.", doNew, "Start new");
     else doNew();
   });
 
@@ -3763,7 +4117,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   // Keeps the song library in step with the working session: every change
   // updates the current song, creating one automatically on first save.
   function autosaveProject(){
-    if (!loops.length) return;
+    if (!loops.length && !sectionsHaveOtherLoops()) return;
     const projects = loadProjects();
     const snapshot = JSON.parse(JSON.stringify(loops));
     let idx = currentProjectId ? projects.findIndex(p => p.id === currentProjectId) : -1;
@@ -3771,10 +4125,11 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       projects[idx].loops = snapshot;
       projects[idx].savedAt = Date.now();
       projects[idx].refA = refA;
+      attachSectionsToProject(projects[idx]);
     } else {
       const id = "song_" + Date.now() + "_" + Math.floor(Math.random()*1000);
       const stamp = new Date().toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-      projects.push({ id, name: "Session " + stamp, loops: snapshot, savedAt: Date.now(), refA });
+      projects.push(attachSectionsToProject({ id, name: "Session " + stamp, loops: snapshot, savedAt: Date.now(), refA }));
       setCurrentProject(id);
     }
     persistProjects(projects);
@@ -3836,6 +4191,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
         const doLoad = () => {
           stopAllLoopPlayback();
           loops = JSON.parse(JSON.stringify(p.loops));
+          sectionsFromProject(p);
           setCurrentProject(p.id);
           persistLoops();
           renderLoopList();
@@ -3865,7 +4221,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       });
       const exp = document.createElement("button");
       exp.textContent = "⬇"; exp.title = "Export this song as WAV or MP3";
-      exp.addEventListener("click", () => { songsPanel.style.display = "none"; openExportDialog({ kind: "song", songLoops: p.loops, songName: p.name }); });
+      exp.addEventListener("click", () => { songsPanel.style.display = "none"; openExportDialog({ kind: "song", songLoops: projectAllLoops(p), songArr: projectArrangement(p), songName: p.name }); });
       row.appendChild(name); row.appendChild(exp); row.appendChild(del);
       songsList.appendChild(row);
     });
@@ -3887,10 +4243,10 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     const existingIdx = currentProjectId ? projects.findIndex(p => p.id === currentProjectId) : -1;
     const snapshot = JSON.parse(JSON.stringify(loops));
     if (existingIdx >= 0){
-      projects[existingIdx] = { id: currentProjectId, name, loops: snapshot, savedAt: Date.now(), refA };
+      projects[existingIdx] = attachSectionsToProject({ id: currentProjectId, name, loops: snapshot, savedAt: Date.now(), refA });
     } else {
       setCurrentProject("song_" + Date.now() + "_" + Math.floor(Math.random()*1000));
-      projects.push({ id: currentProjectId, name, loops: snapshot, savedAt: Date.now(), refA });
+      projects.push(attachSectionsToProject({ id: currentProjectId, name, loops: snapshot, savedAt: Date.now(), refA }));
     }
     persistProjects(projects);
     renderSongsList();
@@ -3955,7 +4311,8 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       const name = "BeatBot-backup-" + d.getFullYear() + "-" + pad(d.getMonth()+1) + "-" + pad(d.getDate()) + "-" + pad(d.getHours()) + pad(d.getMinutes()) + ".json";
       await saveExportFile(blob, name);
       let songs = 0; try { songs = JSON.parse(data.storage[PROJECTS_KEY] || "[]").length; } catch(e){}
-      showMicStatus("Backup made: " + songs + " song" + (songs === 1 ? "" : "s") + ", " + data.clips.length + " mic take" + (data.clips.length === 1 ? "" : "s") + ".");
+      const nSamples = data.clips.filter(c => String(c.id).indexOf(USER_SAMPLE_PREFIX) === 0).length, nTakes = data.clips.length - nSamples;
+      showMicStatus("Backup made: " + songs + " song" + (songs === 1 ? "" : "s") + ", " + nTakes + " mic take" + (nTakes === 1 ? "" : "s") + (nSamples ? ", " + nSamples + " of your sounds" : "") + ".");
     } catch(e){
       warnSaveFailed("the backup file", e);
     }
@@ -3995,8 +4352,9 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     }
     let songs = 0; try { songs = JSON.parse(data.storage[PROJECTS_KEY] || "[]").length; } catch(e){}
     const when = data.createdAt ? new Date(data.createdAt).toLocaleString() : "an unknown date";
-    askConfirm("Restore the backup from " + when + "? It has " + songs + " song" + (songs === 1 ? "" : "s") + " and " + (data.clips || []).length +
-      " mic take" + ((data.clips || []).length === 1 ? "" : "s") + ". Its songs are added to your list and its loops and settings are loaded; nothing else on this device is deleted. The app will reload.",
+    const rSamples = (data.clips || []).filter(c => c && String(c.id).indexOf(USER_SAMPLE_PREFIX) === 0).length, rTakes = (data.clips || []).length - rSamples;
+    askConfirm("Restore the backup from " + when + "? It has " + songs + " song" + (songs === 1 ? "" : "s") + " and " + rTakes +
+      " mic take" + (rTakes === 1 ? "" : "s") + (rSamples ? " plus " + rSamples + " of your sounds" : "") + ". Its songs are added to your list and its loops and settings are loaded; nothing else on this device is deleted. The app will reload.",
       async () => {
         try {
           stopAllLoopPlayback();
@@ -4053,6 +4411,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   function applyTabClasses(t){
     TAB_NAMES.forEach(n => document.body.classList.toggle("tab-" + n, n === t));
     document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === t));
+    try { updateBendState(); } catch(e){}
   }
   function setTab(t, force){
     if (TAB_NAMES.indexOf(t) < 0) t = "drums";
@@ -4379,7 +4738,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   // instrument+preset active when it was played) into separate per-instrument
   // tracks. Handles both current recordings and older flat-event saves where
   // "off" events may be missing their instrument tag.
-  function groupRecordedEventsIntoTracks(events){
+  function groupRecordedEventsIntoTracks(events, endT){
     const groups = new Map();
     const order = [];
     const openNoteKey = new Map(); // id -> key, for the currently-open note with that id
@@ -4406,6 +4765,13 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
         openNoteKey.delete(ev.id);
       }
     });
+    // Keys still held when Stop was pressed end at Stop, so they don't ring on in the loop.
+    if (typeof endT === "number" && isFinite(endT)){
+      openNoteKey.forEach((key, id) => {
+        const g = groups.get(key);
+        if (g) g.events.push({kind:"off", id, t: Math.max(0, endT)});
+      });
+    }
     return order.map(k => {
       const g = groups.get(k);
       g.events.sort((a,b) => a.t - b.t);
@@ -4444,6 +4810,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   }
   function persistLoops(){
     let ok = true;
+    try { saveSectionsState(); } catch(e){ ok = false; warnSaveFailed("your song parts", e); }
     try { localStorage.setItem("web_instrument_loops_v1", JSON.stringify(loops)); }
     catch(e){ ok = false; warnSaveFailed("your loops", e); }
     try { autosaveProject(); } catch(e){ ok = false; warnSaveFailed("the current song", e); }
@@ -4477,6 +4844,11 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   }
   function updateUndoBtn(){ undoBtn.disabled = trash.length === 0; }
   function trashClipIds(e){
+    if (e.kind === "section"){
+      const out = [];
+      (e.section.loops || []).forEach(l => (l.tracks || []).forEach(t => { if (t.type === "audio" && t.clipId) out.push(t.clipId); }));
+      return out;
+    }
     if (e.kind === "song"){
       const out = [];
       ((e.project && e.project.loops) || []).forEach(l => (l.tracks || []).forEach(t => { if (t.type === "audio" && t.clipId) out.push(t.clipId); }));
@@ -4499,6 +4871,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     persistTrash(); updateUndoBtn();
     undoToastText.textContent = entry.kind === "loop" ? 'Deleted "' + entry.loop.name + '"'
       : entry.kind === "song" ? 'Deleted song "' + entry.project.name + '"'
+      : entry.kind === "section" ? 'Deleted part "' + entry.section.name + '"'
       : entry.kind === "kit" ? 'Deleted kit "' + entry.kit.name + '"'
       : entry.kind === "kitver" ? "Kit version deleted" : "Track removed";
     undoToast.style.display = "flex";
@@ -4510,6 +4883,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     if (!e) return;
     persistTrash(); updateUndoBtn();
     undoToast.style.display = "none";
+    if (e.kind === "section"){ restoreSectionFromTrash(e); return; }
     if (e.kind === "kit"){
       savedKits.push(e.kit); registerSavedKit(e.kit); persistSavedKits();
       if (e.slot >= 0 && kitSlots[e.slot] == null){ kitSlots[e.slot] = e.kit.id; persistSlots(); }
@@ -4843,7 +5217,8 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
         recBtnLabel.textContent = "Record";
         micModeActive = false;
       } else if (recordedEvents.length > 0){
-        const tracks = groupRecordedEventsIntoTracks(recordedEvents);
+        const lastT = recordedEvents.reduce((m, ev) => Math.max(m, ev.t || 0), 0);
+        const tracks = groupRecordedEventsIntoTracks(recordedEvents, Math.max(lastT, Math.min(duration, performance.now() - recordStartTime)));
         // The safety copy is removed only once the take is stored with the song.
         const saved = commitTake(tracks, duration, currentBPM(), recordOverdubTarget);
         stopLiveEvents(saved !== false);
@@ -5269,10 +5644,47 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
 
   const openMixerPanels = new Set(); // "loop:<id>" / "track:<id>" — survives re-renders
 
+  // Gives every note in a track a matching release, for playback and export.
+  // A note with no release of its own (still held when Stop was pressed) ends
+  // at the loop's end; a note whose release wrapped round to the start of the
+  // loop (held across the loop point in an overdub) ends there in the next
+  // pass. Each note gets its own voice key ("vk"), so a note can never be left
+  // sounding forever and pile up, pass after pass.
+  function playableNoteEvents(events, duration){
+    const evs = (events || []).slice().sort((a, b) => (a.t - b.t) || ((a.kind === "off" ? -1 : 0) - (b.kind === "off" ? -1 : 0)));
+    const out = [];
+    const open = new Map();     // id -> pending note
+    const orphanOffs = new Map(); // id -> [t, ...] releases with no note before them
+    let n = 0;
+    const close = (note, t) => { out.push({ kind: "off", id: note.on.id, vk: note.vk, t: Math.max(t, note.on.t + 10) }); };
+    evs.forEach(ev => {
+      if (ev.kind === "on"){
+        const prev = open.get(ev.id);
+        if (prev) close(prev, ev.t);
+        const note = { on: ev, vk: ev.id + "~" + (n++) };
+        open.set(ev.id, note);
+        out.push(Object.assign({}, ev, { vk: note.vk }));
+      } else if (ev.kind === "off"){
+        const note = open.get(ev.id);
+        if (note){ close(note, ev.t); open.delete(ev.id); }
+        else { if (!orphanOffs.has(ev.id)) orphanOffs.set(ev.id, []); orphanOffs.get(ev.id).push(ev.t); }
+      } else {
+        out.push(ev);
+      }
+    });
+    open.forEach((note, id) => {
+      const wrapped = (orphanOffs.get(id) || []).filter(t => t < note.on.t);
+      if (wrapped.length && duration > 0) close(note, Math.min(duration + wrapped[0], note.on.t + duration));
+      else close(note, Math.max(duration || 0, note.on.t + 10));
+    });
+    out.sort((a, b) => (a.t - b.t) || ((a.kind === "off" ? -1 : 0) - (b.kind === "off" ? -1 : 0)));
+    return out;
+  }
+
   function fireTrackEvent(track, ev, voices, trackDest, visual){
     const shouldFlash = visual !== false;
     if (ev.kind === "off"){
-      const key = track.id + "::" + ev.id;
+      const key = track.id + "::" + (ev.vk || ev.id);
       const voice = voices.get(key);
       if (voice && voice.release) voice.release();
       voices.delete(key);
@@ -5288,8 +5700,12 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
         else if (kit[ev.padIdx]) kit[ev.padIdx].build();
         if (shouldFlash && !renderMode) flashPad(ev.padIdx, ev.variant);
       } else if (ev.kind === "on"){
+        const key = track.id + "::" + (ev.vk || ev.id);
+        // A note still sounding under this key is let go first, never left droning.
+        const old = voices.get(key);
+        if (old && old.release){ try { old.release(); } catch(e){} }
         const voice = startVoice(track.instrument, ev.freq, track.preset || 0);
-        voices.set(track.id + "::" + ev.id, voice);
+        voices.set(key, voice);
         if (shouldFlash && !renderMode) flashKeyById(ev.id);
       }
     } finally {
@@ -5458,24 +5874,30 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     }
     const scale = loop.bpm / currentBPM();
     const cycleStartAt = performance.now();
-    const voices = new Map();
-    const timeouts = [];
+    // One voice map and one timer set for the whole time the loop plays, so a
+    // note that rings past the loop point is still let go on time, and Stop
+    // silences every note, whichever pass started it.
+    const voices = prevState.voices || new Map();
+    const timeouts = (prevState.timeouts instanceof Set) ? prevState.timeouts : new Set();
+    const cycle = (prevState.cycle || 0) + 1;
+    const later = (fn, delay) => { const h = setTimeout(() => { timeouts.delete(h); fn(); }, delay); timeouts.add(h); };
     loop.tracks.forEach(track => {
       if (track.muted) return;
       const trackBus = ensureTrackBus(mixGraph, track);
       if (track.type === "audio"){
         const delay = (track.startOffsetMs || 0) * scale;
-        timeouts.push(setTimeout(() => fireAudioTrack(track, voices, trackBus.input), delay));
+        later(() => fireAudioTrack(track, voices, trackBus.input), delay);
         return;
       }
-      track.events.forEach(ev => {
+      playableNoteEvents(track.events, loop.duration).forEach(ev => {
         const delay = ev.t * scale;
-        timeouts.push(setTimeout(() => fireTrackEvent(track, ev, voices, trackBus.input), delay));
+        const e2 = ev.vk ? Object.assign({}, ev, { vk: ev.vk + "@" + cycle }) : ev;
+        later(() => fireTrackEvent(track, e2, voices, trackBus.input), delay);
       });
     });
     const cycleDuration = Math.max(200, loop.duration * scale);
-    timeouts.push(setTimeout(() => scheduleLoopCycle(loop), cycleDuration));
-    playbackState.set(loop.id, {timeouts, voices, cycleStartAt, scale, mixGraph});
+    later(() => scheduleLoopCycle(loop), cycleDuration);
+    playbackState.set(loop.id, {timeouts, voices, cycleStartAt, scale, mixGraph, cycle});
   }
 
   async function playLoop(loop){
@@ -5542,28 +5964,37 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       const cycleSec = loopCycleSec(loop);
       const mixGraph = buildLoopMixGraph(loop);
       const tracks = loop.tracks.filter(t => entry.trackIds ? entry.trackIds.has(t.id) : !t.muted);
-      for (let c = 0; c * cycleSec < totalSec - 1e-6; c++){
-        const base = c * cycleSec;
+      // A song part plays its loops only inside its window [off, off + win); without one, the whole length.
+      const off = entry.offsetSec || 0;
+      const win = entry.windowSec != null ? entry.windowSec : totalSec;
+      const winEnd = Math.min(totalSec, off + win);
+      const entryVoices = [];
+      for (let c = 0; c * cycleSec < win - 1e-6; c++){
+        const base = off + c * cycleSec;
         const voices = new Map();
-        voiceMaps.push(voices);
+        voiceMaps.push(voices); entryVoices.push(voices);
         tracks.forEach(track => {
           const bus = ensureTrackBus(mixGraph, track);
           if (track.type === "audio"){
             if (!track.clipId) return;
             const t = base + (track.startOffsetMs || 0) * scale / 1000;
-            if (t < totalSec) items.push({ t, fn: () => fireAudioTrack(track, voices, bus.input) });
+            if (t < winEnd) items.push({ t, fn: () => fireAudioTrack(track, voices, bus.input) });
             return;
           }
-          (track.events || []).forEach(ev => {
+          playableNoteEvents(track.events, loop.duration).forEach(ev => {
             let t = base + ev.t * scale / 1000;
-            if (t >= totalSec){
+            if (t >= winEnd){
               if (ev.kind !== "off") return;        // only let held notes end
-              t = Math.min(t, renderLenSec - 0.02);
+              t = winEnd < totalSec ? winEnd - 0.002 : Math.min(t, renderLenSec - 0.02);
             }
             items.push({ t, fn: () => fireTrackEvent(track, ev, voices, bus.input) });
           });
         });
       }
+      // A part that ends before the song does: release what it left sounding (a mic take mid-clip) as the next part starts.
+      if (winEnd < totalSec - 1e-6) items.push({ t: Math.max(0, winEnd - 0.001), fn: () => {
+        entryVoices.forEach(m => { m.forEach(v => { try { if (v && v.release) v.release(); } catch(e){} }); m.clear(); });
+      }});
     });
     // Anything still sounding at the end (a note with no recorded release,
     // a mic take mid-clip) is released at the export length.
@@ -5580,6 +6011,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   }
 
   async function renderOffline(entries, totalSec, onProgress){
+    try { await userSamplesReady; } catch(e){}
     const renderLenSec = totalSec + EXPORT_TAIL_SEC;
     const off = new OfflineAudioContext(2, Math.ceil(renderLenSec * EXPORT_SR), EXPORT_SR);
     const saved = { audioCtx, masterGain, compressor, activeDest };
@@ -5768,8 +6200,17 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     return p ? p.name : "Beat bot song";
   }
 
+  // The song's arrangement (its parts in order) when the export follows it, else null.
+  function exportArrangement(){
+    if (!exportJob || exportJob.kind !== "song") return null;
+    if (exportJob.songLoops) return exportJob.songArr || null;
+    if (segVal(exportEls.sourceSeg) !== "song") return null;
+    return liveArrangement();
+  }
   function exportSongLoops(){
     if (!exportJob) return [];
+    const arr = exportArrangement();
+    if (arr) return arrangementLoops(arr);
     if (exportJob.songLoops) return exportJob.songLoops;
     if (segVal(exportEls.sourceSeg) === "playing") return loops.filter(l => exportJob.playingIds.includes(l.id));
     return loops;
@@ -5779,6 +6220,8 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     const reps = parseInt(exportEls.repeats.value, 10) || 1;
     if (!exportJob) return 0;
     if (exportJob.kind === "song"){
+      const arr = exportArrangement();
+      if (arr) return reps * arrangementLenSec(arr);
       const ls = exportSongLoops();
       return ls.length ? reps * Math.max(...ls.map(loopCycleSec)) : 0;
     }
@@ -5795,7 +6238,11 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     if (exportJob.kind === "song"){
       const ls = exportSongLoops();
       if (!ls.length){ ok = false; parts.push(segVal(exportEls.sourceSeg) === "playing" ? "Nothing is playing — pick All loops, or start some loops first." : "This song has no loops yet."); }
-      else parts.push(ls.length + " loop" + (ls.length === 1 ? "" : "s"));
+      else {
+        const arr = exportArrangement();
+        if (arr) parts.push("Song: " + arr.order.map(s => s.name).join(" → "));
+        parts.push(ls.length + " loop" + (ls.length === 1 ? "" : "s"));
+      }
     }
     if (ok){
       parts.push("Length " + fmtTime(sec * 1000) + (segVal(exportEls.formatSeg) && !exportEls.loopReady.checked ? " + release tail" : ""));
@@ -5822,8 +6269,11 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       exportEls.title.textContent = "Export song mixdown";
       exportEls.sub.textContent = job.songName || currentSongName();
       exportEls.sourceRow.style.display = job.songLoops ? "none" : "";
-      setSeg(exportEls.sourceSeg, exportJob.playingIds.length ? "playing" : "all");
-      exportEls.repeatsLabel.textContent = "Repeats (of longest loop)";
+      const hasSong = !job.songLoops && !!liveArrangement();
+      document.getElementById("exportSourceSong").style.display = hasSong ? "" : "none";
+      exportEls.sourceSeg.querySelector('[data-v="all"]').textContent = hasSong ? "This part" : "All loops";
+      setSeg(exportEls.sourceSeg, hasSong ? "song" : (exportJob.playingIds.length ? "playing" : "all"));
+      exportEls.repeatsLabel.textContent = (job.songLoops ? job.songArr : hasSong) ? "Repeats (of the whole song)" : "Repeats (of longest loop)";
       exportEls.stemsRow.style.display = "";
       exportEls.loopReady.checked = false;
     } else {
@@ -5890,10 +6340,20 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     } else {
       const songLoops = exportSongLoops();
       const songName = safeFileName(job.songName || currentSongName(), "song");
+      const arr = exportArrangement();
+      if (arr){
+        const reps = parseInt(exportEls.repeats.value, 10) || 1;
+        const all = arrangementEntries(arr, reps, null);
+        files.push({ name: songName + " - mixdown", entries: all });
+        if (stems === "loops") songLoops.forEach(l => files.push({ name: songName + " - " + safeFileName(l.name, "loop"), entries: arrangementEntries(arr, reps, l, null) }));
+        if (stems === "tracks") songLoops.forEach(l => l.tracks.filter(t => !t.muted).forEach(t =>
+          files.push({ name: songName + " - " + safeFileName(l.name, "loop") + " - " + safeFileName(exportTrackLabel(l, t), "track"), entries: arrangementEntries(arr, reps, l, new Set([t.id])) })));
+      } else {
       files.push({ name: songName + " - mixdown", entries: songLoops.map(l => ({ loop: l, trackIds: null })) });
       if (stems === "loops") songLoops.forEach(l => files.push({ name: songName + " - " + safeFileName(l.name, "loop"), entries: [{ loop: l, trackIds: null }] }));
       if (stems === "tracks") songLoops.forEach(l => l.tracks.filter(t => !t.muted).forEach(t =>
         files.push({ name: songName + " - " + safeFileName(l.name, "loop") + " - " + safeFileName(exportTrackLabel(l, t), "track"), entries: [{ loop: l, trackIds: new Set([t.id]) }] })));
+      }
     }
     // Make names unique
     const seen = new Map();
@@ -6212,6 +6672,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   const gridEditingNote = document.getElementById("gridEditingNote");
 
   let gridPlaying = false;
+  let gridCycleStart = 0;   // when the current Preview cycle started (for the playhead)
   let gridTimeouts = [];
   let gridVoices = new Map();
   let gridTargetLoopId = null;  // null = building a standalone "New Loop"
@@ -6401,6 +6862,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   function scheduleGridCycle(){
     if (!gridPlaying) return;
     ensureAudio();
+    gridCycleStart = performance.now();
     const dur = stepDurationMs();
     const isDrums = currentInstrument === "drums";
     if (isDrums){
@@ -7022,6 +7484,1092 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   topHistoryBtn.classList.add("top-history");
   topHistoryBtn.title = "Kit history";
   document.body.appendChild(topHistoryBtn);
+
+  // ---------- Top row, left to right: tuning badge, Time, (Grid in the middle), Tuner, History, ❓ ----------
+  const topRow2Style = document.createElement("style");
+  topRow2Style.textContent = `
+    #tuneBadge { left: 6px; right: auto; top: 8px; }
+    #elapsed.top-time { left: var(--time-left, 96px); top: 8px; }
+    #tunerBtn.top-tuner { position: fixed; top: 6px; right: 74px; z-index: 700; width: 30px; height: 30px; border-radius: 50%;
+      border: 1px solid var(--key-white-edge); background: var(--card); color: var(--ink); padding: 0; margin: 0;
+      font-size: 0.85rem; line-height: 1; cursor: pointer; box-shadow: 0 2px 8px var(--shadow);
+      display: flex; align-items: center; justify-content: center; }
+  `;
+  document.head.appendChild(topRow2Style);
+  colTunerBtn.className = "top-tuner";
+  colTunerBtn.innerHTML = "🎸";
+  colTunerBtn.title = "Tuner";
+  document.body.appendChild(colTunerBtn);
+  // Time sits just right of the tuning badge, whatever width the badge has (e.g. "A = 432 Hz").
+  const tuneBadgeEl = document.getElementById("tuneBadge");
+  const placeTime = () => {
+    const r = tuneBadgeEl.getBoundingClientRect();
+    if (r.width) document.documentElement.style.setProperty("--time-left", Math.round(r.right + 8) + "px");
+  };
+  new MutationObserver(placeTime).observe(tuneBadgeEl, { childList: true, characterData: true, subtree: true });
+  window.addEventListener("resize", placeTime);
+  placeTime();
+
+  // ---------- Bottom of the screen: Record bottom-right, and a sideways scroll bar across the whole bottom ----------
+  // The scroll bar is locked like the Drums wheel: tap its centre button once (it lights up), then press the
+  // centre and push left or right. Synths (keyboard showing): scrolls the keyboard while you hold it over.
+  // Mix (more than four channels): each push moves one set of four channels. Grayed out everywhere else.
+  // Let go after moving it: it springs back to centre and locks. Unlocked but not moved for 4 s: it locks.
+  const bottomStyle = document.createElement("style");
+  bottomStyle.textContent = `
+    :root { --hbar-h: 36px; --hbar-gap: 8px; --rec-size: 56px; }
+    /* Bottom row, one Record-button tall: the scroll bar on the left half, Play and Record in the right corner. */
+    #hBar { position: fixed; left: 8px; right: auto; width: calc(50vw - 12px); bottom: calc(var(--hbar-gap) + (var(--rec-size) - var(--hbar-h)) / 2 + env(safe-area-inset-bottom)); height: var(--hbar-h);
+      z-index: 455; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; transition: opacity 0.15s; }
+    #hTrack { position: absolute; inset: 0; border-radius: 18px; background: var(--card); border: 1px solid var(--key-white-edge); box-shadow: inset 0 0 6px var(--shadow); }
+    #hTrack::before { content: ""; position: absolute; top: 8px; bottom: 8px; left: 50%; width: 2px; margin-left: -1px; background: var(--key-white-edge); }
+    #hThumb { position: absolute; top: 3px; bottom: 3px; left: 50%; width: 64px; transform: translateX(-50%); border-radius: 15px; background: var(--accent);
+      box-shadow: 0 2px 6px var(--shadow); display: flex; align-items: center; justify-content: center; color: #fff; pointer-events: none; }
+    #hThumb::after { content: "tap"; font-size: 9px; font-weight: 700; letter-spacing: -0.2px; white-space: nowrap; }
+    #hBar.h-armed #hThumb::after { content: "\\25C0 \\25B6"; font-size: 10px; font-weight: 400; letter-spacing: 2px; }
+    #hBar.h-armed #hTrack { border-color: var(--accent); box-shadow: inset 0 0 6px var(--shadow), 0 0 0 2px var(--accent); }
+    #hBar.h-armed #hThumb { transform: translateX(-50%) scale(0.94); }
+    #hBar.h-off { opacity: 0.35; filter: grayscale(1); }
+    #hBar.h-off #hThumb { background: var(--sub); box-shadow: none; }
+    #hBarLabel { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--hbar-gap) + var(--rec-size) + 10px + env(safe-area-inset-bottom));
+      z-index: 2100; padding: 6px 12px; border-radius: 10px; background: var(--accent); color: #fff; font-weight: 700; font-size: 14px;
+      pointer-events: none; opacity: 0; transition: opacity 0.2s; box-shadow: 0 2px 8px var(--shadow); white-space: nowrap; }
+    #hBarLabel.show { opacity: 1; }
+    /* The wheel runs from just under the tab buttons down to the bottom row (--wheel-top is set from the tab column). */
+    #bendBar { top: var(--wheel-top, 480px); bottom: calc(var(--hbar-gap) + var(--rec-size) + 8px + env(safe-area-inset-bottom)); height: auto; }
+    #kitWheelLabel { bottom: calc(var(--hbar-gap) + var(--rec-size) + 14px + env(safe-area-inset-bottom)); }
+    /* Record: the bottom-right corner. Play sits just left of it. Both stay one round button wide, also while recording. */
+    #topTransport > #recBtn { position: fixed; right: 10px; left: auto; top: auto; bottom: calc(var(--hbar-gap) + env(safe-area-inset-bottom));
+      z-index: 470; height: var(--rec-size); width: var(--rec-size); min-width: var(--rec-size); flex: none; padding: 0; border-radius: 50%;
+      flex-direction: column; justify-content: center; align-items: center; gap: 2px; font-size: 0.66rem; line-height: 1; overflow: hidden; margin: 0;
+      background: var(--card); border: 1px solid var(--key-white-edge); box-shadow: 0 3px 10px var(--shadow); }
+    #topTransport > #recBtn .dot { width: 22px; height: 22px; }
+    #topTransport > #recBtn.recording { background: var(--danger); color: #fff; border-color: var(--danger); }
+    #topTransport > #recBtn.recording .dot { width: 10px; height: 10px; }
+    #playAllBtn.bottom-play { position: fixed; right: calc(var(--rec-size) + 18px); left: auto; top: auto; bottom: calc(var(--hbar-gap) + env(safe-area-inset-bottom));
+      z-index: 470; width: var(--rec-size); height: var(--rec-size); min-width: 0; margin: 0; padding: 0; border-radius: 50%; flex: none;
+      background: var(--card); color: var(--ink); border: 1px solid var(--key-white-edge); box-shadow: 0 3px 10px var(--shadow);
+      font-size: 0.62rem; font-weight: 700; line-height: 1.2; white-space: nowrap; cursor: pointer; }
+    /* Keep the screens clear of the bottom row. */
+    #appShell { padding-bottom: calc(var(--hbar-gap) + var(--rec-size) + 8px + env(safe-area-inset-bottom)); box-sizing: border-box; }
+    #padStage { padding-bottom: calc(var(--hbar-gap) + var(--rec-size) + 8px + env(safe-area-inset-bottom)); }
+    @media (max-height: 520px) {
+      /* Phone on its side: the bar starts right of the tab column; the wheel sits right of the column too. */
+      #hBar { left: 52px; width: calc(50vw - 56px); }
+    }
+  `;
+  document.head.appendChild(bottomStyle);
+  recBtn.setAttribute("data-help", recBtn.getAttribute("data-help").replace(/^Record/, "Record (bottom right)"));
+  // Play leaves the top row and sits left of Record in the bottom-right corner.
+  playAllBtn.classList.add("bottom-play");
+  playAllBtn.setAttribute("data-help", "Play (bottom right, next to Record) — starts all your loops together. Tap again to stop them all.");
+  document.body.appendChild(playAllBtn);
+  // The wheel's top follows the tab column: just under its last button (upright), level with its top (on its side).
+  const wheelLandMq = window.matchMedia("(max-height: 520px)");
+  function placeWheelTop(){
+    const tb = document.getElementById("tabBar");
+    if (!tb) return;
+    const r = tb.getBoundingClientRect();
+    const vh = window.innerHeight;
+    const bottomRow = 8 + 56 + 8;
+    let top = wheelLandMq.matches ? r.top : r.bottom + 8;
+    top = Math.min(top, vh - bottomRow - 80);   // never shorter than 80 px
+    document.documentElement.style.setProperty("--wheel-top", Math.max(0, Math.round(top)) + "px");
+  }
+  window.addEventListener("resize", placeWheelTop);
+  try { new ResizeObserver(placeWheelTop).observe(document.getElementById("tabBar")); } catch(e){}
+  setTimeout(placeWheelTop, 0);
+  placeWheelTop();
+
+  const hBar = document.createElement("div");
+  hBar.id = "hBar";
+  hBar.setAttribute("data-help", "Bottom scroll bar. Locked until you tap the centre button once; it lights up. Then press the centre and push left or right. On Synths it scrolls the keyboard for as long as you hold it over. On Mix it moves one set of four channels per push. Let go and it springs back and locks again. Grayed out on Drums and Loops.");
+  hBar.innerHTML = '<div id="hTrack"></div><div id="hThumb"></div>';
+  document.body.appendChild(hBar);
+  const hBarLabel = document.createElement("div");
+  hBarLabel.id = "hBarLabel";
+  hBarLabel.setAttribute("aria-live", "polite");
+  document.body.appendChild(hBarLabel);
+  const hThumb = document.getElementById("hThumb");
+
+  let hbPid = null, hbUnlocked = false, hbStartX = 0, hbDownAt = 0, hbMoved = false, hbLatched = 0, hbUsed = false,
+      hbLastTapAt = 0, hbArmTimer = null, hbAnim = null, hbScrollAnim = null, hbFrac = 0, hbLabelTimer = null;
+  function hBarMode(){
+    const b = document.body.classList;
+    if (b.contains("tab-synths") && b.contains("bend-on")) return "keys";
+    if (b.contains("tab-mix") && document.querySelector("#mixView .mix-bank")) return "mix";
+    return null;
+  }
+  function hBarShowLabel(text){
+    hBarLabel.textContent = text;
+    hBarLabel.classList.add("show");
+    clearTimeout(hbLabelTimer);
+    hbLabelTimer = setTimeout(() => hBarLabel.classList.remove("show"), 1200);
+  }
+  function hBarThumb(f){ hbFrac = f; hThumb.style.left = "calc(50% + " + (f * 50) + "% - " + (f * 32) + "px)"; }
+  function hBarSpringBack(){
+    cancelAnimationFrame(hbAnim);
+    const from = hbFrac, t0 = performance.now();
+    const step = (t) => { const k = Math.min(1, (t - t0) / 140); hBarThumb(from * (1 - k)); if (k < 1) hbAnim = requestAnimationFrame(step); };
+    hbAnim = requestAnimationFrame(step);
+  }
+  function hBarStopScroll(){ cancelAnimationFrame(hbScrollAnim); hbScrollAnim = null; }
+  function hBarScrollLoop(){
+    // Keyboard: the further you push, the faster it scrolls (up to about 1000 px a second).
+    if (hbPid === null || hBarMode() !== "keys"){ hbScrollAnim = null; return; }
+    const f = Math.abs(hbFrac) < 0.12 ? 0 : hbFrac;
+    if (f) pianoWrapEl.scrollLeft += Math.sign(f) * f * f * 18;
+    hbScrollAnim = requestAnimationFrame(hBarScrollLoop);
+  }
+  function hBarLock(){ hbUnlocked = false; clearTimeout(hbArmTimer); hbArmTimer = null; hBar.classList.remove("h-armed"); }
+  function hBarArm(){ hbUnlocked = true; cancelAnimationFrame(hbAnim); hBar.classList.add("h-armed"); clearTimeout(hbArmTimer); hbArmTimer = null; }
+  function hBarArmTimeout(){
+    clearTimeout(hbArmTimer);
+    hbArmTimer = setTimeout(() => { hbArmTimer = null; if (hbPid === null) hBarLock(); }, KW_ARMED_MS);
+  }
+  function hBarReset(){
+    if (hbPid !== null){ try { hBar.releasePointerCapture(hbPid); } catch(err){} hbPid = null; }
+    hBarStopScroll(); hBarLock(); hbLastTapAt = 0; cancelAnimationFrame(hbAnim); hBarThumb(0);
+  }
+  let hbLastMode;
+  function hBarSync(){
+    const m = hBarMode();
+    hBar.classList.toggle("h-off", !m);
+    if (m !== hbLastMode){ hbLastMode = m; hBarReset(); }
+  }
+  function hBarFrac(e){
+    const r = hBar.getBoundingClientRect();
+    const half = (r.width - 64) / 2 || 1;
+    return Math.max(-1, Math.min(1, (e.clientX - (r.left + r.width / 2)) / half));
+  }
+  hBar.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    if (!hBarMode() || hbPid !== null) return;
+    const r = hBar.getBoundingClientRect();
+    const onCentre = Math.abs(e.clientX - (r.left + r.width / 2)) <= 32;
+    if (!onCentre) return;   // off the centre: nothing
+    const now = performance.now();
+    hbPid = e.pointerId; hbStartX = e.clientX; hbDownAt = now; hbMoved = false; hbLatched = 0; hbUsed = false;
+    try { hBar.setPointerCapture(e.pointerId); } catch(err){}
+    if (hbUnlocked) hBarArm();   // already unlocked by a tap: this press grabs the bar
+    else hbUnlocked = false;     // locked: this press only counts as the unlocking tap
+  });
+  hBar.addEventListener("pointermove", (e) => {
+    if (e.pointerId !== hbPid) return;
+    if (Math.abs(e.clientX - hbStartX) > 6) hbMoved = true;
+    if (!hbUnlocked) return;   // locked: the bar doesn't move
+    const mode = hBarMode();
+    if (!mode) return;
+    const f = hBarFrac(e);
+    hBarThumb(f);
+    if (mode === "keys"){
+      if (Math.abs(f) >= 0.12) hbUsed = true;
+      if (!hbScrollAnim) hbScrollAnim = requestAnimationFrame(hBarScrollLoop);
+    } else if (mode === "mix"){
+      if (hbLatched === 0 && Math.abs(f) >= 0.4){
+        hbLatched = f > 0 ? 1 : -1; hbUsed = true;
+        mixBank += hbLatched; renderMixView();
+        const lab = document.querySelector("#mixView .mix-bank span");
+        if (lab) hBarShowLabel((hbLatched > 0 ? "\u25B6 " : "\u25C0 ") + lab.textContent);
+      } else if (hbLatched !== 0 && Math.abs(f) <= 0.15) hbLatched = 0;   // back near centre: ready to push again
+    }
+  });
+  function hBarUp(e){
+    if (e.pointerId !== hbPid) return;
+    hbPid = null;
+    hBarStopScroll();
+    const now = performance.now();
+    if (hbUnlocked){
+      hBarSpringBack(); hbLastTapAt = 0;
+      if (hbUsed) hBarLock(); else hBarArmTimeout();
+      hbUsed = false;
+      return;
+    }
+    // Locked press: a quick, still tap unlocks it; a hold or a drag does nothing.
+    if (e.type === "pointerup" && !hbMoved && now - hbDownAt <= KW_TAP_MAX_MS){ hBarArm(); hBarArmTimeout(); }
+  }
+  hBar.addEventListener("pointerup", hBarUp);
+  hBar.addEventListener("pointercancel", hBarUp);
+  new MutationObserver(hBarSync).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+  new MutationObserver(hBarSync).observe(document.getElementById("mixView"), { childList: true, subtree: true });
+  hBarSync();
+
+  // ---------- Drums: kit drawer, left of Record ----------
+  // Tap the wheel's centre, then push it up: the built-in kits open here. Push it down: your custom kits.
+  // Tap a kit to switch to it. The drawer stays open so you can try kits one after another;
+  // ✕ closes it, and it closes by itself when you leave Drums.
+  const kitDrawerStyle = document.createElement("style");
+  kitDrawerStyle.textContent = `
+    #kitDrawer { position: fixed; left: 8px; right: calc(var(--rec-size) * 2 + 26px); bottom: calc(var(--hbar-gap) + env(safe-area-inset-bottom));
+      height: var(--rec-size); z-index: 468; display: none; align-items: center; gap: 6px; padding: 0 4px 0 8px; box-sizing: border-box;
+      background: var(--card); border: 1px solid var(--accent); border-radius: 14px; box-shadow: 0 3px 10px var(--shadow);
+      touch-action: pan-x; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+    body.tab-drums #kitDrawer.open, body.tab-synths #kitDrawer.open { display: flex; animation: kdIn 0.16s ease-out; }
+    @keyframes kdIn { from { opacity: 0; transform: translateX(-12px); } to { opacity: 1; transform: none; } }
+    #kitDrawer .kd-head { flex: none; font-size: 9px; font-weight: 700; color: var(--accent); line-height: 11px; text-align: center; width: 34px; }
+    #kitDrawer .kd-list { flex: 1 1 auto; min-width: 0; display: flex; gap: 6px; overflow-x: auto; overflow-y: hidden; padding: 6px 0; scrollbar-width: none; }
+    #kitDrawer .kd-list::-webkit-scrollbar { display: none; }
+    #kitDrawer .kd-kit { flex: none; height: 38px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--key-white-edge); background: var(--bg);
+      color: var(--ink); font-size: 0.74rem; font-weight: 600; white-space: nowrap; cursor: pointer; max-width: 130px; overflow: hidden; text-overflow: ellipsis; }
+    #kitDrawer .kd-kit.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    #kitDrawer .kd-kit.empty { color: var(--sub); border-style: dashed; font-weight: 500; }
+    #kitDrawer .kd-x { flex: none; width: 28px; height: 28px; border-radius: 50%; border: none; background: transparent; color: var(--sub); font-size: 0.9rem; cursor: pointer; padding: 0; }
+    #kitWheelLabel { bottom: calc(var(--hbar-gap) + 14px + var(--rec-size) + env(safe-area-inset-bottom)); }
+    @media (max-height: 520px) { #kitDrawer { left: 52px; } }
+  `;
+  document.head.appendChild(kitDrawerStyle);
+  const kitDrawer = document.createElement("div");
+  kitDrawer.id = "kitDrawer";
+  kitDrawer.setAttribute("data-help", "Kit drawer. Tap the wheel's centre, then push it up for the built-in kits or down for your custom kits; they open here. Tap a kit to switch to it. An empty slot saves a copy of the kit you're on. ✕ closes the drawer.");
+  kitDrawer.innerHTML = '<div class="kd-head" id="kdHead"></div><div class="kd-list" id="kdList"></div><button class="kd-x" id="kdClose" aria-label="Close kits">✕</button>';
+  document.body.appendChild(kitDrawer);
+  const kdHead = document.getElementById("kdHead");
+  const kdList = document.getElementById("kdList");
+  let kitDrawerMode = null;
+  function kitDrawerPick(value){
+    const before = currentPresets.drums;
+    if (value === before) return;
+    const auto = kitWheelAutoSave();
+    selectDrumKit(value);
+    if (auto && auto.saved) kitWheelShowLabel('Saved "' + auto.saved.name + '" in your kits', 2200);
+    else if (auto && auto.full) kitWheelShowLabel("Custom slots full, " + kitWheelName(before) + " kept as is", 2600);
+    renderKitDrawer();
+  }
+  function renderKitDrawer(){
+    if (!kitDrawerMode) return;
+    const keep = kdList.scrollLeft;
+    kdHead.textContent = kitDrawerMode === "presets" ? "\u25B2\nKits" : kitDrawerMode === "custom" ? "\u25BC\nMy kits"
+      : kitDrawerMode === "instruments" ? "\u25B2\nSynths" : "\u25BC\nSounds";
+    kdHead.style.whiteSpace = "pre-line";
+    kdList.innerHTML = "";
+    const add = (label, cls, onPick, title) => {
+      const b = document.createElement("button");
+      b.className = "kd-kit" + (cls ? " " + cls : "");
+      b.textContent = label; if (title) b.title = title;
+      b.addEventListener("click", onPick);
+      kdList.appendChild(b);
+      return b;
+    };
+    if (kitDrawerMode === "instruments"){
+      INSTRUMENTS.filter(inst => inst.id !== "drums").forEach(inst =>
+        add(inst.label, currentInstrument === inst.id ? "active" : "", () => { if (currentInstrument !== inst.id) selectInstrument(inst.id); renderKitDrawer(); }));
+    } else if (kitDrawerMode === "sounds"){
+      const active = currentPresets[currentInstrument] || 0;
+      (PRESET_LABELS[currentInstrument] || []).forEach((label, i) =>
+        add(label, active === i ? "active" : "", () => {
+          currentPresets[currentInstrument] = i;
+          renderPresetRow(); updatePanelVisibility(); renderKitDrawer();
+          try { renderSynthMap(); } catch(e){}
+        }));
+    } else if (kitDrawerMode === "presets"){
+      for (let i = 0; i < 5; i++) add(PRESET_LABELS.drums[i], currentPresets.drums === i ? "active" : "", () => kitDrawerPick(i));
+    } else {
+      for (let sl = 0; sl < 5; sl++){
+        const kit = kitSlots[sl] ? savedKitById(kitSlots[sl]) : null;
+        if (kit) add(kit.name, currentPresets.drums === kit.id ? "active" : "", () => kitDrawerPick(kit.id), "Your custom kit");
+        else add("＋ Slot " + (sl + 1), "empty", () => { newKitFromCurrent(sl); renderKitDrawer(); }, "Empty slot — tap to save a copy of the current kit here");
+      }
+    }
+    kdList.scrollLeft = keep;
+    const act = kdList.querySelector(".kd-kit.active");
+    if (act && (act.offsetLeft < kdList.scrollLeft || act.offsetLeft + act.offsetWidth > kdList.scrollLeft + kdList.clientWidth)) kdList.scrollLeft = act.offsetLeft - 6;
+  }
+  function openKitDrawer(mode){
+    const was = kitDrawerMode;
+    kitDrawerMode = mode;
+    if (was !== mode) kdList.scrollLeft = 0;
+    kitDrawer.classList.add("open");
+    renderKitDrawer();
+  }
+  function closeKitDrawer(){ kitDrawerMode = null; kitDrawer.classList.remove("open"); }
+  document.getElementById("kdClose").addEventListener("click", closeKitDrawer);
+  kitDrawer.addEventListener("contextmenu", (e) => e.preventDefault());
+  // Keep the drawer in step when a kit changes some other way, and close it when you leave Drums.
+  new MutationObserver(() => {
+    if (!kitDrawerMode) return;
+    const drumMode = kitDrawerMode === "presets" || kitDrawerMode === "custom";
+    if (!document.body.classList.contains(drumMode ? "tab-drums" : "tab-synths")) closeKitDrawer();
+  })
+    .observe(document.body, { attributes: true, attributeFilter: ["class"] });
+
+  // ---------- Drums: pattern map above the pads ----------
+  // One row per pad (cymbals on top, kick at the bottom), one column per sixteenth note at the current tempo.
+  // While recording: the take, timed from the start of the take. Playing without recording: a new pattern
+  // starts after a pause of PM_GAP_MS. Up to four bars show; a longer pattern shows its last four bars.
+  const PM_GAP_MS = 2000, PM_MAX_BARS = 4, PM_ROW_SLOTS = [1, 3, 5, 7, 0, 2, 4, 6];
+  let pm = { mode: "free", t0: 0, last: 0, hits: [] };
+  let pmGeom = null;   // where the last drawing put its columns (the playhead uses it)
+  function patternMapHit(padIdx, variant){
+    const now = performance.now();
+    const key = variant === "bell" ? "bell" : padIdx;
+    if (isRecording){
+      if (pm.mode !== "take" || pm.t0 !== recordStartTime) pm = { mode: "take", t0: recordStartTime, last: now, hits: [] };
+    } else if (pm.mode !== "free" || !pm.hits.length || now - pm.last > PM_GAP_MS){
+      pm = { mode: "free", t0: now, last: now, hits: [] };
+    }
+    pm.last = now;
+    pm.hits.push({ t: Math.max(0, now - pm.t0), key });
+    renderPatternMap();
+  }
+  function renderPatternMap(){
+    const cv = document.getElementById("patternCanvas");
+    if (!cv || !stageActive()) return;
+    const box = cv.parentNode.getBoundingClientRect();
+    const W = Math.max(1, Math.round(box.width)), H = Math.max(1, Math.round(box.height));
+    const dpr = window.devicePixelRatio || 1;
+    if (cv.width !== W * dpr || cv.height !== H * dpr){ cv.width = W * dpr; cv.height = H * dpr; }
+    const g = cv.getContext("2d");
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, W, H);
+    const css = getComputedStyle(document.documentElement);
+    const col = (n, d) => (css.getPropertyValue(n) || "").trim() || d;
+    const ink = col("--ink", "#222"), sub = col("--sub", "#888"), edge = col("--key-white-edge", "#ccc"), accent = col("--accent", "#c0492f"), bg = col("--bg", "#f4efe6");
+    const layout = getPadLayout(drumKitKey(currentPresets.drums));
+    const pads = currentDrumPads();
+    const rows = PM_ROW_SLOTS.map(sl => {
+      const a = layout[sl];
+      return { key: a, name: a === "bell" ? "Ride Bell" : (pads[a] ? pads[a].name : "") };
+    });
+    const stepMs = 60000 / currentBPM() / 4;
+    const steps = pm.hits.map(h => ({ step: Math.round(h.t / stepMs), key: h.key }));
+    const maxStep = steps.reduce((m, s) => Math.max(m, s.step), 0);
+    const totalBars = Math.max(1, Math.ceil((maxStep + 1) / 16));
+    const bars = Math.min(PM_MAX_BARS, totalBars);
+    const firstBar = totalBars - bars;
+    const cols = bars * 16, firstStep = firstBar * 16;
+    const headH = 16, labelW = 64, padX = 6, padB = 4;
+    const gw = W - labelW - padX, gh = H - headH - padB;
+    const rh = gh / rows.length, cw = gw / cols;
+    pmGeom = { labelW, gw, headH, padB, cols, firstStep, stepMs };
+    // Header
+    g.font = "700 10px -apple-system, system-ui, sans-serif";
+    g.textBaseline = "middle";
+    g.fillStyle = sub;
+    const what = !pm.hits.length ? "Pattern — play the pads and it shows here"
+      : (pm.mode === "take" ? (isRecording ? "Recording" : "Last take") : "Just played") + " · " + fmtBpm(currentBPM()) + " BPM · "
+        + (totalBars > bars ? "bars " + (firstBar + 1) + "–" + totalBars : bars + (bars === 1 ? " bar" : " bars"));
+    g.fillText(what, 8, headH / 2 + 1);
+    // Rows
+    for (let r = 0; r < rows.length; r++){
+      const y = headH + r * rh;
+      if (r % 2 === 0){ g.fillStyle = bg; g.fillRect(labelW, y, gw, rh); }
+      g.fillStyle = ink; g.font = "600 " + Math.max(8, Math.min(10, rh * 0.55)) + "px -apple-system, system-ui, sans-serif";
+      let name = rows[r].name; while (name.length > 3 && g.measureText(name).width > labelW - 10) name = name.slice(0, -1);
+      if (name !== rows[r].name) name = name.slice(0, -1) + "…";
+      g.fillText(name, 8, y + rh / 2);
+    }
+    // Beat and bar lines
+    for (let c = 0; c <= cols; c++){
+      if (c % 4 !== 0) continue;
+      g.fillStyle = c % 16 === 0 ? sub : edge;
+      g.fillRect(Math.round(labelW + c * cw), headH, c % 16 === 0 ? 1.5 : 1, gh);
+    }
+    // Hits
+    g.fillStyle = accent;
+    steps.forEach(s => {
+      if (s.step < firstStep) return;
+      const r = rows.findIndex(x => x.key === s.key);
+      if (r < 0) return;
+      const c = s.step - firstStep;
+      const w = Math.max(2, cw - 2), h = Math.max(3, rh - 3);
+      const x = labelW + c * cw + (cw - w) / 2, y = headH + r * rh + (rh - h) / 2;
+      const rad = Math.min(3, w / 2, h / 2);
+      g.beginPath();
+      if (g.roundRect) g.roundRect(x, y, w, h, rad); else g.rect(x, y, w, h);
+      g.fill();
+    });
+  }
+  window.addEventListener("resize", () => { try { renderPatternMap(); } catch(e){} });
+  // Redraw when a take starts or stops (the header says Recording / Last take), and when the tempo moves.
+  new MutationObserver(() => { try { renderPatternMap(); } catch(e){} }).observe(recBtnLabel, { childList: true, characterData: true, subtree: true });
+  try { document.getElementById("tempoSlider").addEventListener("input", () => { try { renderPatternMap(); } catch(e){} }); } catch(e){}
+
+  try { renderPatternMap(); } catch(e){}
+
+  // ---------- Synths: the controls above the keys moved out; the pattern map sits there now ----------
+  // The instrument and sound choices open from the wheel (tap its centre, push up for instruments,
+  // down for that instrument's sounds), in the same drawer left of Record that Drums uses for kits.
+  // Octave, volume and Keys scroll moved into Settings (⚙).
+  var synthStyle = document.createElement("style");
+  synthStyle.textContent = `
+    #synthMapWrap { display: none; }
+    body.tab-synths #synthMapWrap { display: flex; flex-direction: column; gap: 4px; flex: none; height: max(170px, calc(100vh - 560px)); margin-bottom: 6px; }
+    #synthMap { flex: 1 1 0; min-height: 0; position: relative; border: 1px solid var(--key-white-edge); border-radius: 10px; background: var(--card); overflow: hidden; }
+    #synthMap canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+    body.tab-synths .zone-sound-controls { display: none !important; }
+    body.tab-synths #hintText { display: none; }
+    #movedControls { border-top: 1px solid var(--key-white-edge); margin-top: 10px; padding-top: 10px; }
+    #movedControls .controls-row { margin-bottom: 0; gap: 10px; }
+    #movedControls .sb-note { font-size: 0.68rem; color: var(--sub); text-align: center; margin-bottom: 6px; }
+    #secBar { flex: none; display: flex; flex-direction: column; gap: 3px; margin-bottom: 4px; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+    #secBar .sb-row { display: flex; align-items: center; gap: 5px; min-width: 0; }
+    #secBar .sb-lbl { flex: none; width: 34px; font-size: 9px; font-weight: 700; color: var(--sub); text-transform: uppercase; letter-spacing: 0.3px; }
+    #secBar .sb-chips { flex: 1 1 auto; min-width: 0; display: flex; gap: 5px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; align-items: center; touch-action: pan-x; }
+    #secBar .sb-chips::-webkit-scrollbar { display: none; }
+    #secBar .sb-chip { flex: none; height: 28px; padding: 0 10px; border-radius: 9px; border: 1.5px solid var(--key-white-edge); background: var(--card); color: var(--ink);
+      font-size: 0.72rem; font-weight: 600; white-space: nowrap; cursor: pointer; display: flex; align-items: center; gap: 4px; max-width: 140px; overflow: hidden; }
+    #secBar .sb-chip small { font-weight: 500; color: var(--sub); font-size: 0.62rem; }
+    #secBar .sb-chip.cur { color: #fff; }
+    #secBar .sb-chip.cur small { color: rgba(255,255,255,0.85); }
+    #secBar .sb-chip.add { border-style: dashed; color: var(--sub); font-weight: 500; }
+    #secBar .sb-block { height: 24px; padding: 0 8px; font-size: 0.66rem; border-radius: 7px; }
+    #secBar .sb-block.now { box-shadow: 0 0 0 2px var(--accent); }
+    #secBar .sb-arrow { flex: none; color: var(--sub); font-size: 0.6rem; }
+    #secBar .sb-empty { font-size: 0.66rem; color: var(--sub); white-space: nowrap; }
+    #secBar .sb-play { flex: none; height: 26px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--accent); background: var(--accent); color: #fff; font-size: 0.7rem; font-weight: 700; cursor: pointer; }
+    #secBar .sb-play:disabled { opacity: 0.4; }
+    body.tab-loops #secBar { padding: 6px 4px 2px; }
+    @media (orientation: landscape) and (max-height: 500px) { body.tab-drums #secBar { display: none; } }
+    #secMenu { position: fixed; inset: 0; z-index: 620; display: none; background: rgba(0,0,0,0.28); align-items: flex-end; justify-content: center; }
+    #secMenu.show { display: flex; }
+    #secMenu .sm-box { width: min(420px, calc(100vw - 16px)); margin-bottom: calc(10px + env(safe-area-inset-bottom)); background: var(--card); border-radius: 14px; padding: 10px; box-shadow: 0 8px 24px var(--shadow); box-sizing: border-box; }
+    #secMenu .sm-title { font-size: 0.78rem; font-weight: 700; color: var(--ink); text-align: center; padding: 4px 0 8px; }
+    #secMenu .sm-btn { display: block; width: 100%; min-height: 42px; margin: 0 0 6px; border-radius: 10px; border: 1px solid var(--key-white-edge); background: var(--bg); color: var(--ink); font-size: 0.86rem; font-weight: 600; cursor: pointer; }
+    #secMenu .sm-btn.danger { color: #b3261e; }
+    #secMenu .sm-btn.cancel { background: transparent; border: none; color: var(--sub); margin-bottom: 0; }
+  `;
+  document.head.appendChild(synthStyle);
+
+  var synthMapWrap = document.createElement("div");
+  synthMapWrap.id = "synthMapWrap";
+  synthMapWrap.innerHTML = '<div id="synthMap" data-help="Pattern map — the notes you just played, one row per note, one column per sixteenth note at the current tempo. While you record, it shows the take."><canvas id="synthCanvas"></canvas></div>';
+  zoneCenterEl().insertBefore(synthMapWrap, zoneCenterEl().firstChild);
+  function zoneCenterEl(){ return document.getElementById("zoneCenter"); }
+  // Octave / Vol / Keys scroll now live in Settings.
+  (function moveControls(){
+    var row = document.querySelector("#zoneSoundControls .controls-row");
+    var panel = document.getElementById("transportPanel");
+    if (!row || !panel) return;
+    var box = document.createElement("div");
+    box.id = "movedControls";
+    box.innerHTML = '<div class="sb-note">Keyboard</div>';
+    box.appendChild(row);
+    panel.appendChild(box);
+  })();
+
+  // Synth pattern map: what you just played (or the take while recording), up to four bars.
+  var spm = { mode: "free", t0: 0, last: 0, notes: [] };
+  var smGeom = null;
+  var spmAnim = null;
+  function synthMapOn(id, midi){
+    var now = performance.now();
+    var held = spm.notes.some(function(n){ return n.end == null; });
+    if (isRecording){
+      if (spm.mode !== "take" || spm.t0 !== recordStartTime) spm = { mode: "take", t0: recordStartTime, last: now, notes: [] };
+    } else if (spm.mode !== "free" || !spm.notes.length || (!held && now - spm.last > PM_GAP_MS)){
+      spm = { mode: "free", t0: now, last: now, notes: [] };
+    }
+    spm.last = now;
+    spm.notes.push({ id: id, midi: midi, t: Math.max(0, now - spm.t0), end: null });
+    renderSynthMap();
+    if (!spmAnim) spmAnim = requestAnimationFrame(synthMapTick);
+  }
+  function synthMapOff(id){
+    var now = performance.now();
+    for (var i = spm.notes.length - 1; i >= 0; i--){
+      if (spm.notes[i].id === id && spm.notes[i].end == null){ spm.notes[i].end = Math.max(spm.notes[i].t + 1, now - spm.t0); break; }
+    }
+    spm.last = now;
+    renderSynthMap();
+  }
+  function synthMapTick(){
+    spmAnim = null;
+    if (!spm.notes.some(function(n){ return n.end == null; })) return;
+    renderSynthMap();
+    spmAnim = requestAnimationFrame(synthMapTick);
+  }
+  function renderSynthMap(){
+    var cv = document.getElementById("synthCanvas");
+    if (!cv || !document.body.classList.contains("tab-synths")) return;
+    var box = cv.parentNode.getBoundingClientRect();
+    var W = Math.max(1, Math.round(box.width)), H = Math.max(1, Math.round(box.height));
+    if (W < 4 || H < 4) return;
+    var dpr = window.devicePixelRatio || 1;
+    if (cv.width !== W * dpr || cv.height !== H * dpr){ cv.width = W * dpr; cv.height = H * dpr; }
+    var g = cv.getContext("2d");
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, W, H);
+    var css = getComputedStyle(document.documentElement);
+    var col = function(n, d){ return (css.getPropertyValue(n) || "").trim() || d; };
+    var ink = col("--ink", "#222"), sub = col("--sub", "#888"), edge = col("--key-white-edge", "#ccc"), accent = col("--accent", "#c0492f"), bg = col("--bg", "#f4efe6");
+    var now = performance.now() - spm.t0;
+    var notes = spm.notes;
+    var lo, hi;
+    if (notes.length){
+      lo = Math.min.apply(null, notes.map(function(n){ return n.midi; }));
+      hi = Math.max.apply(null, notes.map(function(n){ return n.midi; }));
+    } else { lo = 60 + octaveShift * 12; hi = lo + 11; }
+    while (hi - lo < 11){ if ((hi - lo) % 2) lo--; else hi++; }
+    var rows = hi - lo + 1;
+    var stepMs = 60000 / currentBPM() / 4;
+    var maxStep = notes.reduce(function(m, n){ return Math.max(m, Math.floor(((n.end != null ? n.end : now) - 1) / stepMs), Math.round(n.t / stepMs)); }, 0);
+    var totalBars = Math.max(1, Math.ceil((maxStep + 1) / 16));
+    var bars = Math.min(PM_MAX_BARS, totalBars);
+    var firstBar = totalBars - bars;
+    var cols = bars * 16, firstStep = firstBar * 16;
+    var headH = 16, labelW = 40, padX = 6, padB = 4;
+    var gw = W - labelW - padX, gh = H - headH - padB;
+    var rh = gh / rows, cw = gw / cols;
+    smGeom = { labelW: labelW, gw: gw, headH: headH, padB: padB, cols: cols, firstStep: firstStep, stepMs: stepMs };
+    g.font = "700 10px -apple-system, system-ui, sans-serif";
+    g.textBaseline = "middle";
+    g.fillStyle = sub;
+    var inst = INSTRUMENTS.find(function(i){ return i.id === currentInstrument; });
+    var pl = PRESET_LABELS[currentInstrument] || [];
+    var pi = currentPresets[currentInstrument] || 0;
+    var sound = (inst ? inst.label : "") + (typeof pi === "number" && pl[pi] ? " · " + pl[pi] : "");
+    var what = !notes.length ? sound + " — play the keys and the notes show here"
+      : sound + " — " + (spm.mode === "take" ? (isRecording ? "Recording" : "Last take") : "Just played") + " · " + fmtBpm(currentBPM()) + " BPM · "
+        + (totalBars > bars ? "bars " + (firstBar + 1) + "–" + totalBars : bars + (bars === 1 ? " bar" : " bars"));
+    while (what.length > 8 && g.measureText(what).width > W - 14) what = what.slice(0, -2);
+    g.fillText(what, 8, headH / 2 + 1);
+    var played = {}; notes.forEach(function(n){ played[n.midi] = true; });
+    for (var r = 0; r < rows; r++){
+      var midi = hi - r;
+      var y = headH + r * rh;
+      var pc = ((midi % 12) + 12) % 12;
+      var black = [1, 3, 6, 8, 10].indexOf(pc) >= 0;
+      if (black){ g.fillStyle = bg; g.fillRect(labelW, y, gw, rh); }
+      if (pc === 0){ g.fillStyle = edge; g.fillRect(labelW, Math.round(y + rh) - 1, gw, 1); }
+      if (pc === 0 || played[midi]){
+        g.fillStyle = played[midi] ? ink : sub;
+        g.font = (played[midi] ? "700 " : "500 ") + Math.max(7, Math.min(10, rh * 0.8)) + "px -apple-system, system-ui, sans-serif";
+        g.fillText(NOTE_NAMES[pc] + (Math.floor(midi / 12) - 1), 6, y + rh / 2);
+      }
+    }
+    for (var c = 0; c <= cols; c++){
+      if (c % 4 !== 0) continue;
+      g.fillStyle = c % 16 === 0 ? sub : edge;
+      g.fillRect(Math.round(labelW + c * cw), headH, c % 16 === 0 ? 1.5 : 1, gh);
+    }
+    g.fillStyle = accent;
+    notes.forEach(function(n){
+      var s0 = n.t / stepMs - firstStep;
+      var s1 = (n.end != null ? n.end : now) / stepMs - firstStep;
+      if (s1 < 0) return;
+      s0 = Math.max(0, s0); s1 = Math.min(cols, Math.max(s1, s0 + 0.5));
+      var r = hi - n.midi;
+      var h = Math.max(2, rh - 2);
+      var x = labelW + s0 * cw + 1, w = Math.max(3, (s1 - s0) * cw - 2), y = headH + r * rh + (rh - h) / 2;
+      var rad = Math.min(3, w / 2, h / 2);
+      g.globalAlpha = n.end == null ? 0.75 : 1;
+      g.beginPath();
+      if (g.roundRect) g.roundRect(x, y, w, h, rad); else g.rect(x, y, w, h);
+      g.fill();
+      g.globalAlpha = 1;
+    });
+  }
+  window.addEventListener("resize", function(){ try { renderSynthMap(); } catch(e){} });
+  new MutationObserver(function(){ try { renderSynthMap(); } catch(e){} }).observe(recBtnLabel, { childList: true, characterData: true, subtree: true });
+  try { document.getElementById("tempoSlider").addEventListener("input", function(){ try { renderSynthMap(); } catch(e){} }); } catch(e){}
+
+  // ---------- Song parts: verse, chorus, bridge… and the song order ----------
+  // Each part is its own set of loops (its own notes and takes). The loops you see on every tab
+  // are the current part's. The Song row puts parts in order; ▶ Song plays them one after another,
+  // each part lasting as long as its longest loop, and Mixdown can export the whole song.
+  var SEC_KEY = "web_instrument_sections_v1";
+  var SEC_COLORS = ["#c0492f", "#2f6f5e", "#3a5ba0", "#8a5a9e", "#b07a1f", "#4f7a28", "#a04060", "#2f7f8f"];
+  var SEC_NAMES = ["Intro", "Verse", "Pre-chorus", "Chorus", "Bridge", "Breakdown", "Outro"];
+  var secState = null;
+  var songPlay = null;
+  function newSecId(){ return "sec_" + Date.now() + "_" + Math.floor(Math.random() * 1000); }
+  function freshSection(name, color){ return { id: newSecId(), name: name, color: color || SEC_COLORS[0], loops: null }; }
+  function secById(id){ return secState ? secState.sections.find(function(s){ return s.id === id; }) : null; }
+  function secLoops(s){ return s.id === secState.cur ? loops : (s.loops || []); }
+  function sectionsHaveOtherLoops(){
+    return !!secState && secState.sections.some(function(s){ return s.id !== secState.cur && (s.loops || []).length > 0; });
+  }
+  function nextSecColor(){
+    var used = secState.sections.map(function(s){ return s.color; });
+    return SEC_COLORS.find(function(c){ return used.indexOf(c) < 0; }) || SEC_COLORS[secState.sections.length % SEC_COLORS.length];
+  }
+  function uniqueSecName(base){
+    var names = secState.sections.map(function(s){ return s.name.toLowerCase(); });
+    if (names.indexOf(base.toLowerCase()) < 0) return base;
+    for (var n = 2; ; n++) if (names.indexOf((base + " " + n).toLowerCase()) < 0) return base + " " + n;
+  }
+  function saveSectionsState(){
+    if (!secState) return;
+    localStorage.setItem(SEC_KEY, JSON.stringify({ v: 1, cur: secState.cur, arr: secState.arr, sections: secState.sections.map(function(s){
+      return { id: s.id, name: s.name, color: s.color, loops: s.id === secState.cur ? null : (s.loops || []) };
+    }) }));
+  }
+  function validSections(list){
+    return Array.isArray(list) && list.length > 0 && list.every(function(s){ return s && typeof s.id === "string" && typeof s.name === "string"; });
+  }
+  function secInit(){
+    var st = null;
+    try { st = JSON.parse(localStorage.getItem(SEC_KEY) || "null"); } catch(e){ st = null; }
+    if (st && validSections(st.sections) && st.sections.some(function(s){ return s.id === st.cur; })){
+      secState = { cur: st.cur, sections: st.sections.map(function(s){ return { id: s.id, name: s.name, color: s.color || SEC_COLORS[0], loops: s.id === st.cur ? null : (Array.isArray(s.loops) ? s.loops : []) }; }), arr: [] };
+      secState.arr = (Array.isArray(st.arr) ? st.arr : []).filter(function(id){ return !!secById(id); });
+    } else {
+      // First run with parts: the loops you already have become the first part.
+      secState = { cur: null, sections: [freshSection("Verse")], arr: [] };
+      secState.cur = secState.sections[0].id;
+    }
+  }
+  function sectionsReset(){
+    stopSong();
+    secState = { cur: null, sections: [freshSection("Verse")], arr: [] };
+    secState.cur = secState.sections[0].id;
+    try { saveSectionsState(); } catch(e){}
+    renderSectionBar();
+  }
+  function attachSectionsToProject(p){
+    if (!secState) return p;
+    if (secState.sections.length <= 1 && !secState.arr.length){ delete p.sections; delete p.secCur; delete p.arrangement; return p; }
+    p.sections = secState.sections.map(function(s){ return { id: s.id, name: s.name, color: s.color, loops: JSON.parse(JSON.stringify(secLoops(s))) }; });
+    p.secCur = secState.cur;
+    p.arrangement = secState.arr.slice();
+    return p;
+  }
+  function sectionsFromProject(p){
+    stopSong();
+    if (p && validSections(p.sections)){
+      var cur = p.sections.some(function(s){ return s.id === p.secCur; }) ? p.secCur : p.sections[0].id;
+      secState = { cur: cur, sections: p.sections.map(function(s){ return { id: s.id, name: s.name, color: s.color || SEC_COLORS[0], loops: JSON.parse(JSON.stringify(s.loops || [])) }; }), arr: [] };
+      secState.arr = (p.arrangement || []).filter(function(id){ return !!secById(id); });
+      var c = secById(cur);
+      loops = c.loops || []; c.loops = null;
+      loops.forEach(function(l){ if (!l.tracks) l.tracks = []; });
+    } else {
+      secState = { cur: null, sections: [freshSection("Verse")], arr: [] };
+      secState.cur = secState.sections[0].id;
+    }
+    renderSectionBar();
+  }
+  function projectAllLoops(p){
+    if (p && validSections(p.sections)){ var out = []; p.sections.forEach(function(s){ (s.loops || []).forEach(function(l){ out.push(l); }); }); return out; }
+    return p.loops;
+  }
+  function projectArrangement(p){
+    if (!p || !validSections(p.sections) || !Array.isArray(p.arrangement) || !p.arrangement.length) return null;
+    var order = p.arrangement.map(function(id){ return p.sections.find(function(s){ return s.id === id; }); }).filter(Boolean)
+      .map(function(s){ return { name: s.name, loops: s.loops || [] }; });
+    return order.length ? { order: order } : null;
+  }
+  function liveArrangement(){
+    if (!secState || !secState.arr.length) return null;
+    var order = secState.arr.map(secById).filter(Boolean).map(function(s){ return { name: s.name, loops: secLoops(s) }; });
+    return order.length ? { order: order } : null;
+  }
+  function playableLoop(l){ return !(l.freeTake && l.freeTake.pending); }
+  function partLenSec(list){
+    var ls = (list || []).filter(playableLoop);
+    return ls.length ? Math.max.apply(null, ls.map(loopCycleSec)) : 0;
+  }
+  function arrangementLoops(arr){
+    var out = [];
+    arr.order.forEach(function(part){ part.loops.forEach(function(l){ if (out.indexOf(l) < 0) out.push(l); }); });
+    return out;
+  }
+  function arrangementLenSec(arr){ return arr.order.reduce(function(sum, part){ return sum + partLenSec(part.loops); }, 0); }
+  function arrangementEntries(arr, reps, onlyLoop, trackIds){
+    var out = [], off = 0;
+    for (var r = 0; r < reps; r++){
+      arr.order.forEach(function(part){
+        var len = partLenSec(part.loops);
+        if (len <= 0) return;
+        part.loops.forEach(function(l){
+          if (!playableLoop(l) || (onlyLoop && l !== onlyLoop)) return;
+          out.push({ loop: l, trackIds: trackIds || null, offsetSec: off, windowSec: len });
+        });
+        off += len;
+      });
+    }
+    return out;
+  }
+  function barsText(sec){
+    if (!sec) return "empty";
+    var b = sec / (240 / currentBPM());
+    var rb = Math.round(b * 10) / 10;
+    return (Math.abs(rb - Math.round(rb)) < 0.05 ? Math.round(rb) : rb) + (Math.abs(rb - 1) < 0.05 ? " bar" : " bars");
+  }
+  function refreshAfterPartChange(){
+    renderLoopList();
+    try { if (document.body.classList.contains("tab-mix")) renderMixView(); } catch(e){}
+    try { if (typeof renderGrid === "function") renderGrid(); } catch(e){}
+    try { updatePlayAllLabels(); } catch(e){}
+    renderSectionBar();
+  }
+  function switchSection(id, opts){
+    opts = opts || {};
+    if (!secState || !secById(id)) return false;
+    if (isRecording){ showMicStatus("Stop recording first, then switch parts."); return false; }
+    if (!opts.keepSong) stopSong();
+    stopAllLoopPlayback();
+    try { if (typeof gridPlaying !== "undefined" && gridPlaying) stopGridPreview(); } catch(e){}
+    if (id !== secState.cur){
+      var cur = secById(secState.cur), nx = secById(id);
+      cur.loops = loops;
+      loops = nx.loops || []; nx.loops = null;
+      secState.cur = id;
+      persistLoops();
+    }
+    if (!opts.quiet) refreshAfterPartChange();
+    return true;
+  }
+  function addSection(name){
+    stopSong();
+    var s = freshSection(uniqueSecName(name), nextSecColor());
+    s.loops = [];
+    secState.sections.push(s);
+    if (!secState.arr.length) secState.arr = secState.sections.map(function(x){ return x.id; });
+    else secState.arr.push(s.id);
+    if (!switchSection(s.id)){ persistLoops(); renderSectionBar(); return; }
+    showMicStatus('Added "' + s.name + '" — it starts empty. Record its loops; your other parts are kept as they are.');
+  }
+  function duplicateSection(id){
+    var src = secById(id); if (!src) return;
+    stopSong();
+    var copy = JSON.parse(JSON.stringify(secLoops(src)));
+    copy.forEach(function(l){ l.id = "loop_" + Date.now() + "_" + Math.floor(Math.random() * 100000); });
+    var s = freshSection(uniqueSecName(src.name), nextSecColor());
+    s.loops = copy;
+    secState.sections.splice(secState.sections.indexOf(src) + 1, 0, s);
+    secState.arr.push(s.id);
+    if (!switchSection(s.id)){ persistLoops(); renderSectionBar(); }
+  }
+  function renameSection(id){
+    var s = secById(id); if (!s) return;
+    var name = window.prompt("Name this part", s.name);
+    if (name == null) return;
+    name = name.trim().slice(0, 30);
+    if (!name) return;
+    s.name = name;
+    persistLoops(); renderSectionBar();
+  }
+  function deleteSection(id){
+    var s = secById(id); if (!s) return;
+    if (secState.sections.length <= 1){ showMicStatus("This is the song's only part, so it can't be deleted."); return; }
+    var n = secLoops(s).length;
+    askConfirm('Delete the part "' + s.name + '"' + (n ? " and its " + n + " loop" + (n === 1 ? "" : "s") : "") + "? You can undo it.", function(){
+      stopSong();
+      if (isRecording){ showMicStatus("Stop recording first."); return; }
+      var wasCur = s.id === secState.cur;
+      if (wasCur) stopAllLoopPlayback();
+      var index = secState.sections.indexOf(s);
+      var arrIdx = []; secState.arr.forEach(function(x, i){ if (x === s.id) arrIdx.push(i); });
+      var entry = { kind: "section", section: { id: s.id, name: s.name, color: s.color, loops: JSON.parse(JSON.stringify(secLoops(s))) }, index: index, arrIdx: arrIdx };
+      secState.sections.splice(index, 1);
+      secState.arr = secState.arr.filter(function(x){ return x !== s.id; });
+      if (wasCur){
+        var nx = secState.sections[Math.max(0, index - 1)];
+        loops = nx.loops || []; nx.loops = null; secState.cur = nx.id;
+      }
+      persistLoops();
+      pushTrash(entry);
+      refreshAfterPartChange();
+    }, "Delete part");
+  }
+  function restoreSectionFromTrash(e){
+    if (!secState || secById(e.section.id)) return;
+    var s = { id: e.section.id, name: e.section.name, color: e.section.color, loops: e.section.loops || [] };
+    secState.sections.splice(Math.min(e.index, secState.sections.length), 0, s);
+    (e.arrIdx || []).slice().sort(function(a, b){ return a - b; }).forEach(function(i){ secState.arr.splice(Math.min(i, secState.arr.length), 0, s.id); });
+    persistLoops();
+    if (!switchSection(s.id)) renderSectionBar();
+  }
+  function arrMove(i, d){
+    var j = i + d; if (j < 0 || j >= secState.arr.length) return;
+    var t = secState.arr[i]; secState.arr[i] = secState.arr[j]; secState.arr[j] = t;
+    persistLoops(); renderSectionBar();
+  }
+  function arrRemove(i){ stopSong(); secState.arr.splice(i, 1); persistLoops(); renderSectionBar(); }
+  function arrAppend(id){ secState.arr.push(id); persistLoops(); renderSectionBar(); }
+
+  // Song playback: each part in order, for as long as its longest loop.
+  async function playSong(){
+    if (songPlay){ stopSong(); stopAllLoopPlayback(); refreshAfterPartChange(); return; }
+    if (isRecording){ showMicStatus("Stop recording first, then play the song."); return; }
+    var arr = secState.arr.filter(function(id){ return !!secById(id); });
+    if (!arr.length){ showMicStatus("Add parts to the Song row first."); return; }
+    if (!arr.some(function(id){ return partLenSec(secLoops(secById(id))) > 0; })){ showMicStatus("The parts in the song have no loops yet."); return; }
+    ensureAudio();
+    stopAllLoopPlayback();
+    var token = {};
+    songPlay = { token: token, pos: 0, next: 0, timer: null, loading: true };
+    renderSectionBar();
+    try {
+      var all = []; arr.forEach(function(id){ secLoops(secById(id)).forEach(function(l){ all.push(l); }); });
+      await Promise.all(all.map(function(l){ return ensureAllClipsLoaded(l).catch(function(){}); }));
+    } catch(e){}
+    if (!songPlay || songPlay.token !== token) return;
+    songPlay.loading = false;
+    songPlay.next = performance.now();
+    songStep();
+  }
+  function songStep(){
+    if (!songPlay) return;
+    var arr = secState.arr;
+    var len = 0, id = null;
+    while (songPlay.pos < arr.length){
+      id = arr[songPlay.pos];
+      var s = secById(id);
+      len = s ? partLenSec(secLoops(s)) : 0;
+      if (len > 0) break;
+      songPlay.pos++;
+    }
+    if (songPlay.pos >= arr.length){ stopSong(); stopAllLoopPlayback(); refreshAfterPartChange(); return; }
+    switchSection(id, { keepSong: true, quiet: true });
+    loops.filter(playableLoop).forEach(function(l){ playLoop(l); });
+    refreshAfterPartChange();
+    songPlay.partStart = songPlay.next; songPlay.partLen = len * 1000;
+    songPlay.next += len * 1000;
+    // A few ms early, so the next part's loops start before these would loop round again.
+    songPlay.timer = setTimeout(function(){ if (!songPlay) return; songPlay.pos++; songStep(); }, Math.max(0, songPlay.next - performance.now() - 8));
+  }
+  function stopSong(){
+    if (!songPlay) return;
+    clearTimeout(songPlay.timer);
+    songPlay = null;
+    renderSectionBar();
+  }
+  // Play / Stop at the top stops the whole song while it plays.
+  document.addEventListener("click", function(e){
+    if (!songPlay) return;
+    if ((playAllBtn && playAllBtn.contains(e.target)) || (stagePlayBtn && stagePlayBtn.contains(e.target))){
+      e.stopImmediatePropagation(); e.preventDefault();
+      stopSong(); stopAllLoopPlayback(); refreshAfterPartChange();
+    }
+  }, true);
+  // Starting a take while the song plays: the song stops moving on, so you record over the part you're in.
+  new MutationObserver(function(){ if (isRecording && songPlay) stopSong(); }).observe(recBtnLabel, { childList: true, characterData: true, subtree: true });
+  var _openExportDialog = openExportDialog;
+  openExportDialog = function(job){ if (songPlay){ stopSong(); stopAllLoopPlayback(); refreshAfterPartChange(); } return _openExportDialog(job); };
+
+  // Menu sheet for part and song actions.
+  var secMenu = document.createElement("div");
+  secMenu.id = "secMenu";
+  secMenu.innerHTML = '<div class="sm-box"><div class="sm-title" id="smTitle"></div><div id="smBtns"></div><button class="sm-btn cancel" id="smCancel">Cancel</button></div>';
+  document.body.appendChild(secMenu);
+  function closeSecMenu(){ secMenu.classList.remove("show"); }
+  function openSecMenu(title, items){
+    document.getElementById("smTitle").textContent = title;
+    var box = document.getElementById("smBtns"); box.innerHTML = "";
+    items.forEach(function(it){
+      var b = document.createElement("button");
+      b.className = "sm-btn" + (it.danger ? " danger" : "");
+      b.textContent = it.label;
+      b.addEventListener("click", function(){ closeSecMenu(); setTimeout(it.fn, 0); });
+      box.appendChild(b);
+    });
+    secMenu.classList.add("show");
+  }
+  document.getElementById("smCancel").addEventListener("click", closeSecMenu);
+  secMenu.addEventListener("click", function(e){ if (e.target === secMenu) closeSecMenu(); });
+
+  var secBar = document.createElement("div");
+  secBar.id = "secBar";
+  secBar.setAttribute("data-help", "Song parts. Parts: each part (Verse, Chorus…) has its own loops; tap one to work on it, tap the one you're on to rename, copy, add to the song or delete it, and ＋ adds a new empty part. Song: your parts in order; tap one to move or remove it, ＋ adds a part to the end, and ▶ Song plays them one after another. Mixdown exports the whole song.");
+  secBar.innerHTML = '<div class="sb-row"><span class="sb-lbl">Parts</span><div class="sb-chips" id="sbParts"></div></div>' +
+    '<div class="sb-row"><span class="sb-lbl">Song</span><div class="sb-chips" id="sbSong"></div><button class="sb-play" id="sbPlay">▶ Song</button></div>';
+  secBar.querySelector("#sbPlay").addEventListener("click", function(){ playSong(); });
+  function chip(parent, cls, html, onTap, color){
+    var b = document.createElement("button");
+    b.className = "sb-chip" + (cls ? " " + cls : "");
+    b.innerHTML = html;
+    if (color){ if (cls && cls.indexOf("cur") >= 0){ b.style.background = color; b.style.borderColor = color; } else b.style.borderColor = color; }
+    b.addEventListener("click", onTap);
+    parent.appendChild(b);
+    return b;
+  }
+  function escHtml(t){ return String(t).replace(/[&<>"]/g, function(c){ return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function renderSectionBar(){
+    if (!secState) return;
+    var parts = secBar.querySelector("#sbParts"), song = secBar.querySelector("#sbSong");
+    if (!parts || !song) return;
+    var pk = parts.scrollLeft, sk = song.scrollLeft;
+    parts.innerHTML = ""; song.innerHTML = "";
+    secState.sections.forEach(function(s){
+      var isCur = s.id === secState.cur;
+      chip(parts, isCur ? "cur" : "", escHtml(s.name) + " <small>" + barsText(partLenSec(secLoops(s))) + "</small>", function(){
+        if (!isCur){ switchSection(s.id); return; }
+        openSecMenu(s.name, [
+          { label: "Rename", fn: function(){ renameSection(s.id); } },
+          { label: "Copy this part (as a new part)", fn: function(){ duplicateSection(s.id); } },
+          { label: "Add to the end of the song", fn: function(){ arrAppend(s.id); } },
+          { label: "Delete part", danger: true, fn: function(){ deleteSection(s.id); } }
+        ]);
+      }, s.color);
+    });
+    chip(parts, "add", "＋ Part", function(){
+      openSecMenu("Add a new, empty part", SEC_NAMES.map(function(n){ return { label: n, fn: function(){ addSection(n); } }; })
+        .concat([{ label: "Other name…", fn: function(){ var n = window.prompt("Name the new part", "Part " + (secState.sections.length + 1)); if (n && n.trim()) addSection(n.trim().slice(0, 30)); } }]));
+    });
+    if (!secState.arr.length){
+      var em = document.createElement("span"); em.className = "sb-empty"; em.textContent = "Put parts in order here";
+      song.appendChild(em);
+    }
+    secState.arr.forEach(function(id, i){
+      var s = secById(id); if (!s) return;
+      if (i > 0){ var a = document.createElement("span"); a.className = "sb-arrow"; a.textContent = "›"; song.appendChild(a); }
+      var now = songPlay && !songPlay.loading && songPlay.pos === i;
+      chip(song, "sb-block" + (now ? " now" : ""), escHtml(s.name), function(){
+        var items = [{ label: 'Go to "' + s.name + '"', fn: function(){ switchSection(s.id); } }];
+        if (i > 0) items.push({ label: "Move earlier", fn: function(){ arrMove(i, -1); } });
+        if (i < secState.arr.length - 1) items.push({ label: "Move later", fn: function(){ arrMove(i, 1); } });
+        items.push({ label: "Remove from the song (the part is kept)", danger: true, fn: function(){ arrRemove(i); } });
+        openSecMenu((i + 1) + ". " + s.name, items);
+      }, s.color);
+    });
+    chip(song, "add sb-block", "＋", function(){
+      openSecMenu("Add a part to the end of the song", secState.sections.map(function(s){ return { label: s.name + " (" + barsText(partLenSec(secLoops(s))) + ")", fn: function(){ arrAppend(s.id); } }; }));
+    });
+    parts.scrollLeft = pk; song.scrollLeft = sk;
+    var play = secBar.querySelector("#sbPlay");
+    play.textContent = songPlay ? (songPlay.loading ? "…" : "■ Stop") : "▶ Song";
+    play.disabled = !songPlay && !secState.arr.length;
+    if (songPlay && !songPlay.loading){
+      var nowEl = song.querySelector(".sb-block.now");
+      if (nowEl && (nowEl.offsetLeft < song.scrollLeft || nowEl.offsetLeft + nowEl.offsetWidth > song.scrollLeft + song.clientWidth)) song.scrollLeft = nowEl.offsetLeft - 20;
+    }
+  }
+  // The parts bar sits above the pattern map on Drums and Synths, and above the loop list on Loops.
+  function placeSecBar(){
+    var b = document.body.classList;
+    var target = null, before = null;
+    if (b.contains("tab-drums")){
+      var pmEl = document.getElementById("patternMap");
+      if (pmEl){ target = pmEl.parentNode; before = pmEl; }
+    } else if (b.contains("tab-synths")){ target = synthMapWrap; before = document.getElementById("synthMap"); }
+    else if (b.contains("tab-loops")){ target = document.getElementById("zoneLoops"); before = document.getElementById("loopList"); }
+    if (!target){ if (secBar.parentNode) secBar.parentNode.removeChild(secBar); return; }
+    if (secBar.parentNode !== target || secBar.nextSibling !== before) target.insertBefore(secBar, before);
+    renderSectionBar();
+    try { renderPatternMap(); } catch(e){}
+    try { renderSynthMap(); } catch(e){}
+  }
+  var lastTabClass = "";
+  new MutationObserver(function(){
+    var t = ["tab-drums", "tab-synths", "tab-loops", "tab-mix"].find(function(c){ return document.body.classList.contains(c); }) || "";
+    if (t === lastTabClass) return;
+    lastTabClass = t;
+    try { kitWheelReset(); } catch(e){}
+    placeSecBar();
+  }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+  // Re-place after the pad stage rebuilds its map.
+  new MutationObserver(function(){ if (document.body.classList.contains("tab-drums") && document.getElementById("patternMap") && secBar.parentNode !== document.getElementById("patternMap").parentNode) placeSecBar(); })
+    .observe(document.getElementById("stageSwitcher"), { childList: true });
+  // Part lengths follow the loops and the tempo.
+  new MutationObserver(function(){ renderSectionBar(); }).observe(loopListEl, { childList: true });
+  try { document.getElementById("tempoSlider").addEventListener("input", function(){ renderSectionBar(); }); } catch(e){}
+
+  // ---------- Playhead: a moving line that shows where playback is ----------
+  // In the pattern map above the pads / keys, in the Grid, and in the playing part of the Song row.
+  // Loops: the line follows the longest playing loop (the Grid follows the loop it is editing when that one plays).
+  // Grid Preview: the preview's own cycle. Recording: the take, from its first moment.
+  var phStyle = document.createElement("style");
+  phStyle.textContent =
+    ".bb-playhead { position: absolute; width: 2px; margin-left: -1px; background: var(--ink); border-radius: 1px; pointer-events: none; z-index: 5; display: none; box-shadow: 0 0 0 1px rgba(255,255,255,0.55); }" +
+    ".grid-rows { position: relative; }" +
+    "#secBar .sb-block { position: relative; overflow: hidden; }" +
+    "#secBar .sb-block .bb-playhead { top: 2px; bottom: 2px; }";
+  document.head.appendChild(phStyle);
+  function phLine(parent){
+    var el = parent.querySelector(":scope > .bb-playhead");
+    if (!el){ el = document.createElement("div"); el.className = "bb-playhead"; parent.appendChild(el); }
+    return el;
+  }
+  function phHide(parent){ if (!parent) return; var el = parent.querySelector(":scope > .bb-playhead"); if (el) el.style.display = "none"; }
+  function phLongestLoop(){
+    var best = null, now = performance.now();
+    playbackState.forEach(function(st, id){
+      if (!st || !st.cycleStartAt) return;
+      var l = loops.find(function(x){ return x.id === id; });
+      if (!l) return;
+      var len = Math.max(200, l.duration * (st.scale || 1));
+      if (!best || len > best.len) best = { id: id, len: len, e: Math.max(0, now - st.cycleStartAt) % len };
+    });
+    return best;
+  }
+  function phLoopPos(id){
+    var st = playbackState.get(id); if (!st || !st.cycleStartAt) return null;
+    var l = loops.find(function(x){ return x.id === id; }); if (!l) return null;
+    var len = Math.max(200, l.duration * (st.scale || 1));
+    return { len: len, e: Math.max(0, performance.now() - st.cycleStartAt) % len };
+  }
+  // Fraction across a map's shown bars for a time e (ms from the start of the take or loop).
+  function phMapFrac(gm, e){
+    var span = gm.cols * gm.stepMs, start = gm.firstStep * gm.stepMs;
+    if (!(span > 0)) return null;
+    if (e >= start && e <= start + span) return (e - start) / span;
+    return (e % span) / span;
+  }
+  function phDrawMap(mapEl, gm, e){
+    if (!mapEl) return;
+    if (e == null || !gm || mapEl.offsetParent === null){ phHide(mapEl); return; }
+    var f = phMapFrac(gm, e);
+    if (f == null){ phHide(mapEl); return; }
+    var el = phLine(mapEl);
+    el.style.display = "block";
+    el.style.top = gm.headH + "px"; el.style.bottom = gm.padB + "px";
+    el.style.left = (gm.labelW + Math.max(0, Math.min(1, f)) * gm.gw) + "px";
+  }
+  function phTick(){
+    var active = false;
+    try {
+      var now = performance.now();
+      var ref = phLongestLoop();
+      // Pattern map above the drum pads
+      var pmEl = document.getElementById("patternMap");
+      var ePm = null;
+      if (isRecording && recordStartTime) ePm = now - recordStartTime;
+      else if (ref) ePm = ref.e;
+      phDrawMap(pmEl, pmGeom, ePm);
+      // Pattern map above the keys
+      var smEl = document.getElementById("synthMap");
+      var eSm = null;
+      if (isRecording && recordStartTime) eSm = now - recordStartTime;
+      else if (ref) eSm = ref.e;
+      phDrawMap(smEl, smGeom, eSm);
+      // Grid
+      var gr = document.getElementById("gridRows");
+      var steps = gr && gr.querySelector(".grid-steps");
+      var gf = null;
+      if (gr && steps && gr.offsetParent !== null){
+        var span = STEPS * stepDurationMs();
+        if (gridPlaying && gridCycleStart) gf = ((now - gridCycleStart) % span) / span;
+        else {
+          var tp = gridTargetLoopId ? phLoopPos(gridTargetLoopId) : null;
+          if (tp) gf = tp.e / tp.len;
+          else if (ref) gf = (ref.e % span) / span;
+        }
+      }
+      if (gf != null){
+        var gR = gr.getBoundingClientRect(), sR = steps.getBoundingClientRect();
+        var allSteps = gr.querySelectorAll(".grid-steps"), lR = allSteps[allSteps.length - 1].getBoundingClientRect();
+        var gl = phLine(gr);
+        gl.style.display = "block"; gl.style.bottom = "auto";
+        gl.style.top = (sR.top - gR.top - 2) + "px"; gl.style.height = (lR.bottom - sR.top + 4) + "px";
+        gl.style.left = (sR.left - gR.left + Math.max(0, Math.min(1, gf)) * sR.width) + "px";
+      } else phHide(gr);
+      // Song row: the line moves across the part that is playing
+      var song = document.getElementById("sbSong");
+      if (song){
+        song.querySelectorAll(".sb-block .bb-playhead").forEach(function(el){ if (!el.parentNode.classList.contains("now")) el.style.display = "none"; });
+        var nowEl = song.querySelector(".sb-block.now");
+        if (nowEl && songPlay && !songPlay.loading && songPlay.partLen > 0){
+          var sf = Math.max(0, Math.min(1, (now - songPlay.partStart) / songPlay.partLen));
+          var sl = phLine(nowEl);
+          sl.style.display = "block";
+          sl.style.left = (sf * nowEl.clientWidth) + "px";
+        } else if (nowEl) phHide(nowEl);
+      }
+      active = !!(ref || gridPlaying || isRecording || songPlay);
+    } catch(e){}
+    if (active) requestAnimationFrame(phTick); else setTimeout(phTick, 150);
+  }
+  phTick();
+
+  secInit();
+  try { saveSectionsState(); } catch(e){}
+  renderSectionBar();
+  window.__bbSections = { get state(){ return secState; }, get loops(){ return loops; }, addSection: addSection, switchSection: switchSection, playSong: playSong, stopSong: stopSong,
+    deleteSection: deleteSection, liveArrangement: liveArrangement, arrangementLenSec: arrangementLenSec, arrangementEntries: arrangementEntries, get songPlay(){ return songPlay; },
+    synthMapOn: synthMapOn, synthMapOff: synthMapOff, get spm(){ return spm; },
+    get inst(){ return currentInstrument; }, get preset(){ return currentPresets[currentInstrument]; }, get playingCount(){ return playbackState.size; } };
 
   let startTab = "drums";
   try { const st = localStorage.getItem("web_instrument_tab"); if (TAB_NAMES.indexOf(st) >= 0) startTab = st; } catch(e){}
