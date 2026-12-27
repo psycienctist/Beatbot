@@ -603,7 +603,7 @@
   #bendBar.bend-off #bendThumb { background: var(--sub); box-shadow: none; }
   /* Drums tab: the same wheel opens the kit drawer. Tap the centre button (it lights up), then push it up (built-in kits) or down (your kits). */
   #bendBar.kit-mode #bendThumb { height: 30px; border-radius: 15px; display: flex; align-items: center; justify-content: center; }
-  #bendBar.kit-mode #bendThumb::after { content: "tap"; white-space: pre; font-size: 7px; font-weight: 700; line-height: 8px; letter-spacing: -0.2px; color: #fff; text-align: center; }
+  #bendBar.kit-mode #bendThumb::after { content: "2\00D7\A tap"; white-space: pre; font-size: 7px; font-weight: 700; line-height: 8px; letter-spacing: -0.2px; color: #fff; text-align: center; }
   #bendBar.kit-mode.kit-armed #bendThumb::after { content: "\25B2\A\25BC"; font-size: 8px; font-weight: 400; line-height: 9px; letter-spacing: 0; }
   #bendBar.kit-mode.kit-armed #bendTrack { border-color: var(--accent); box-shadow: inset 0 0 6px var(--shadow), 0 0 0 2px var(--accent); }
   #bendBar.kit-mode.kit-armed #bendThumb { transform: translateY(-50%) scale(0.92); }
@@ -774,6 +774,130 @@
   body * { -webkit-touch-callout: none; -webkit-user-drag: none; }
   input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
   .card:has(#pianoWrap), .card:has(#pianoWrap) * { -webkit-user-select: none; user-select: none; }
+/* ================= Overhaul layout (body.ov) ================= */
+body.ov { --top: 44px; --bot: 112px; --instH: 200px; --songH: 70px; --leftW: 44px;
+  --availH: calc(100dvh - var(--top) - var(--bot));
+  --gridH: max(150px, calc(var(--availH) - var(--instH) - var(--songH) - 8px)); }
+body.ov.ov-help { --top: 100px; }
+body.ov #tabBar, body.ov #gridDrawerTab, body.ov #zoneTopLeft, body.ov #stageHistoryBtn, body.ov #tunerBtn,
+body.ov .mix-bank, body.ov #sbPlay, body.ov #gridPlayBtn, body.ov #loopQuickBtn, body.ov #zoneSoundControls,
+body.ov #mixNav, body.ov .mix-nav, body.ov #stageBar, body.ov .stage-bar, body.ov #gridCloseBtn { display: none !important; }
+/* top bar */
+#ovTop { display: none; }
+body.ov #ovTop { display: flex; position: fixed; top: 0; left: 0; right: 0; height: 44px; align-items: center; gap: 6px; padding: 0 6px; z-index: 700; background: var(--bg, #fff); border-bottom: 1px solid var(--key-white-edge, #ddd); }
+#ovPreset { flex: 1 1 auto; min-width: 0; max-width: 46%; height: 32px; border-radius: 10px; border: 1px solid var(--key-white-edge, #ccc); background: var(--card, #fff); color: var(--ink, #111); font-weight: 700; font-size: 0.8rem; text-align: left; padding: 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#ovPreset small { font-weight: 500; color: var(--sub, #777); margin-right: 4px; }
+#ovTopSpacer { flex: 1 1 auto; }
+body.ov #tuneBadge { position: static !important; flex: none; transform: none !important; }
+#ovFileBtn { flex: none; height: 32px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--key-white-edge, #ccc); background: var(--card, #fff); color: var(--ink, #111); font-weight: 700; font-size: 0.78rem; }
+body.ov #helpBtn { position: static !important; flex: none; }
+#ovFileMenu { display: none; position: fixed; top: 46px; right: 44px; z-index: 900; background: var(--card, #fff); border: 1px solid var(--key-white-edge, #ccc); border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.25); padding: 6px; min-width: 170px; }
+#ovFileMenu.show { display: block; }
+#ovFileMenu button { display: block; width: 100%; text-align: left; height: 40px; padding: 0 12px; border: none; background: none; color: var(--ink, #111); font-size: 0.9rem; border-radius: 8px; }
+#ovFileMenu button:active { background: var(--key-white-edge, #eee); }
+/* help shown at the top instead of over the page */
+body.ov #helpBanner, body.ov #helpTooltip { position: fixed !important; top: 44px !important; left: 0 !important; right: 0 !important; bottom: auto !important; width: auto !important; max-width: none !important; height: 56px !important; transform: none !important; margin: 0 !important; border-radius: 0 !important; overflow-y: auto; z-index: 690 !important; box-sizing: border-box; font-size: 0.72rem; }
+body.ov:not(.ov-help) #helpBanner { display: none !important; }
+/* left loop column */
+#ovLoops { display: none; }
+body.ov #ovLoops { display: flex; flex-direction: column; align-items: center; gap: 6px; position: fixed; left: 2px; width: 40px; top: calc(var(--top) + 4px); bottom: calc(var(--bot) + 252px); overflow-y: auto; overflow-x: hidden; z-index: 610; scrollbar-width: none; padding: 2px 0; }
+#ovLoops::-webkit-scrollbar { display: none; }
+.ov-dot { flex: none; width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--key-white-edge, #bbb); background: var(--card, #f4f4f4); color: var(--sub, #777); font-size: 0.68rem; font-weight: 700; padding: 0; display: flex; align-items: center; justify-content: center; }
+.ov-dot.lit { background: var(--accent, #2a7); border-color: var(--accent, #2a7); color: #fff; box-shadow: 0 0 8px var(--accent, #2a7); }
+.ov-dot.sel { outline: 2.5px solid var(--ink, #111); outline-offset: 2px; }
+.ov-dot-lbl { font-size: 8px; color: var(--sub, #777); margin-top: -4px; }
+/* vertical bar sits under the loop column */
+body.ov #bendBar { top: auto !important; bottom: calc(var(--bot) + 4px) !important; height: 240px !important; left: 4px !important; }
+/* bottom area */
+#ovBottom { display: none; }
+body.ov #ovBottom { display: flex; position: fixed; left: 6px; bottom: 58px; width: 200px; height: 44px; gap: 4px; z-index: 640; }
+#ovBottom button { flex: 1 1 0; min-width: 0; border-radius: 10px; border: 1px solid var(--key-white-edge, #ccc); background: var(--card, #fff); color: var(--ink, #111); font-size: 0.66rem; font-weight: 700; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; padding: 0; }
+#ovBottom button .i { font-size: 1rem; }
+#ovBottom button.on { background: var(--accent, #2a7); border-color: var(--accent, #2a7); color: #fff; }
+body.ov #hBar { left: 6px !important; right: auto !important; width: 200px !important; bottom: 12px !important; top: auto !important; height: 40px !important; }
+body.ov #topTransport { position: fixed !important; right: 6px !important; bottom: 34px !important; top: auto !important; left: auto !important; width: auto !important; height: 66px !important; display: flex !important; flex-direction: row; align-items: center; gap: 6px; padding: 0 !important; background: none !important; border: none !important; box-shadow: none !important; z-index: 650; transform: none !important; }
+body.ov #topTransport > *:not(#playAllBtn):not(#recBtn):not(#ovSetBtn) { display: none !important; }
+body.ov #playAllBtn, body.ov #recBtn { position: static !important; width: 58px !important; height: 58px !important; margin: 0 !important; }
+#ovSetBtn { display: none; }
+body.ov #ovSetBtn { display: flex; order: -1; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--key-white-edge, #ccc); background: var(--card, #fff); font-size: 1.2rem; padding: 0; }
+body.ov #ovSetBtn.on { background: var(--accent, #2a7); }
+body.ov #playAllBtn { order: 0; } body.ov #recBtn { order: 1; }
+body.ov #elapsed { position: fixed !important; right: 6px !important; bottom: 8px !important; top: auto !important; left: auto !important; width: 122px !important; text-align: center; z-index: 650; transform: none !important; margin: 0 !important; }
+/* settings sheet: opens above the bottom row */
+body.ov #transportPanel { position: fixed !important; left: 4px !important; right: 4px !important; bottom: calc(var(--bot) + 2px) !important; top: auto !important; max-height: calc(100dvh - var(--top) - var(--bot) - 10px); overflow-y: auto; z-index: 800 !important; transform: none !important; box-shadow: 0 -6px 24px rgba(0,0,0,0.25); }
+body.ov #transportPanel #ovSetExtra { border-top: 1px solid var(--key-white-edge, #ddd); margin-top: 8px; padding-top: 8px; }
+body.ov #transportPanel #zoneSoundControls { display: block !important; position: static !important; }
+body.ov #transportPanel #customParamsCard, body.ov #transportPanel #kitBuilderCard { position: static !important; margin: 6px 0 0 !important; }
+/* grid editor docked above the keys and pads */
+body.ov.tab-drums #gridDrawer, body.ov.tab-synths #gridDrawer { display: flex !important; position: fixed !important; top: var(--top) !important; left: var(--leftW) !important; right: 4px !important; bottom: auto !important; height: var(--gridH) !important; max-height: none !important; transform: none !important; border-radius: 10px !important; box-shadow: none !important; border: 1px solid var(--key-white-edge, #ddd); z-index: 590 !important; flex-direction: column; overflow: hidden; }
+body.ov.tab-mix #gridDrawer { display: none !important; }
+body.ov #gridRows { flex: 1 1 auto; overflow: auto !important; min-height: 0; max-height: none !important; }
+/* drums */
+body.ov.tab-drums #padStage { top: calc(var(--top) + var(--gridH) + 2px) !important; height: var(--instH) !important; bottom: auto !important; left: var(--leftW) !important; right: 4px !important; padding: 0 !important; z-index: 450; }
+body.ov.tab-drums #stageSwitcher, body.ov.tab-drums #patternMap { display: none !important; }
+body.ov.tab-drums #stageGrid { height: 100% !important; flex: 1 1 auto; }
+/* synths */
+body.ov.tab-synths #zoneCenter { position: fixed !important; top: calc(var(--top) + var(--gridH) + 2px) !important; height: var(--instH) !important; left: var(--leftW) !important; right: 4px !important; margin: 0 !important; overflow: hidden; display: block; z-index: 440; }
+body.ov.tab-synths #synthMapWrap { display: none !important; }
+body.ov.tab-synths #zoneCenter > .card { margin: 0 !important; height: 100%; box-sizing: border-box; }
+body.ov #zoneRightCol, body.ov #zoneLeft { display: none !important; }
+/* song row under the keys / pads */
+#ovSong { display: none; }
+body.ov.tab-drums #ovSong, body.ov.tab-synths #ovSong { display: block; position: fixed; left: var(--leftW); right: 4px; top: calc(var(--top) + var(--gridH) + var(--instH) + 4px); height: var(--songH); overflow: hidden; z-index: 600; }
+body.ov #ovSong #secBar { margin: 0; }
+body.ov #secBar .sb-block.now { background: var(--accent, #2a7) !important; color: #fff !important; box-shadow: 0 0 0 2px var(--accent, #2a7), 0 0 10px var(--accent, #2a7); animation: ovPulse 1s ease-in-out infinite alternate; }
+@keyframes ovPulse { from { filter: brightness(1); } to { filter: brightness(1.35); } }
+/* mix: channels you swipe sideways, loops underneath */
+body.ov.tab-mix #mixView { display: block !important; position: fixed !important; top: var(--top) !important; left: var(--leftW) !important; right: 4px !important; height: calc(var(--availH) * 0.56) !important; bottom: auto !important; overflow: hidden; z-index: 500; margin: 0 !important; padding: 0 !important; }
+body.ov .mix-strips.ov-swipe { display: flex !important; flex-wrap: nowrap !important; overflow-x: auto; overflow-y: hidden; height: 100%; gap: 4px; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; touch-action: pan-x; grid-template-columns: none !important; }
+body.ov .mix-strips.ov-swipe .mix-strip { flex: 0 0 76px !important; width: 76px !important; scroll-snap-align: start; position: relative; }
+.ov-meter { position: absolute; right: 2px; top: 30%; bottom: 10px; width: 6px; border-radius: 3px; background: rgba(0,0,0,0.15); overflow: hidden; pointer-events: none; }
+.ov-meter i { position: absolute; left: 0; right: 0; bottom: 0; height: 0%; background: linear-gradient(to top, #2ecc40 0%, #2ecc40 60%, #ffdc00 80%, #ff4136 100%); background-size: 100% var(--mh, 200px); background-position: bottom; }
+#ovMixLoops { display: none; }
+body.ov.tab-mix #ovMixLoops { display: block; position: fixed; left: var(--leftW); right: 4px; top: calc(var(--top) + var(--availH) * 0.56 + 4px); bottom: calc(var(--bot) + 2px); overflow-y: auto; z-index: 500; }
+body.ov.tab-mix #ovMixLoops #zoneLoops { display: block !important; position: static !important; margin: 0 !important; }
+@media (orientation: landscape) and (max-height: 500px) {
+  body.ov { --instH: 150px; --songH: 0px; --bot: 0px; --leftW: 44px; }
+  body.ov.tab-drums #ovSong, body.ov.tab-synths #ovSong { display: none; }
+  body.ov #ovBottom { left: auto; right: 140px; bottom: 6px; }
+  body.ov #hBar { left: auto !important; right: 346px !important; bottom: 6px !important; }
+  body.ov #topTransport { bottom: 4px !important; }
+  body.ov.tab-drums #gridDrawer, body.ov.tab-synths #gridDrawer { right: 4px !important; height: calc(100dvh - var(--top) - var(--instH) - 60px) !important; }
+  body.ov.tab-drums #padStage, body.ov.tab-synths #zoneCenter { top: calc(100dvh - var(--instH) - 56px) !important; right: 4px !important; }
+  body.ov #bendBar { bottom: 60px !important; height: 150px !important; }
+  body.ov #ovLoops { bottom: 216px; }
+}
+body.ov .grid-drawer .card { padding: 4px 6px 4px !important; height: 100%; }
+body.ov .grid-drawer .card h2 { display: none; }
+body.ov .grid-drawer .grid-top-row { flex-wrap: nowrap !important; overflow-x: auto; margin-bottom: 2px !important; gap: 4px !important; font-size: 0.72rem; scrollbar-width: none; }
+body.ov .grid-drawer .grid-top-row::-webkit-scrollbar { display: none; }
+body.ov .grid-drawer .grid-top-row > * { flex: none; }
+body.ov .grid-drawer .grid-top-row .btn { padding: 4px 8px; font-size: 0.72rem; min-height: 0; height: 28px; }
+body.ov .grid-drawer .grid-top-row select { height: 28px; font-size: 0.72rem; }
+body.ov .grid-drawer .grid-editing-note { font-size: 0.64rem; margin-bottom: 2px !important; min-height: 0; }
+body.ov #gridWrap { overflow: auto !important; touch-action: pan-x pan-y; }
+body.ov #gridWrap .grid-cell { touch-action: pan-x pan-y; }
+body.ov .grid-rows:has(.grid-steps.tonal) { height: auto !important; }
+body.ov .grid-row:has(.grid-steps.tonal) { flex: none !important; height: 18px; max-height: none; }
+body.ov.tab-drums #zoneCenter, body.ov.tab-mix #zoneCenter { visibility: hidden !important; }
+body.ov .grid-drawer .grid-top-row, body.ov .grid-drawer .grid-editing-note { flex: none !important; }
+body.ov #loopList .loop-item .play-toggle { display: none !important; }
+body.ov.tab-mix #mixView { overflow-y: auto !important; overflow-x: hidden; }
+body.ov .mix-strips.ov-swipe { height: auto !important; touch-action: pan-x pan-y !important; }
+body.ov #secMenu { z-index: 980 !important; }
+body.ov #historyPanel { z-index: 960 !important; }
+body.ov #assignMenu { z-index: 985 !important; }
+body.ov .songs-panel:not(.transport-panel) { z-index: 960 !important; top: 50px !important; left: 6px !important; right: 6px !important; width: auto !important; }
+body.ov #kitDrawer { z-index: 970 !important; left: 4px !important; right: 4px !important; bottom: calc(var(--bot) + 4px) !important; }
+@media (orientation: landscape) and (max-height: 500px) { body.ov #kitDrawer { bottom: 60px !important; } }
+@media (orientation: landscape) and (max-height: 500px) {
+  body.ov #ovBottom { right: 196px !important; }
+  body.ov #hBar { right: 402px !important; width: 170px !important; }
+  body.ov #elapsed { bottom: 70px !important; width: 60px !important; }
+  body.ov .grid-rows { height: auto !important; }
+  body.ov .grid-row { flex: none !important; height: 20px !important; max-height: none !important; }
+  body.ov.tab-mix #ovMixLoops { bottom: 60px; }
+}
 </style>
 
 </head>
@@ -2989,6 +3113,19 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     else if (auto && auto.full){ text = "Custom slots full, " + kitWheelName(before) + " kept as is\n" + text; ms = 2600; }
     kitWheelShowLabel(text, ms);
   }
+  // Vertical bar: one push steps to the next or previous preset (kits on Drums, sounds on Synths).
+  function wheelStepPreset(dir){
+    if (currentInstrument === "drums"){ kitWheelStep(dir); try { if (window.__bbOv) window.__bbOv.presetChanged(); } catch(e){} return; }
+    const labels = PRESET_LABELS[currentInstrument] || [];
+    if (!labels.length) return;
+    const cur = currentPresets[currentInstrument] || 0;
+    const next = (cur + dir + labels.length) % labels.length;
+    currentPresets[currentInstrument] = next;
+    renderPresetRow(); updatePanelVisibility();
+    try { renderSynthMap(); } catch(e){}
+    try { if (window.__bbOv) window.__bbOv.presetChanged(); } catch(e){}
+    kitWheelShowLabel((dir > 0 ? "\u25B2 " : "\u25BC ") + labels[next], 1200);
+  }
   function kitWheelThumb(f){ bendThumb.style.top = (50 - f * 50) + "%"; }
   function kitWheelSpringBack(){
     cancelAnimationFrame(kwAnim);
@@ -3042,7 +3179,8 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     if (!kwUnlocked) return;   // locked: the wheel doesn't move
     const f = kitWheelFrac(e);
     kitWheelThumb(f);
-    if (kwLatched === 0 && Math.abs(f) >= 0.4){ kwLatched = f > 0 ? 1 : -1; kwSwitched = true; openKitDrawer(document.body.classList.contains("tab-synths") ? (kwLatched > 0 ? "instruments" : "sounds") : (kwLatched > 0 ? "presets" : "custom")); }
+    if (kwLatched === 0 && Math.abs(f) >= 0.4){ kwLatched = f > 0 ? 1 : -1; kwSwitched = true; wheelStepPreset(kwLatched); }
+    else if (false){ openKitDrawer(document.body.classList.contains("tab-synths") ? (kwLatched > 0 ? "instruments" : "sounds") : (kwLatched > 0 ? "presets" : "custom")); }
     else if (kwLatched !== 0 && Math.abs(f) <= 0.15) kwLatched = 0;   // back near centre: ready to click again
   });
   function kitWheelUp(e){
@@ -3052,13 +3190,17 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     if (kwUnlocked){
       kitWheelSpringBack();
       kwLastTapAt = 0;
-      if (kwSwitched) kitWheelLock();   // moved it and let go: locked again, needs a new tap
+      if (kwSwitched) kitWheelArmTimeout();   // moved it and let go: stays unlocked a few seconds for another push
       else kitWheelArmTimeout();        // not moved yet: stays unlocked for a few seconds
       kwSwitched = false;
       return;
     }
     // Locked press: a quick, still tap unlocks it; a hold or a drag does nothing.
-    if (e.type === "pointerup" && !kwMoved && now - kwDownAt <= KW_TAP_MAX_MS){ kitWheelArm(); kitWheelArmTimeout(); }
+    // Double tap: two quick, still taps unlock it. One tap, a hold or a drag does nothing.
+    if (e.type === "pointerup" && !kwMoved && now - kwDownAt <= KW_TAP_MAX_MS){
+      if (kwLastTapAt && now - kwLastTapAt <= 450){ kwLastTapAt = 0; kitWheelArm(); kitWheelArmTimeout(); }
+      else kwLastTapAt = now;
+    }
   }
   bendBar.addEventListener("pointerup", kitWheelUp);
   bendBar.addEventListener("pointercancel", kitWheelUp);
@@ -3679,9 +3821,9 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     { open: () => document.getElementById("exportOverlay").classList.contains("show"), close: () => closeExportDialog() },
     { open: () => historyPanel.style.display === "block", close: () => { historyPanel.style.display = "none"; } },
     { open: () => document.getElementById("songsPanel").style.display === "block", close: () => { document.getElementById("songsPanel").style.display = "none"; } },
-    { open: () => document.getElementById("transportPanel").style.display === "block", close: () => { document.getElementById("transportPanel").style.display = "none"; } },
-    { open: () => document.getElementById("gridDrawer").classList.contains("open"), close: () => closeGridDrawer() },
-    { open: () => helpModeActive, close: () => setHelpMode(false) },
+    { open: () => !document.body.classList.contains("ov") && document.getElementById("transportPanel").style.display === "block", close: () => { document.getElementById("transportPanel").style.display = "none"; } },
+    { open: () => !document.body.classList.contains("ov") && document.getElementById("gridDrawer").classList.contains("open"), close: () => closeGridDrawer() },
+    { open: () => !document.body.classList.contains("ov") && helpModeActive, close: () => setHelpMode(false) },
   ];
   function updateEsc(){
     let any = false;
@@ -4501,6 +4643,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   }
 
   const MIX_PER_BANK = 4;
+  let mixScrollKeep = 0;
   let mixBank = 0;
   const MIX_LOOKS = {
     drums: ["🥁", "#c98a1b"], piano: ["🎹", "#3d6fb5"], classical: ["🎼", "#6b4fa0"],
@@ -4526,10 +4669,14 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       mute.textContent = track.muted ? "🔇" : "🔊";
       mute.title = track.muted ? "Unmute this track" : "Mute this track";
       mute.addEventListener("click", () => { track.muted = !track.muted; persistLoops(); renderLoopList(); });
-      strip.appendChild(mute);
+      const ms = document.createElement("div"); ms.className = "mix-ms";
+      ms.appendChild(mute); ms.appendChild(makeSoloBtn(loop, track, "mix-solo"));
+      strip.appendChild(ms);
     } else {
+      const ms = document.createElement("div"); ms.className = "mix-ms";
       const tag = document.createElement("div"); tag.className = "mix-tag"; tag.textContent = "LOOP";
-      strip.appendChild(tag);
+      ms.appendChild(tag); ms.appendChild(makeSoloBtn(loop, null, "mix-solo"));
+      strip.appendChild(ms);
     }
     const onChange = mixHandler(loop, track);
     const who = (track ? nm.textContent : loop.name) + " ";
@@ -4557,6 +4704,16 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     }
     const chans = [];
     loops.forEach(loop => { chans.push([loop, null]); loop.tracks.forEach(t => chans.push([loop, t])); });
+    if (document.body.classList.contains("ov")){
+      // Overhaul: every channel in one row you swipe sideways; loops list sits below.
+      const keep = (box.querySelector(".mix-strips") || {}).scrollLeft || mixScrollKeep || 0;
+      const row = document.createElement("div"); row.className = "mix-strips ov-swipe";
+      chans.forEach(([loop, track]) => { const st = mixStrip(loop, track); st.dataset.loop = loop.id; st.dataset.track = track ? track.id : ""; row.appendChild(st); });
+      row.addEventListener("scroll", () => { mixScrollKeep = row.scrollLeft; });
+      box.appendChild(row);
+      requestAnimationFrame(() => { row.scrollLeft = keep; });
+      return;
+    }
     const banks = Math.ceil(chans.length / MIX_PER_BANK);
     mixBank = Math.min(Math.max(0, mixBank), banks - 1);
     const first = mixBank * MIX_PER_BANK;
@@ -5881,8 +6038,9 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     const timeouts = (prevState.timeouts instanceof Set) ? prevState.timeouts : new Set();
     const cycle = (prevState.cycle || 0) + 1;
     const later = (fn, delay) => { const h = setTimeout(() => { timeouts.delete(h); fn(); }, delay); timeouts.add(h); };
+    const anySolo = loop.tracks.some(t => t.solo);
     loop.tracks.forEach(track => {
-      if (track.muted) return;
+      if (track.muted || (anySolo && !track.solo)) return;
       const trackBus = ensureTrackBus(mixGraph, track);
       if (track.type === "audio"){
         const delay = (track.startOffsetMs || 0) * scale;
@@ -6447,6 +6605,28 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     metroLoopCount = n;
   }
 
+  // Solo: a soloed loop is what the main Play button plays; a soloed track is the only one heard in its loop.
+  function makeSoloBtn(loop, track, cls){
+    const o = track || loop;
+    const b = document.createElement("button");
+    b.className = cls + (o.solo ? " on" : "");
+    b.textContent = "S";
+    b.title = track ? (o.solo ? "Stop soloing this track" : "Solo this track — only soloed tracks in this loop are heard")
+                    : (o.solo ? "Stop soloing this loop" : "Solo this loop — Play plays only the soloed loops");
+    b.addEventListener("click", () => {
+      o.solo = !o.solo;
+      persistLoops();
+      if (!track && playbackState.size > 0 && !songPlay){
+        // Loops already playing: switch at once to what is soloed now.
+        const solo = loops.filter(l => l.solo);
+        stopAllLoopPlayback();
+        (solo.length ? solo : loops).forEach(l => playLoop(l));
+      }
+      renderLoopList();
+      try { if (document.body.classList.contains("tab-mix")) renderMixView(); } catch(e){}
+    });
+    return b;
+  }
   function renderLoopList(){
     syncMetronomeDefault();
     loopListEl.innerHTML = "";
@@ -6498,7 +6678,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       del.className = "loop-del"; del.textContent = "✕";
       del.title = "Delete loop";
       del.addEventListener("click", () => confirmDeleteLoop(loop.id));
-      header.appendChild(toggle); header.appendChild(info);
+      header.appendChild(toggle); header.appendChild(makeSoloBtn(loop, null, "loop-solo")); header.appendChild(info);
       if (loop.freeTake){
         const tempoBtn = document.createElement("button");
         tempoBtn.className = "mixer-toggle"; tempoBtn.textContent = "♩";
@@ -6584,7 +6764,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
           const label = document.createElement("div");
           label.className = "track-audio-label";
           label.textContent = "🎤 Mic take · " + fmtTime(track.durationMs || 0) + (track.mergeHistory && track.mergeHistory.length ? " · merged" : "");
-          row.appendChild(muteBtn); row.appendChild(label);
+          row.appendChild(muteBtn); row.appendChild(makeSoloBtn(loop, track, "track-solo")); row.appendChild(label);
           if (track.mergeHistory && track.mergeHistory.length){
             const unmergeBtn = document.createElement("button");
             unmergeBtn.className = "loop-export track-unmerge"; unmergeBtn.textContent = "↶";
@@ -6640,7 +6820,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
         editBtn.title = "Edit this track in the grid";
         editBtn.addEventListener("click", () => loadTrackIntoGrid(loop, track));
 
-        row.appendChild(muteBtn); row.appendChild(instSel); row.appendChild(presetSel); row.appendChild(editBtn); row.appendChild(trackExportBtn); row.appendChild(makeTrackMixBtn()); row.appendChild(delTrackBtn);
+        row.appendChild(muteBtn); row.appendChild(makeSoloBtn(loop, track, "track-solo")); row.appendChild(instSel); row.appendChild(presetSel); row.appendChild(editBtn); row.appendChild(trackExportBtn); row.appendChild(makeTrackMixBtn()); row.appendChild(delTrackBtn);
         tracksWrap.appendChild(row);
         appendTrackMixPanelIfOpen();
       });
@@ -6654,7 +6834,8 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
 
   // ---------- Editable step grid ----------
   let STEPS = 16;
-  const GRID_SEMITONES = [12,11,10,9,8,7,6,5,4,3,2,1,0]; // high to low, one octave
+  const GRID_SEMITONES = []; for (let gs = 24; gs >= -24; gs--) GRID_SEMITONES.push(gs); // high to low, C2–C6, fixed pitch (not moved by the octave buttons)
+  function gridNoteFreq(semitoneFromC4){ return 440 * Math.pow(2, (60 + semitoneFromC4 - 69) / 12); }
   // tonalGrid[semitone][step] = note length in steps (0 = no note starts here).
   const tonalGrid = {}; GRID_SEMITONES.forEach(s => { tonalGrid[s] = new Array(STEPS).fill(0); });
   const drumGrid = {}; KEY_ORDER.forEach((k,i) => { drumGrid[i] = new Array(STEPS).fill(false); });
@@ -6697,10 +6878,11 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       });
     } else {
       GRID_SEMITONES.forEach(semitone => {
-        const name = NOTE_NAMES[semitone % 12];
+        const name = NOTE_NAMES[((semitone % 12) + 12) % 12];
         const isBlack = name.indexOf("#") !== -1;
         const row = document.createElement("div"); row.className = "grid-row" + (isBlack ? " black" : "");
-        const label = document.createElement("div"); label.className = "grid-row-label"; label.textContent = name;
+        row.dataset.semi = semitone;
+        const label = document.createElement("div"); label.className = "grid-row-label"; label.textContent = name + (name === "C" ? (4 + Math.floor(semitone / 12)) : "");
         row.appendChild(label);
         const steps = document.createElement("div"); steps.className = "grid-steps tonal";
         const cells = [];
@@ -6880,7 +7062,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
           const t0 = s * dur;
           const t1 = t0 + dur * (Math.max(1, tonalGrid[semitone][s]) - 0.15);
           gridTimeouts.push(setTimeout(() => {
-            const voice = startVoice(currentInstrument, noteFreq(semitone), currentPresets[currentInstrument] || 0);
+            const voice = startVoice(currentInstrument, gridNoteFreq(semitone), currentPresets[currentInstrument] || 0);
             if (voice) gridVoices.set(key, voice);
           }, t0));
           gridTimeouts.push(setTimeout(() => {
@@ -6927,7 +7109,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
         for (let s = 0; s < STEPS; s++){
           if (!tonalGrid[semitone][s]) continue;
           const id = "grid_" + semitone;
-          const freq = noteFreq(semitone);
+          const freq = gridNoteFreq(semitone);
           events.push({kind:"on", id, freq, t: s * dur});
           const len = Math.max(1, tonalGrid[semitone][s] | 0);
           events.push({kind:"off", id, t: s * dur + dur * (len - 0.15)});
@@ -7081,8 +7263,8 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
 
   function semitoneFromFreq(freq){
     const midi = 69 + 12 * Math.log2(freq / 440);
-    let semitone = Math.round(midi - 60 - octaveShift * 12);
-    semitone = Math.max(0, Math.min(12, semitone));
+    let semitone = Math.round(midi - 60);
+    semitone = Math.max(-24, Math.min(24, semitone));
     return semitone;
   }
 
@@ -7364,16 +7546,29 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   const stageMixBtn = makeTopBtn("stageMixBtn", "stage-mini", "🎚️", "Mixdown — export the song (all loops, or just the ones playing) as WAV or MP3.");
   stageRecBtn.after(stagePlayBtn, stageSaveBtn, stageLoadBtn, stageMixBtn);
 
+  // One main Play button. While anything plays it stops everything. Otherwise it plays the loops you
+  // soloed, else the song (when the Song row has parts in it), else every loop in the part together.
+  function anyPlaying(){ return playbackState.size > 0 || !!songPlay; }
   function updatePlayAllLabels(){
-    const playing = playbackState.size > 0;
-    playAllBtn.innerHTML = playing ? "■<br>Stop" : "▶<br>Play";
-    stagePlayBtn.textContent = playing ? "■" : "▶";
+    const playing = anyPlaying();
+    const h = playing ? "■<br>Stop" : "▶<br>Play";
+    if (playAllBtn.innerHTML !== h) playAllBtn.innerHTML = h;
+    const t = playing ? "■" : "▶";
+    if (stagePlayBtn.textContent !== t) stagePlayBtn.textContent = t;
   }
   function togglePlayAll(){
-    if (playbackState.size > 0){ stopAllLoopPlayback(); renderLoopList(); }
-    else { loops.forEach(l => playLoop(l)); }
+    if (songPlay){ playSong(); }
+    else if (playbackState.size > 0){ stopAllLoopPlayback(); renderLoopList(); }
+    else {
+      const solo = loops.filter(l => l.solo);
+      if (solo.length) solo.forEach(l => playLoop(l));
+      else if (secState && secState.arr.some(id => { const x = secById(id); return x && partLenSec(secLoops(x)) > 0; })) playSong();
+      else loops.forEach(l => playLoop(l));
+    }
     updatePlayAllLabels();
+    setTimeout(updatePlayAllLabels, 60);
   }
+  setInterval(updatePlayAllLabels, 300);
   new MutationObserver(updatePlayAllLabels).observe(loopListEl, { childList: true });
 
   function openSongsIn(mode){
@@ -7594,12 +7789,10 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
 
   let hbPid = null, hbUnlocked = false, hbStartX = 0, hbDownAt = 0, hbMoved = false, hbLatched = 0, hbUsed = false,
       hbLastTapAt = 0, hbArmTimer = null, hbAnim = null, hbScrollAnim = null, hbFrac = 0, hbLabelTimer = null;
-  function hBarMode(){
-    const b = document.body.classList;
-    if (b.contains("tab-synths") && b.contains("bend-on")) return "keys";
-    if (b.contains("tab-mix") && document.querySelector("#mixView .mix-bank")) return "mix";
-    return null;
-  }
+  const HB_TABS = ["drums", "synths", "mix"];
+  const HB_TAB_LABELS = { drums: "\uD83E\uDD41 Drums", synths: "\uD83C\uDFB9 Synths", mix: "\uD83C\uDF9A\uFE0F Mix" };
+  function hBarCurTab(){ return HB_TABS.find(t => document.body.classList.contains("tab-" + t)) || null; }
+  function hBarMode(){ return hBarCurTab() ? "tabs" : null; }
   function hBarShowLabel(text){
     hBarLabel.textContent = text;
     hBarLabel.classList.add("show");
@@ -7635,7 +7828,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   function hBarSync(){
     const m = hBarMode();
     hBar.classList.toggle("h-off", !m);
-    if (m !== hbLastMode){ hbLastMode = m; hBarReset(); }
+    if (m !== hbLastMode){ const keep = hbPid !== null && m && hbLastMode; hbLastMode = m; if (!keep) hBarReset(); }
   }
   function hBarFrac(e){
     const r = hBar.getBoundingClientRect();
@@ -7662,9 +7855,15 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     if (!mode) return;
     const f = hBarFrac(e);
     hBarThumb(f);
-    if (mode === "keys"){
-      if (Math.abs(f) >= 0.12) hbUsed = true;
-      if (!hbScrollAnim) hbScrollAnim = requestAnimationFrame(hBarScrollLoop);
+    if (mode === "tabs"){
+      if (hbLatched === 0 && Math.abs(f) >= 0.4){
+        hbLatched = f > 0 ? 1 : -1; hbUsed = true;
+        const cur = HB_TABS.indexOf(hBarCurTab());
+        const next = HB_TABS[(cur + hbLatched + HB_TABS.length) % HB_TABS.length];
+        setTab(next);
+        hBarShowLabel((hbLatched > 0 ? "\u25B6 " : "\u25C0 ") + HB_TAB_LABELS[next]);
+        hbUnlocked = true; hBar.classList.add("h-armed");
+      } else if (hbLatched !== 0 && Math.abs(f) <= 0.15) hbLatched = 0;   // back near centre: ready to push again
     } else if (mode === "mix"){
       if (hbLatched === 0 && Math.abs(f) >= 0.4){
         hbLatched = f > 0 ? 1 : -1; hbUsed = true;
@@ -8435,6 +8634,8 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       if (pmEl){ target = pmEl.parentNode; before = pmEl; }
     } else if (b.contains("tab-synths")){ target = synthMapWrap; before = document.getElementById("synthMap"); }
     else if (b.contains("tab-loops")){ target = document.getElementById("zoneLoops"); before = document.getElementById("loopList"); }
+    // Overhaul: the Song row sits under the keys / pads, in its own strip.
+    if (b.contains("ov") && (b.contains("tab-drums") || b.contains("tab-synths")) && document.getElementById("ovSong")){ target = document.getElementById("ovSong"); before = null; }
     if (!target){ if (secBar.parentNode) secBar.parentNode.removeChild(secBar); return; }
     if (secBar.parentNode !== target || secBar.nextSibling !== before) target.insertBefore(secBar, before);
     renderSectionBar();
@@ -8450,7 +8651,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     placeSecBar();
   }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
   // Re-place after the pad stage rebuilds its map.
-  new MutationObserver(function(){ if (document.body.classList.contains("tab-drums") && document.getElementById("patternMap") && secBar.parentNode !== document.getElementById("patternMap").parentNode) placeSecBar(); })
+  new MutationObserver(function(){ if (document.body.classList.contains("tab-drums") && !document.body.classList.contains("ov") && document.getElementById("patternMap") && secBar.parentNode !== document.getElementById("patternMap").parentNode) placeSecBar(); })
     .observe(document.getElementById("stageSwitcher"), { childList: true });
   // Part lengths follow the loops and the tempo.
   new MutationObserver(function(){ renderSectionBar(); }).observe(loopListEl, { childList: true });
@@ -8570,6 +8771,253 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     deleteSection: deleteSection, liveArrangement: liveArrangement, arrangementLenSec: arrangementLenSec, arrangementEntries: arrangementEntries, get songPlay(){ return songPlay; },
     synthMapOn: synthMapOn, synthMapOff: synthMapOff, get spm(){ return spm; },
     get inst(){ return currentInstrument; }, get preset(){ return currentPresets[currentInstrument]; }, get playingCount(){ return playbackState.size; } };
+
+  // =====================================================================
+  // ---------- Overhaul layout: loop column, docked grid, bottom row, File menu, meters ----------
+  (function setupOverhaul(){
+    const B = document.body;
+    B.classList.add("ov");
+    const $ = id => document.getElementById(id);
+    const mk = (tag, id, html) => { const e = document.createElement(tag); if (id) e.id = id; if (html != null) e.innerHTML = html; return e; };
+
+    // Top bar: preset label (left), tuning (centre-right), File, Help.
+    const top = mk("div", "ovTop");
+    const presetBtn = mk("button", "ovPreset"); presetBtn.type = "button";
+    presetBtn.title = "The sound you're playing. Push the left bar up or down to change it, or tap here to pick one.";
+    const fileBtn = mk("button", "ovFileBtn", "📁 File"); fileBtn.type = "button";
+    top.append(presetBtn, mk("span", "ovTopSpacer"), $("tuneBadge"), fileBtn, $("helpBtn"));
+    B.appendChild(top);
+
+    function presetText(){
+      if (currentInstrument === "drums"){
+        const cp = currentPresets.drums;
+        let k = typeof cp === "number" ? (PRESET_LABELS.drums || [])[cp] : null;
+        if (!k){ try { const kit = savedKitById(cp); k = kit && kit.name; } catch(e){} }
+        return "<small>Kit</small>" + escHtml(String(k || "Kit"));
+      }
+      const inst = (INSTRUMENTS.find(i => i.id === currentInstrument) || {}).label || currentInstrument;
+      const p = (PRESET_LABELS[currentInstrument] || [])[currentPresets[currentInstrument] || 0];
+      return "<small>" + escHtml(String(inst)) + "</small>" + escHtml(String(p || ""));
+    }
+    function updatePresetLabel(){ const h = presetText(); if (presetBtn.innerHTML !== h) presetBtn.innerHTML = h; }
+    presetBtn.addEventListener("click", () => { try { openKitDrawer(currentInstrument === "drums" ? "presets" : "instruments"); } catch(e){ toggleSettings(true); } });
+
+    // File menu: Save, Load, New, Import, Mixdown, History.
+    const fileMenu = mk("div", "ovFileMenu");
+    [["💾 Save", "saveOnlyBtn"], ["📂 Load", "loadOnlyBtn"], ["✨ New", "newProjectBtn"], ["📥 Import", "importAudioBtn"], ["🎚 Mixdown", "mixdownBtn"], ["🕘 History", "stageHistoryBtn"]].forEach(([label, id]) => {
+      const b = mk("button", null, label); b.type = "button"; b.dataset.target = id;
+      b.addEventListener("click", () => { fileMenu.classList.remove("show"); const t = $(id); if (t) t.click(); });
+      fileMenu.appendChild(b);
+    });
+    B.appendChild(fileMenu);
+    fileBtn.addEventListener("click", e => { e.stopPropagation(); fileMenu.classList.toggle("show"); });
+
+    // Help: shown as a strip at the top, pushing the page down, not over it.
+    const _setHelp = setHelpMode;
+    new MutationObserver(() => B.classList.toggle("ov-help", B.classList.contains("help-mode"))).observe(B, { attributes: true, attributeFilter: ["class"] });
+
+    // Bottom row for the left thumb: Drums, Keys, Mix, Tuner.
+    const bottom = mk("div", "ovBottom");
+    const tabBtns = {};
+    [["drums", "🥁", "Drums"], ["synths", "🎹", "Keys"], ["mix", "🎚", "Mix"]].forEach(([t, i, l]) => {
+      const b = mk("button", null, '<span class="i">' + i + "</span>" + l); b.type = "button"; b.dataset.tab = t;
+      b.addEventListener("click", () => setTab(t));
+      tabBtns[t] = b; bottom.appendChild(b);
+    });
+    const tunerB = mk("button", null, '<span class="i">🎸</span>Tuner'); tunerB.type = "button";
+    tunerB.addEventListener("click", () => { const t = $("tunerBtn"); if (t) t.click(); });
+    bottom.appendChild(tunerB);
+    B.appendChild(bottom);
+
+    // Settings beside Play. Closes on a second tap or a tap outside it.
+    const setBtn = mk("button", "ovSetBtn", "⚙️"); setBtn.type = "button"; setBtn.title = "Settings";
+    $("topTransport").appendChild(setBtn);
+    B.appendChild($("elapsed"));
+    const panel = $("transportPanel");
+    B.appendChild(panel);
+    const extra = mk("div", "ovSetExtra");
+    extra.appendChild($("zoneSoundControls"));
+    ["customParamsCard", "kitBuilderCard"].forEach(id => { const e = $(id); if (e) extra.appendChild(e); });
+    panel.appendChild(extra);
+    function settingsOpen(){ return panel.style.display !== "none" && panel.style.display !== ""; }
+    function toggleSettings(on){ panel.style.display = (on === undefined ? !settingsOpen() : on) ? "block" : "none"; setBtn.classList.toggle("on", settingsOpen()); }
+    panel.style.display = "none";
+    setBtn.addEventListener("click", e => { e.stopPropagation(); toggleSettings(); });
+    let swallowClick = false;
+    document.addEventListener("click", e => { if (swallowClick){ swallowClick = false; e.stopPropagation(); e.preventDefault(); } }, true);
+    document.addEventListener("pointerdown", e => {
+      if (settingsOpen() && !panel.contains(e.target) && !setBtn.contains(e.target) && !e.target.closest("#kitDrawer, #secMenu, .modal, .overlay, dialog")){
+        // A tap outside only closes Settings; it doesn't also press what's under it.
+        toggleSettings(false); swallowClick = true; setTimeout(() => { swallowClick = false; }, 600);
+        e.stopPropagation(); e.preventDefault(); return;
+      }
+      if (fileMenu.classList.contains("show") && !fileMenu.contains(e.target) && !fileBtn.contains(e.target)) fileMenu.classList.remove("show");
+    }, true);
+
+    // Song row strip under the keys / pads.
+    B.appendChild(mk("div", "ovSong"));
+    // Loops list sits under the mixers on Mix.
+    const mixLoops = mk("div", "ovMixLoops");
+    mixLoops.appendChild($("zoneLoops"));
+    B.appendChild(mixLoops);
+
+    // Grid docked open above the keys / pads.
+    gridDrawer.classList.add("open");
+    $("topTransport").insertBefore($("playAllBtn"), $("recBtn"));
+    // Keys grid spans C2–C6: scroll it to the notes you're using (else around middle C).
+    const gridWrapEl = $("gridWrap");
+    const _renderGrid = renderGrid;
+    renderGrid = function(){
+      const r = _renderGrid.apply(this, arguments);
+      try {
+        const key = currentInstrument + "|" + (gridTargetTrackId || "") + "|" + (gridTargetLoopId || "");
+        if (currentInstrument !== "drums" && gridWrapEl.dataset.ovKey !== key){
+          gridWrapEl.dataset.ovKey = key;
+          let hi = 12;
+          const used = GRID_SEMITONES.filter(sm => tonalGrid[sm] && tonalGrid[sm].some(v => v));
+          if (used.length) hi = Math.min(24, used[0] + 2);
+          const row = gridRowsEl.querySelector('.grid-row[data-semi="' + hi + '"]');
+          if (row) requestAnimationFrame(() => { gridWrapEl.scrollTop = row.offsetTop - gridRowsEl.offsetTop; });
+        }
+        if (currentInstrument === "drums") gridWrapEl.dataset.ovKey = "";
+      } catch(e){}
+      return r;
+    };
+
+    // ---- Loop column on the far left ----
+    const col = mk("div", "ovLoops");
+    B.appendChild(col);
+    let selLoopId = null;
+    function audible(loop){
+      if (!playbackState.has(loop.id)) return false;
+      const anySolo = loop.tracks.some(t => t.solo);
+      return loop.tracks.some(t => !t.muted && (!anySolo || t.solo));
+    }
+    function renderCol(){
+      const sig = loops.map(l => l.id + ":" + (audible(l) ? 1 : 0) + ":" + (l.id === selLoopId ? 1 : 0)).join("|");
+      if (col.dataset.sig === sig) return;
+      col.dataset.sig = sig; col.innerHTML = "";
+      loops.forEach((l, i) => {
+        const d = mk("button", null, String(i + 1)); d.type = "button";
+        d.className = "ov-dot" + (audible(l) ? " lit" : "") + (l.id === selLoopId ? " sel" : "");
+        d.title = (l.name || ("Loop " + (i + 1))) + " — tap to edit it in the grid";
+        d.dataset.loop = l.id;
+        d.addEventListener("click", () => selectLoop(l.id));
+        col.appendChild(d);
+      });
+    }
+    function trackFor(loop, tab){
+      return loop.tracks.find(t => tab === "drums" ? t.instrument === "drums" : (t.instrument !== "drums" && t.events && t.events.length && t.kind !== "audio" && !t.clipId));
+    }
+    // Loads the selected loop's track for the instrument you're on into the grid (or sets the grid to add a new track to it).
+    function loadSelIntoGrid(){
+      const loop = loops.find(l => l.id === selLoopId); if (!loop) return;
+      const tab = currentTab === "synths" ? "synths" : "drums";
+      const tr = trackFor(loop, tab);
+      if (tr){ if (gridTargetTrackId !== tr.id) { try { loadTrackIntoGrid(loop, tr); } catch(e){} } }
+      else {
+        try { gridTargetTrackId = null; clearGridState(); resizeGridToLoop(loop); } catch(e){}
+        try { gridTargetSelect.value = loop.id; gridTargetSelect.dispatchEvent(new Event("change")); } catch(e){}
+        try { renderGrid(); } catch(e){}
+        gridEditingNote.textContent = (loop.name || "This loop") + " has no " + (tab === "drums" ? "drum" : "keys") + " track yet. Tap cells, then Save to add one.";
+      }
+      lastSig = gridSig();
+    }
+    function selectLoop(id){
+      selLoopId = id; renderCol();
+      if (currentTab === "mix"){
+        const loop = loops.find(l => l.id === id);
+        setTab(loop && !trackFor(loop, "drums") && trackFor(loop, "synths") ? "synths" : "drums");
+      }
+      loadSelIntoGrid();
+    }
+
+    // ---- Editable grid: a change you make to a loaded track is saved to it straight away ----
+    const gridSig = () => JSON.stringify(drumGrid) + JSON.stringify(tonalGrid) + STEPS;
+    let lastSig = null, downSig = null;
+    gridRowsEl.addEventListener("pointerdown", () => { downSig = gridSig(); }, true);
+    const commitSoon = () => setTimeout(commitGrid, 60);
+    gridRowsEl.addEventListener("pointerup", commitSoon);
+    gridRowsEl.addEventListener("pointercancel", commitSoon);
+    function commitGrid(){
+      if (downSig === null) return;
+      const before = downSig; downSig = null;
+      const sig = gridSig(); if (sig === before) return;
+      const loop = loops.find(l => l.id === gridTargetLoopId);
+      const track = loop && gridTargetTrackId ? loop.tracks.find(t => t.id === gridTargetTrackId) : null;
+      if (!track) return; // nothing loaded: the grid's own Save adds a new track
+      const built = buildTrackFromGrid(loop.bpm || currentBPM());
+      if ((built.instrument === "drums") !== (track.instrument === "drums")) return;
+      track.events = built.events;
+      if (built.instrument !== "drums"){ track.instrument = built.instrument; track.preset = built.preset; }
+      lastSig = sig;
+      persistLoops(); renderLoopList();
+      gridEditingNote.textContent = "Edit saved to " + (loop.name || "the loop") + ".";
+    }
+
+    // ---- Level meters on each Mix channel ----
+    let silent = null;
+    function analyserFor(bus){
+      if (!bus || !audioCtx) return null;
+      if (!bus._ovAn){
+        try {
+          if (!silent){ silent = audioCtx.createGain(); silent.gain.value = 0; silent.connect(audioCtx.destination); }
+          const an = audioCtx.createAnalyser(); an.fftSize = 512;
+          (bus.panner || bus.gain).connect(an); an.connect(silent);
+          bus._ovAn = an; bus._ovBuf = new Float32Array(an.fftSize); bus._ovPeak = 0;
+        } catch(e){ return null; }
+      }
+      return bus;
+    }
+    function busFor(loopId, trackId){
+      const g = activeMixGraphs.get(loopId); if (!g) return null;
+      return trackId ? g.trackBuses.get(trackId) : g.loopBus;
+    }
+    function tickMeters(){
+      if (currentTab === "mix"){
+        document.querySelectorAll("#mixView .mix-strip[data-loop]").forEach(st => {
+          let m = st.querySelector(".ov-meter");
+          if (!m){ m = mk("div", null, "<i></i>"); m.className = "ov-meter"; st.appendChild(m); }
+          const bus = analyserFor(busFor(st.dataset.loop, st.dataset.track || null));
+          let lvl = 0;
+          if (bus && playbackState.has(st.dataset.loop)){
+            bus._ovAn.getFloatTimeDomainData(bus._ovBuf);
+            let pk = 0; for (let i = 0; i < bus._ovBuf.length; i++){ const v = Math.abs(bus._ovBuf[i]); if (v > pk) pk = v; }
+            const db = pk > 0 ? 20 * Math.log10(pk) : -100;
+            const target = Math.max(0, Math.min(1, (db + 48) / 48));
+            bus._ovPeak = target > bus._ovPeak ? target : bus._ovPeak * 0.88;
+            lvl = bus._ovPeak;
+          }
+          const bar = m.firstChild;
+          bar.style.setProperty("--mh", m.clientHeight + "px");
+          bar.style.height = Math.round(lvl * 100) + "%";
+          st.classList.toggle("ov-sounding", lvl > 0.05);
+        });
+      }
+      requestAnimationFrame(tickMeters);
+    }
+    requestAnimationFrame(tickMeters);
+
+    // ---- Keep everything in step ----
+    function syncUi(){
+      Object.keys(tabBtns).forEach(t => tabBtns[t].classList.toggle("on", currentTab === t));
+      updatePresetLabel();
+      if (selLoopId && !loops.some(l => l.id === selLoopId)) selLoopId = null;
+      if (!selLoopId && gridTargetLoopId && loops.some(l => l.id === gridTargetLoopId)) selLoopId = gridTargetLoopId;
+      renderCol();
+    }
+    setInterval(syncUi, 250);
+    const _setTab = setTab;
+    setTab = function(t, force){
+      if (t === "loops") t = "mix";
+      _setTab(t, force);
+      gridDrawer.classList.add("open");
+      if (selLoopId && (t === "drums" || t === "synths")) setTimeout(loadSelIntoGrid, 0);
+      try { placeSecBar(); } catch(e){}
+      syncUi();
+    };
+    window.__bbOv = { presetChanged: updatePresetLabel, selectLoop, commitGrid, get selLoopId(){ return selLoopId; } };
+  })();
 
   let startTab = "drums";
   try { const st = localStorage.getItem("web_instrument_tab"); if (TAB_NAMES.indexOf(st) >= 0) startTab = st; } catch(e){}
