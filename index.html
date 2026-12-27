@@ -854,11 +854,16 @@ body.ov #hBar #hThumb::after { content: "Drums"; font-size: 9px; font-weight: 70
 body.ov.tab-synths #hBar #hThumb::after { content: "Keys"; }
 body.ov #hBar.h-armed #hThumb::after { content: "\\25C0 \\25B6"; font-size: 10px; font-weight: 400; letter-spacing: 2px; }
 body.ov #topTransport { position: fixed !important; right: 6px !important; bottom: 34px !important; top: auto !important; left: auto !important; width: auto !important; height: 66px !important; display: flex !important; flex-direction: row; align-items: center; gap: 6px; padding: 0 !important; background: none !important; border: none !important; box-shadow: none !important; z-index: 650; transform: none !important; }
-body.ov #topTransport > *:not(#playAllBtn):not(#recBtn):not(#ovSetBtn) { display: none !important; }
+body.ov #topTransport > *:not(#playAllBtn):not(#recBtn):not(#ovSetBtn):not(#ovMixBtn) { display: none !important; }
 body.ov #playAllBtn, body.ov #recBtn { position: static !important; width: 58px !important; height: 58px !important; margin: 0 !important; }
 #ovSetBtn { display: none; }
-body.ov #ovSetBtn { display: flex; order: -1; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--key-white-edge, #ccc); background: var(--card, #fff); font-size: 1.2rem; padding: 0; }
+body.ov #ovSetBtn { display: flex; order: -2; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--key-white-edge, #ccc); background: var(--card, #fff); font-size: 1.2rem; padding: 0; }
 body.ov #ovSetBtn.on { background: var(--accent, #2a7); }
+#ovMixBtn { display: none; }
+body.ov #ovMixBtn { display: flex; order: -1; flex-direction: column; align-items: center; justify-content: center; width: 52px; height: 44px; border-radius: 10px; border: 1px solid var(--key-white-edge, #ccc); background: var(--card, #fff); color: var(--ink, #111); font-size: 0.66rem; font-weight: 700; line-height: 1.1; padding: 0; }
+body.ov #ovMixBtn .i { font-size: 1rem; }
+body.ov #ovMixBtn.on { background: var(--accent, #2a7); border-color: var(--accent, #2a7); color: #fff; }
+body.ov #ovBottom { display: none !important; }
 body.ov #playAllBtn { order: 0; } body.ov #recBtn { order: 1; }
 #ovTuneTime { display: none; }
 body.ov #ovTuneTime { display: flex; position: fixed; right: 6px; bottom: 6px; align-items: center; gap: 6px; z-index: 650; }
@@ -9536,13 +9541,13 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     new MutationObserver(() => B.classList.toggle("ov-help", B.classList.contains("help-mode"))).observe(B, { attributes: true, attributeFilter: ["class"] });
 
     const bottom = mk("div", "ovBottom");
-    const mixBtn = mk("button", null, '<span class="i">🎚</span>Mix'); mixBtn.type = "button"; mixBtn.dataset.tab = "mix";
-    mixBtn.addEventListener("click", () => setTab(currentTab === "mix" ? (currentInstrument === "drums" ? "drums" : "synths") : "mix"));
-    bottom.appendChild(mixBtn);
     B.appendChild(bottom);
 
     const setBtn = mk("button", "ovSetBtn", "⚙️"); setBtn.type = "button"; setBtn.title = "Settings";
-    $("topTransport").appendChild(setBtn);
+    const mixBtn = mk("button", "ovMixBtn", '<span class="i">🎚</span>Mix'); mixBtn.type = "button"; mixBtn.dataset.tab = "mix";
+    mixBtn.title = "Mix";
+    mixBtn.addEventListener("click", () => setTab(currentTab === "mix" ? (currentInstrument === "drums" ? "drums" : "synths") : "mix"));
+    $("topTransport").append(setBtn, mixBtn);
     const tuneTime = mk("div", "ovTuneTime");
     tuneTime.appendChild($("tuneBadge"));
     tuneTime.appendChild($("elapsed"));
@@ -9560,7 +9565,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     let swallowClick = false;
     document.addEventListener("click", e => { if (swallowClick){ swallowClick = false; e.stopPropagation(); e.preventDefault(); } }, true);
     document.addEventListener("pointerdown", e => {
-      if (settingsOpen() && !panel.contains(e.target) && !setBtn.contains(e.target) && !e.target.closest("#kitDrawer, #secMenu, .modal, .overlay, dialog, #ovPresetWheel")){
+      if (settingsOpen() && !panel.contains(e.target) && !setBtn.contains(e.target) && !e.target.closest("#kitDrawer, #secMenu, .modal, .overlay, dialog, #ovPresetWheel, #ovMixBtn")){
         toggleSettings(false); swallowClick = true; setTimeout(() => { swallowClick = false; }, 600);
         e.stopPropagation(); e.preventDefault(); return;
       }
