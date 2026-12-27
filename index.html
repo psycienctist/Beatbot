@@ -4738,7 +4738,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   // instrument+preset active when it was played) into separate per-instrument
   // tracks. Handles both current recordings and older flat-event saves where
   // "off" events may be missing their instrument tag.
-  function groupRecordedEventsIntoTracks(events){
+  function groupRecordedEventsIntoTracks(events, endT){
     const groups = new Map();
     const order = [];
     const openNoteKey = new Map(); // id -> key, for the currently-open note with that id
@@ -4765,6 +4765,13 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
         openNoteKey.delete(ev.id);
       }
     });
+    // Keys still held when Stop was pressed end at Stop, so they don't ring on in the loop.
+    if (typeof endT === "number" && isFinite(endT)){
+      openNoteKey.forEach((key, id) => {
+        const g = groups.get(key);
+        if (g) g.events.push({kind:"off", id, t: Math.max(0, endT)});
+      });
+    }
     return order.map(k => {
       const g = groups.get(k);
       g.events.sort((a,b) => a.t - b.t);
@@ -5210,7 +5217,8 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
         recBtnLabel.textContent = "Record";
         micModeActive = false;
       } else if (recordedEvents.length > 0){
-        const tracks = groupRecordedEventsIntoTracks(recordedEvents);
+        const lastT = recordedEvents.reduce((m, ev) => Math.max(m, ev.t || 0), 0);
+        const tracks = groupRecordedEventsIntoTracks(recordedEvents, Math.max(lastT, Math.min(duration, performance.now() - recordStartTime)));
         // The safety copy is removed only once the take is stored with the song.
         const saved = commitTake(tracks, duration, currentBPM(), recordOverdubTarget);
         stopLiveEvents(saved !== false);
@@ -5636,10 +5644,47 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
 
   const openMixerPanels = new Set(); // "loop:<id>" / "track:<id>" — survives re-renders
 
+  // Gives every note in a track a matching release, for playback and export.
+  // A note with no release of its own (still held when Stop was pressed) ends
+  // at the loop's end; a note whose release wrapped round to the start of the
+  // loop (held across the loop point in an overdub) ends there in the next
+  // pass. Each note gets its own voice key ("vk"), so a note can never be left
+  // sounding forever and pile up, pass after pass.
+  function playableNoteEvents(events, duration){
+    const evs = (events || []).slice().sort((a, b) => (a.t - b.t) || ((a.kind === "off" ? -1 : 0) - (b.kind === "off" ? -1 : 0)));
+    const out = [];
+    const open = new Map();     // id -> pending note
+    const orphanOffs = new Map(); // id -> [t, ...] releases with no note before them
+    let n = 0;
+    const close = (note, t) => { out.push({ kind: "off", id: note.on.id, vk: note.vk, t: Math.max(t, note.on.t + 10) }); };
+    evs.forEach(ev => {
+      if (ev.kind === "on"){
+        const prev = open.get(ev.id);
+        if (prev) close(prev, ev.t);
+        const note = { on: ev, vk: ev.id + "~" + (n++) };
+        open.set(ev.id, note);
+        out.push(Object.assign({}, ev, { vk: note.vk }));
+      } else if (ev.kind === "off"){
+        const note = open.get(ev.id);
+        if (note){ close(note, ev.t); open.delete(ev.id); }
+        else { if (!orphanOffs.has(ev.id)) orphanOffs.set(ev.id, []); orphanOffs.get(ev.id).push(ev.t); }
+      } else {
+        out.push(ev);
+      }
+    });
+    open.forEach((note, id) => {
+      const wrapped = (orphanOffs.get(id) || []).filter(t => t < note.on.t);
+      if (wrapped.length && duration > 0) close(note, Math.min(duration + wrapped[0], note.on.t + duration));
+      else close(note, Math.max(duration || 0, note.on.t + 10));
+    });
+    out.sort((a, b) => (a.t - b.t) || ((a.kind === "off" ? -1 : 0) - (b.kind === "off" ? -1 : 0)));
+    return out;
+  }
+
   function fireTrackEvent(track, ev, voices, trackDest, visual){
     const shouldFlash = visual !== false;
     if (ev.kind === "off"){
-      const key = track.id + "::" + ev.id;
+      const key = track.id + "::" + (ev.vk || ev.id);
       const voice = voices.get(key);
       if (voice && voice.release) voice.release();
       voices.delete(key);
@@ -5655,8 +5700,12 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
         else if (kit[ev.padIdx]) kit[ev.padIdx].build();
         if (shouldFlash && !renderMode) flashPad(ev.padIdx, ev.variant);
       } else if (ev.kind === "on"){
+        const key = track.id + "::" + (ev.vk || ev.id);
+        // A note still sounding under this key is let go first, never left droning.
+        const old = voices.get(key);
+        if (old && old.release){ try { old.release(); } catch(e){} }
         const voice = startVoice(track.instrument, ev.freq, track.preset || 0);
-        voices.set(track.id + "::" + ev.id, voice);
+        voices.set(key, voice);
         if (shouldFlash && !renderMode) flashKeyById(ev.id);
       }
     } finally {
@@ -5825,24 +5874,30 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     }
     const scale = loop.bpm / currentBPM();
     const cycleStartAt = performance.now();
-    const voices = new Map();
-    const timeouts = [];
+    // One voice map and one timer set for the whole time the loop plays, so a
+    // note that rings past the loop point is still let go on time, and Stop
+    // silences every note, whichever pass started it.
+    const voices = prevState.voices || new Map();
+    const timeouts = (prevState.timeouts instanceof Set) ? prevState.timeouts : new Set();
+    const cycle = (prevState.cycle || 0) + 1;
+    const later = (fn, delay) => { const h = setTimeout(() => { timeouts.delete(h); fn(); }, delay); timeouts.add(h); };
     loop.tracks.forEach(track => {
       if (track.muted) return;
       const trackBus = ensureTrackBus(mixGraph, track);
       if (track.type === "audio"){
         const delay = (track.startOffsetMs || 0) * scale;
-        timeouts.push(setTimeout(() => fireAudioTrack(track, voices, trackBus.input), delay));
+        later(() => fireAudioTrack(track, voices, trackBus.input), delay);
         return;
       }
-      track.events.forEach(ev => {
+      playableNoteEvents(track.events, loop.duration).forEach(ev => {
         const delay = ev.t * scale;
-        timeouts.push(setTimeout(() => fireTrackEvent(track, ev, voices, trackBus.input), delay));
+        const e2 = ev.vk ? Object.assign({}, ev, { vk: ev.vk + "@" + cycle }) : ev;
+        later(() => fireTrackEvent(track, e2, voices, trackBus.input), delay);
       });
     });
     const cycleDuration = Math.max(200, loop.duration * scale);
-    timeouts.push(setTimeout(() => scheduleLoopCycle(loop), cycleDuration));
-    playbackState.set(loop.id, {timeouts, voices, cycleStartAt, scale, mixGraph});
+    later(() => scheduleLoopCycle(loop), cycleDuration);
+    playbackState.set(loop.id, {timeouts, voices, cycleStartAt, scale, mixGraph, cycle});
   }
 
   async function playLoop(loop){
@@ -5926,7 +5981,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
             if (t < winEnd) items.push({ t, fn: () => fireAudioTrack(track, voices, bus.input) });
             return;
           }
-          (track.events || []).forEach(ev => {
+          playableNoteEvents(track.events, loop.duration).forEach(ev => {
             let t = base + ev.t * scale / 1000;
             if (t >= winEnd){
               if (ev.kind !== "off") return;        // only let held notes end
