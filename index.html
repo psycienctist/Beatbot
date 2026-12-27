@@ -802,6 +802,7 @@
   .card:has(#pianoWrap), .card:has(#pianoWrap) * { -webkit-user-select: none; user-select: none; }
 /* ================= Overhaul layout (body.ov) ================= */
 body.ov { --top: 44px; --bot: 112px; --instH: 196px; --songH: 0px; --leftW: 44px;
+  --bendH: 112px; --bendBottom: 56px;
   --availH: calc(100dvh - var(--top) - var(--bot));
   --gridH: max(150px, calc(var(--availH) - var(--instH) - 8px)); }
 body.ov.ov-help { --top: 100px; }
@@ -832,14 +833,14 @@ body.ov #helpBanner, body.ov #helpTooltip { position: fixed !important; top: 44p
 body.ov:not(.ov-help) #helpBanner { display: none !important; }
 /* left loop column */
 #ovLoops { display: none; }
-body.ov #ovLoops { display: flex; flex-direction: column; align-items: center; gap: 6px; position: fixed; left: 2px; width: 40px; top: calc(var(--top) + 4px); bottom: calc(var(--bot) + 252px); overflow-y: auto; overflow-x: hidden; z-index: 610; scrollbar-width: none; padding: 2px 0; }
+body.ov #ovLoops { display: flex; flex-direction: column; align-items: center; gap: 6px; position: fixed; left: 2px; width: 40px; top: calc(var(--top) + 4px); bottom: calc(var(--bendBottom) + var(--bendH) + 8px); overflow-y: auto; overflow-x: hidden; z-index: 610; scrollbar-width: none; padding: 2px 0; }
 #ovLoops::-webkit-scrollbar { display: none; }
 .ov-dot { flex: none; width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--key-white-edge, #bbb); background: var(--card, #f4f4f4); color: var(--sub, #777); font-size: 0.68rem; font-weight: 700; padding: 0; display: flex; align-items: center; justify-content: center; }
 .ov-dot.lit { background: var(--accent, #2a7); border-color: var(--accent, #2a7); color: #fff; box-shadow: 0 0 8px var(--accent, #2a7); }
 .ov-dot.sel { outline: 2.5px solid var(--ink, #111); outline-offset: 2px; }
 .ov-dot.add { border-style: dashed; font-size: 1rem; }
 /* vertical bar sits under the loop column */
-body.ov #bendBar { top: auto !important; bottom: calc(var(--bot) + 4px) !important; height: 240px !important; left: 4px !important; }
+body.ov #bendBar { top: auto !important; bottom: var(--bendBottom) !important; height: var(--bendH) !important; width: 34px !important; left: 4px !important; }
 body.ov #bendBar.preset-mode #bendThumb::after { content: "♪"; font-size: 11px; color: #fff; }
 body.ov #bendBar.preset-mode #bendThumb { display: flex; align-items: center; justify-content: center; }
 /* bottom area */
@@ -898,14 +899,14 @@ body.ov .mix-strip.ov-focus { outline: 2.5px solid var(--ink, #111); outline-off
 .ov-meter i { position: absolute; left: 0; right: 0; bottom: 0; height: 0%; background: linear-gradient(to top, #2ecc40 0%, #2ecc40 60%, #ffdc00 80%, #ff4136 100%); background-size: 100% var(--mh, 200px); background-position: bottom; }
 #ovMixLoops { display: none !important; }
 @media (orientation: landscape) and (max-height: 500px) {
-  body.ov { --instH: 118px; --songH: 0px; --bot: 92px; --leftW: 44px; }
+  body.ov { --instH: 118px; --songH: 0px; --bot: 92px; --leftW: 44px; --bendH: 84px; --bendBottom: 8px; }
   body.ov #ovBottom { left: auto; right: 188px; bottom: 28px; }
   body.ov #hBar { left: auto !important; right: 246px !important; bottom: 28px !important; width: 160px !important; }
   body.ov #topTransport { bottom: 28px !important; }
   body.ov #ovTuneTime { bottom: 4px; right: 6px; }
   body.ov.tab-drums #gridDrawer, body.ov.tab-synths #gridDrawer { right: 4px !important; }
-  body.ov #bendBar { bottom: 96px !important; height: 140px !important; }
-  body.ov #ovLoops { bottom: 242px; }
+  body.ov #bendBar { bottom: var(--bendBottom) !important; height: var(--bendH) !important; }
+  body.ov #ovLoops { bottom: calc(var(--bendBottom) + var(--bendH) + 8px); }
 }
 body.ov .grid-drawer .card { padding: 4px 6px 4px !important; height: 100%; }
 body.ov .grid-drawer .card h2 { display: none; }
