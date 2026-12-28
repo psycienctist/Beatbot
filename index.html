@@ -797,6 +797,18 @@
   .vf-big .vf-cap { width: 36px; height: 22px; margin-left: -18px; }
   .vf-big .vf-cap::after { content: ""; position: absolute; left: 4px; right: 4px; top: 50%; height: 2px; margin-top: -1px; background: var(--chan, var(--accent)); }
   .vf-rail:focus-visible .vf-cap, .vf.drag .vf-cap { border-color: var(--accent); border-width: 2px; }
+  .mix-auto-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: 0 0 auto;
+    padding: 4px 4px 2px; min-height: 36px; }
+  .mix-auto-bar .mix-auto-lab { font-size: 0.72rem; font-weight: 700; color: var(--sub); letter-spacing: 0.02em; }
+  .mix-auto-bar .seg button { padding: 5px 10px; font-size: 0.72rem; min-height: 30px; }
+  .mix-auto-clear { margin-left: auto; height: 30px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--key-white-edge);
+    background: var(--card); color: var(--ink); font-size: 0.7rem; font-weight: 600; cursor: pointer; }
+  .vf.has-auto .vf-lab { position: relative; padding-right: 8px; }
+  .vf.has-auto .vf-lab::after { content: ""; position: absolute; right: 0; top: 1px; width: 6px; height: 6px;
+    border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 1px var(--card); }
+  .mixer-row.has-auto { position: relative; }
+  .mixer-row.has-auto::after { content: ""; position: absolute; top: 2px; right: 2px; width: 6px; height: 6px;
+    border-radius: 50%; background: var(--accent); }
   @media (orientation: portrait) {
     #mixView { order: 3; flex-shrink: 0; }
     body.tab-loops .zone-loops { max-height: none; flex: 1 1 auto; min-height: 55vh; }
@@ -917,8 +929,14 @@ body.ov.preset-open.tab-synths #ovPresetWheel { flex-direction: column; align-it
 body.ov.tab-synths #ovPresetWheel .kd-kit { height: 36px; padding: 0 10px; font-size: 0.74rem; }
 #ovPresetWheel .kd-kit.active { background: var(--accent); color: #fff; border-color: var(--accent); }
 /* mix: one fader strip per loop, no loops list */
-body.ov.tab-mix #mixView { display: block !important; position: fixed !important; top: var(--top) !important; left: var(--leftW) !important; right: 4px !important; bottom: calc(var(--bot) + 2px) !important; height: auto !important; overflow: hidden; z-index: 500; margin: 0 !important; padding: 0 !important; }
-body.ov .mix-strips.ov-swipe { display: flex !important; flex-wrap: nowrap !important; overflow-x: auto; overflow-y: hidden; height: 100% !important; gap: 4px; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; touch-action: pan-x; grid-template-columns: none !important; }
+body.ov.tab-mix #mixView { display: flex !important; flex-direction: column !important; position: fixed !important; top: var(--top) !important; left: var(--leftW) !important; right: 4px !important; bottom: calc(var(--bot) + 2px) !important; height: auto !important; overflow: hidden; z-index: 500; margin: 0 !important; padding: 0 !important; }
+body.ov .mix-strips.ov-swipe { display: flex !important; flex-wrap: nowrap !important; overflow-x: auto; overflow-y: hidden; height: auto !important; flex: 1 1 auto; min-height: 0; gap: 4px; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; touch-action: pan-x; grid-template-columns: none !important; }
+body.ov .mix-auto-bar { padding: 4px 2px 6px; }
+@media (orientation: landscape) and (max-height: 500px) {
+  body.ov .mix-auto-bar { min-height: 30px; padding: 2px 2px 4px; }
+  body.ov .mix-auto-bar .seg button { padding: 3px 8px; min-height: 26px; }
+  body.ov .mix-auto-clear { height: 26px; }
+}
 body.ov .mix-strips.ov-swipe .mix-strip { flex: 0 0 76px !important; width: 76px !important; scroll-snap-align: start; position: relative; }
 body.ov .mix-strip.ov-focus { outline: 2.5px solid var(--ink, #111); outline-offset: 1px; }
 .ov-meter { position: absolute; right: 2px; top: 30%; bottom: 10px; width: 6px; border-radius: 3px; background: rgba(0,0,0,0.15); overflow: hidden; pointer-events: none; }
@@ -972,7 +990,7 @@ body.ov #confirmModal { z-index: 10050 !important; }
 <button id="tuneBadge" title="Tuning reference for the whole app — tap to open the tuner">A = 440 Hz</button>
 <div id="tabBar">
   <button class="tab-btn" data-tab="loops" data-help="Loops tab — all your loops, plus Song, Mixdown, New, Import and Tuner."><span>🔁</span><b>Loops</b></button>
-  <button class="tab-btn" data-tab="mix" data-help="Mix tab — volume, pan and EQ for every loop and track on one screen."><span>🎚️</span><b>Mix</b></button>
+  <button class="tab-btn" data-tab="mix" data-help="Mix tab — volume, pan and EQ for every loop and track on one screen. Auto Off / Read / Write records and plays back mix moves."><span>🎚️</span><b>Mix</b></button>
   <button class="tab-btn" data-tab="synths" data-help="Synths tab — the instrument and preset picker, the five-octave keyboard, the pitch wheel, and the keys lock."><span>🎹</span><b>Synths</b></button>
   <button class="tab-btn" data-tab="drums" data-help="Drums tab — the six drum pads and the kit switcher."><span>🥁</span><b>Drums</b></button>
 </div>
@@ -4725,6 +4743,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
         const doLoad = () => {
           stopAllLoopPlayback();
           loops = JSON.parse(JSON.stringify(p.loops));
+          loops.forEach(l => { try { normalizeMixAuto(l); } catch(e){} });
           sectionsFromProject(p);
           setCurrentProject(p.id);
           persistLoops();
@@ -5000,6 +5019,416 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   }
   document.querySelectorAll(".tab-btn").forEach(b => b.addEventListener("click", () => setTab(b.dataset.tab)));
 
+  // ---------- Mix automation (Off / Read / Write) ----------
+  const MIX_AUTO_KINDS = ["volume", "pan", "low", "mid", "high"];
+  const MIX_AUTO_MODE_KEY = "beatbot_mix_auto_mode";
+  let mixAutoMode = "off";
+  try {
+    const savedAuto = localStorage.getItem(MIX_AUTO_MODE_KEY);
+    if (savedAuto === "read" || savedAuto === "write" || savedAuto === "off") mixAutoMode = savedAuto;
+  } catch(e){}
+  const mixAutoHeld = new Set();
+  const mixAutoWrites = new Map();
+  let mixAutoRaf = 0;
+
+  function mixAutoApplies(){ return mixAutoMode === "read" || mixAutoMode === "write"; }
+  function mixAutoKey(loopId, trackId, kind){ return loopId + ":" + (trackId || "") + ":" + kind; }
+  function mixAutoObj(loop, track){ return track || loop; }
+  function mixAutoStatic(o, kind){
+    if (!o) return kind === "volume" ? 1 : 0;
+    if (kind === "volume") return o.volume != null ? o.volume : 1;
+    if (kind === "pan") return o.pan || 0;
+    const eq = o.eq || {};
+    return eq[kind] || 0;
+  }
+  function cleanAutoPoints(list){
+    if (!Array.isArray(list)) return [];
+    return list.map(p => {
+      const t = p && typeof p.t === "number" ? p.t : parseFloat(p && p.t);
+      const v = p && typeof p.v === "number" ? p.v : parseFloat(p && p.v);
+      if (!isFinite(t) || !isFinite(v)) return null;
+      return { t: Math.max(0, t), v };
+    }).filter(Boolean).sort((a, b) => a.t - b.t);
+  }
+  function emptyAutoLane(){
+    const lane = {};
+    MIX_AUTO_KINDS.forEach(k => { lane[k] = []; });
+    return lane;
+  }
+  function normalizeMixAutoLane(src){
+    const lane = emptyAutoLane();
+    if (!src || typeof src !== "object") return lane;
+    MIX_AUTO_KINDS.forEach(k => { lane[k] = cleanAutoPoints(src[k]); });
+    return lane;
+  }
+  function normalizeMixAuto(loop){
+    if (!loop) return;
+    const fix = (o) => {
+      if (!o || o.auto == null) return;
+      if (typeof o.auto !== "object"){ delete o.auto; return; }
+      o.auto = { loop: normalizeMixAutoLane(o.auto.loop), song: normalizeMixAutoLane(o.auto.song) };
+      const empty = MIX_AUTO_KINDS.every(k => !o.auto.loop[k].length && !o.auto.song[k].length);
+      if (empty) delete o.auto;
+    };
+    fix(loop);
+    (loop.tracks || []).forEach(fix);
+  }
+  function ensureMixAuto(o){
+    if (!o.auto || typeof o.auto !== "object") o.auto = { loop: emptyAutoLane(), song: emptyAutoLane() };
+    if (!o.auto.loop) o.auto.loop = emptyAutoLane();
+    if (!o.auto.song) o.auto.song = emptyAutoLane();
+    MIX_AUTO_KINDS.forEach(k => {
+      if (!Array.isArray(o.auto.loop[k])) o.auto.loop[k] = [];
+      if (!Array.isArray(o.auto.song[k])) o.auto.song[k] = [];
+    });
+    return o.auto;
+  }
+  function mixAutoHas(o, kind){
+    if (!o || !o.auto) return false;
+    const loopLane = o.auto.loop && o.auto.loop[kind];
+    const songLane = o.auto.song && o.auto.song[kind];
+    return (Array.isArray(loopLane) && loopLane.length > 0) || (Array.isArray(songLane) && songLane.length > 0);
+  }
+  function mixAutoLaneFor(o, timeline){
+    if (!o || !o.auto) return null;
+    return timeline === "song" ? (o.auto.song || null) : (o.auto.loop || null);
+  }
+  function interpAuto(points, t, fallback, cycleSec){
+    const pts = points && points.length ? points : null;
+    if (!pts) return fallback;
+    if (pts.length === 1) return pts[0].v;
+    if (cycleSec && cycleSec > 0){
+      t = ((t % cycleSec) + cycleSec) % cycleSec;
+      const first = pts[0], last = pts[pts.length - 1];
+      if (t <= first.t){
+        const span = (cycleSec - last.t) + first.t;
+        if (span <= 1e-6) return first.v;
+        const u = (t + cycleSec - last.t) / span;
+        return last.v + (first.v - last.v) * Math.max(0, Math.min(1, u));
+      }
+      if (t >= last.t){
+        const span = (cycleSec - last.t) + first.t;
+        if (span <= 1e-6) return last.v;
+        const u = (t - last.t) / span;
+        return last.v + (first.v - last.v) * Math.max(0, Math.min(1, u));
+      }
+    } else {
+      if (t <= pts[0].t) return pts[0].v;
+      if (t >= pts[pts.length - 1].t) return pts[pts.length - 1].v;
+    }
+    for (let i = 1; i < pts.length; i++){
+      if (t <= pts[i].t){
+        const a = pts[i - 1], b = pts[i];
+        const span = b.t - a.t;
+        if (span <= 1e-6) return b.v;
+        return a.v + (b.v - a.v) * ((t - a.t) / span);
+      }
+    }
+    return pts[pts.length - 1].v;
+  }
+  function mixAutoSongTime(){
+    if (typeof songPlay === "undefined" || !songPlay || songPlay.loading || songPlay.partStart == null) return null;
+    let t = 0;
+    try {
+      const arr = (secState && secState.arr) || [];
+      for (let i = 0; i < songPlay.pos && i < arr.length; i++){
+        const s = secById(arr[i]);
+        t += s ? partLenSec(secLoops(s)) : 0;
+      }
+    } catch(e){}
+    t += Math.max(0, (performance.now() - songPlay.partStart) / 1000);
+    return t;
+  }
+  function mixAutoLoopTime(loop){
+    const st = playbackState.get(loop.id);
+    if (!st || !st.cycleStartAt) return 0;
+    const cycleSec = Math.max(0.2, loop.duration * (st.scale || (loop.bpm / currentBPM())) / 1000);
+    return Math.max(0, (performance.now() - st.cycleStartAt) / 1000) % cycleSec;
+  }
+  function mixAutoTimeline(){
+    return (typeof songPlay !== "undefined" && songPlay && !songPlay.loading) ? "song" : "loop";
+  }
+  function mixAutoNow(loop){
+    if (mixAutoTimeline() === "song"){
+      const t = mixAutoSongTime();
+      return t == null ? 0 : t;
+    }
+    return mixAutoLoopTime(loop);
+  }
+  function mixAutoPointsFor(o, kind, timeline){
+    const lane = mixAutoLaneFor(o, timeline);
+    const pts = lane && lane[kind];
+    if (pts && pts.length) return { points: pts, timeline };
+    if (timeline === "song"){
+      const loopLane = mixAutoLaneFor(o, "loop");
+      const loopPts = loopLane && loopLane[kind];
+      if (loopPts && loopPts.length) return { points: loopPts, timeline: "loop" };
+    }
+    return { points: [], timeline };
+  }
+  function mixAutoValue(loop, track, kind, timeline, t){
+    const o = mixAutoObj(loop, track);
+    const fallback = mixAutoStatic(o, kind);
+    const found = mixAutoPointsFor(o, kind, timeline);
+    if (!found.points.length) return fallback;
+    const cycleSec = found.timeline === "loop" ? loopCycleSecSafe(loop) : 0;
+    const useT = found.timeline === "loop" && timeline === "song" ? mixAutoLoopTime(loop) : t;
+    return interpAuto(found.points, useT, fallback, cycleSec);
+  }
+  function loopCycleSecSafe(loop){
+    try { return loopCycleSec(loop); } catch(e){
+      return Math.max(0.2, (loop && loop.duration ? loop.duration : 200) / 1000);
+    }
+  }
+  function applyBusValue(bus, kind, value, smooth){
+    if (!bus) return;
+    const ctx = (bus.gain && bus.gain.context) || audioCtx;
+    const now = ctx && ctx.currentTime != null ? ctx.currentTime : 0;
+    const set = (param) => {
+      if (!param) return;
+      try {
+        if (smooth && typeof param.setTargetAtTime === "function") param.setTargetAtTime(value, now, 0.02);
+        else param.value = value;
+      } catch(e){ try { param.value = value; } catch(e2){} }
+    };
+    if (kind === "low") set(bus.low && bus.low.gain);
+    else if (kind === "mid") set(bus.mid && bus.mid.gain);
+    else if (kind === "high") set(bus.high && bus.high.gain);
+    else if (kind === "volume") set(bus.gain && bus.gain.gain);
+    else if (kind === "pan" && bus.panner) set(bus.panner.pan);
+  }
+  function mixAutoFindFader(loopId, trackId, kind){
+    const sel = '#mixView .vf[data-loop="' + loopId + '"][data-kind="' + kind + '"]' +
+      (trackId ? '[data-track="' + trackId + '"]' : ':not([data-track]), [data-track=""]');
+    return document.querySelector(sel) || document.querySelector('#mixView .vf[data-loop="' + loopId + '"][data-kind="' + kind + '"]');
+  }
+  function mixAutoPaintFader(loop, track, kind, value){
+    const wrap = mixAutoFindFader(loop.id, track ? track.id : "", kind);
+    if (wrap && typeof wrap.setSilent === "function") wrap.setSilent(value);
+    if (wrap) wrap.classList.toggle("has-auto", mixAutoHas(mixAutoObj(loop, track), kind));
+  }
+  function mixAutoRestoreStatic(){
+    loops.forEach(loop => {
+      const track = (loop.tracks && loop.tracks[0]) || null;
+      MIX_AUTO_KINDS.forEach(kind => {
+        const o = mixAutoObj(loop, track);
+        mixAutoPaintFader(loop, track, kind, mixAutoStatic(o, kind));
+        applyLiveMixerUpdate(loop.id, track ? track.id : null, kind, mixAutoStatic(o, kind));
+        if (track) applyLiveMixerUpdate(loop.id, null, kind, mixAutoStatic(loop, kind));
+      });
+    });
+  }
+  function mixAutoTick(){
+    mixAutoRaf = 0;
+    if (!mixAutoApplies()){
+      return;
+    }
+    const playing = playbackState.size > 0;
+    if (!playing){
+      mixAutoRaf = requestAnimationFrame(mixAutoTick);
+      return;
+    }
+    const timeline = mixAutoTimeline();
+    loops.forEach(loop => {
+      if (!playbackState.has(loop.id)) return;
+      const mixGraph = activeMixGraphs.get(loop.id);
+      const t = timeline === "song" ? (mixAutoSongTime() || 0) : mixAutoLoopTime(loop);
+      const applyOne = (track) => {
+        const o = mixAutoObj(loop, track);
+        const trackId = track ? track.id : null;
+        MIX_AUTO_KINDS.forEach(kind => {
+          const key = mixAutoKey(loop.id, trackId, kind);
+          if (mixAutoHeld.has(key)) return;
+          const found = mixAutoPointsFor(o, kind, timeline);
+          const value = found.points.length ? mixAutoValue(loop, track, kind, timeline, t) : mixAutoStatic(o, kind);
+          const bus = mixGraph ? (trackId ? mixGraph.trackBuses.get(trackId) : mixGraph.loopBus) : null;
+          applyBusValue(bus, kind, value, true);
+          if (currentTab === "mix") mixAutoPaintFader(loop, track, kind, value);
+        });
+      };
+      applyOne(null);
+      (loop.tracks || []).forEach(tr => applyOne(tr));
+    });
+    mixAutoRaf = requestAnimationFrame(mixAutoTick);
+  }
+  function mixAutoEnsureTick(){
+    if (!mixAutoApplies()){
+      if (mixAutoRaf){ cancelAnimationFrame(mixAutoRaf); mixAutoRaf = 0; }
+      return;
+    }
+    if (!mixAutoRaf) mixAutoRaf = requestAnimationFrame(mixAutoTick);
+  }
+  function setMixAutoMode(mode){
+    if (mode !== "off" && mode !== "read" && mode !== "write") mode = "off";
+    mixAutoMode = mode;
+    try { localStorage.setItem(MIX_AUTO_MODE_KEY, mixAutoMode); } catch(e){}
+    document.querySelectorAll("#mixAutoSeg button").forEach(b => b.classList.toggle("active", b.dataset.v === mixAutoMode));
+    if (mixAutoMode === "off"){
+      mixAutoHeld.clear();
+      mixAutoWrites.clear();
+      mixAutoRestoreStatic();
+    }
+    mixAutoEnsureTick();
+  }
+  function overwriteAutoRange(points, t0, t1, incoming, cycleSec){
+    const next = [];
+    const inRange = (t) => {
+      if (cycleSec && t1 < t0) return t >= t0 - 1e-4 || t <= t1 + 1e-4;
+      const a = Math.min(t0, t1), b = Math.max(t0, t1);
+      return t >= a - 1e-4 && t <= b + 1e-4;
+    };
+    (points || []).forEach(p => { if (!inRange(p.t)) next.push(p); });
+    (incoming || []).forEach(p => next.push({ t: p.t, v: p.v }));
+    next.sort((a, b) => a.t - b.t);
+    const dedup = [];
+    next.forEach(p => {
+      const prev = dedup[dedup.length - 1];
+      if (prev && Math.abs(prev.t - p.t) < 0.008) dedup[dedup.length - 1] = p;
+      else dedup.push(p);
+    });
+    return dedup;
+  }
+  function mixAutoBeginWrite(loop, track, kind, value){
+    const key = mixAutoKey(loop.id, track ? track.id : null, kind);
+    mixAutoHeld.add(key);
+    if (mixAutoMode !== "write" || playbackState.size === 0) return;
+    const t = mixAutoNow(loop);
+    mixAutoWrites.set(key, { loop, track, kind, t0: t, lastT: t, points: [{ t, v: value }] });
+  }
+  function mixAutoMoveWrite(loop, track, kind, value){
+    if (mixAutoMode !== "write") return;
+    const key = mixAutoKey(loop.id, track ? track.id : null, kind);
+    const w = mixAutoWrites.get(key);
+    if (!w) return;
+    const t = mixAutoNow(loop);
+    const last = w.points[w.points.length - 1];
+    if (!last || Math.abs(t - last.t) >= 0.016 || Math.abs(value - last.v) >= 0.001){
+      w.points.push({ t, v: value });
+    }
+    w.lastT = t;
+  }
+  function mixAutoEndWrite(loop, track, kind){
+    const key = mixAutoKey(loop.id, track ? track.id : null, kind);
+    mixAutoHeld.delete(key);
+    const w = mixAutoWrites.get(key);
+    mixAutoWrites.delete(key);
+    if (!w || mixAutoMode !== "write") return;
+    const o = mixAutoObj(loop, track);
+    const auto = ensureMixAuto(o);
+    const timeline = mixAutoTimeline();
+    const lane = timeline === "song" ? auto.song : auto.loop;
+    const cycleSec = timeline === "loop" ? loopCycleSecSafe(loop) : 0;
+    const t1 = mixAutoNow(loop);
+    lane[kind] = overwriteAutoRange(lane[kind], w.t0, t1, w.points, cycleSec);
+    persistLoops();
+    try { if (currentTab === "mix") renderMixView(); } catch(e){}
+  }
+  function mixAutoClearAll(){
+    const wipe = (list) => {
+      (list || []).forEach(loop => {
+        if (loop) delete loop.auto;
+        (loop.tracks || []).forEach(tr => { if (tr) delete tr.auto; });
+      });
+    };
+    wipe(loops);
+    try {
+      if (secState && secState.sections){
+        secState.sections.forEach(s => { if (s && s.id !== secState.cur) wipe(s.loops); });
+      }
+    } catch(e){}
+    persistLoops();
+    mixAutoRestoreStatic();
+    try { renderMixView(); } catch(e){}
+    try { renderLoopList(); } catch(e){}
+  }
+  function requestClearAutomation(){
+    askConfirm("Are you sure you want to do this?", () => mixAutoClearAll(), "Clear");
+  }
+  function makeMixAutoBar(){
+    const bar = document.createElement("div");
+    bar.className = "mix-auto-bar";
+    bar.id = "mixAutoBar";
+    bar.setAttribute("data-help", "Mix automation. Off uses the slider values as they are. Read plays back recorded Volume, Pan and EQ moves. Write records those moves while a loop or the song is playing.");
+    const lab = document.createElement("span");
+    lab.className = "mix-auto-lab"; lab.textContent = "Auto:";
+    const seg = document.createElement("div");
+    seg.className = "seg"; seg.id = "mixAutoSeg";
+    [["off", "Off"], ["read", "Read"], ["write", "Write"]].forEach(([v, label]) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.dataset.v = v; b.textContent = label;
+      b.classList.toggle("active", mixAutoMode === v);
+      b.addEventListener("click", () => setMixAutoMode(v));
+      seg.appendChild(b);
+    });
+    const clear = document.createElement("button");
+    clear.type = "button"; clear.className = "mix-auto-clear"; clear.id = "mixAutoClear";
+    clear.textContent = "Clear Automation";
+    clear.title = "Clear recorded mix automation";
+    clear.addEventListener("click", () => requestClearAutomation());
+    bar.appendChild(lab); bar.appendChild(seg); bar.appendChild(clear);
+    return bar;
+  }
+  function scheduleParamCurve(param, points, fallback, mapTime, duration, cycleSec){
+    if (!param) return;
+    const origin = (param.context && param.context.currentTime) || 0;
+    try { param.cancelScheduledValues(origin); } catch(e){}
+    const startLocal = mapTime.looping ? 0 : (mapTime.base || 0);
+    const startV = points && points.length ? interpAuto(points, cycleSec ? 0 : startLocal, fallback, cycleSec) : fallback;
+    try { param.setValueAtTime(startV, origin); } catch(e){ try { param.value = startV; } catch(e2){} }
+    if (!points || !points.length) return;
+    const emit = (t, v) => {
+      if (t <= 0 || t > duration + 0.001) return;
+      try { param.linearRampToValueAtTime(v, origin + t); } catch(e){}
+    };
+    if (cycleSec && cycleSec > 0 && mapTime.looping){
+      for (let c = 0; c * cycleSec < duration + cycleSec; c++){
+        const base = mapTime.base + c * cycleSec;
+        points.forEach(p => emit(base + p.t, p.v));
+        emit(base + cycleSec, interpAuto(points, 0, fallback, cycleSec));
+      }
+    } else {
+      points.forEach(p => emit(p.t + (mapTime.base || 0), p.v));
+    }
+  }
+  function scheduleMixAutomation(loop, mixGraph, entry, totalSec){
+    if (!mixAutoApplies() || !mixGraph) return;
+    const duration = Math.max(0.05, totalSec || 0);
+    const songMode = !!(entry && (entry.offsetSec || entry.windowSec != null) && mixAutoTimelineForExport());
+    const applyObj = (o, bus) => {
+      if (!o || !bus) return;
+      MIX_AUTO_KINDS.forEach(kind => {
+        const fallback = mixAutoStatic(o, kind);
+        let found = mixAutoPointsFor(o, kind, songMode ? "song" : "loop");
+        if (songMode && found.timeline === "song" && found.points.length){
+          const param = kind === "volume" ? bus.gain.gain : kind === "pan" ? (bus.panner && bus.panner.pan) : bus[kind] && bus[kind].gain;
+          let songLen = 0;
+          try { const arr = exportArrangement(); songLen = arr ? arrangementLenSec(arr) : 0; } catch(e){}
+          if (songLen > 0 && duration > songLen + 0.05){
+            const repeated = [];
+            for (let r = 0; r * songLen < duration - 1e-6; r++){
+              found.points.forEach(p => repeated.push({ t: p.t + r * songLen, v: p.v }));
+            }
+            scheduleParamCurve(param, repeated, fallback, { base: 0, looping: false }, duration, 0);
+          } else {
+            scheduleParamCurve(param, found.points, fallback, { base: 0, looping: false }, duration, 0);
+          }
+        } else if (found.points.length){
+          const cycleSec = loopCycleSecSafe(loop);
+          const param = kind === "volume" ? bus.gain.gain : kind === "pan" ? (bus.panner && bus.panner.pan) : bus[kind] && bus[kind].gain;
+          scheduleParamCurve(param, found.points, fallback, { base: entry && entry.offsetSec ? entry.offsetSec : 0, looping: true }, duration, cycleSec);
+        }
+      });
+    };
+    applyObj(loop, mixGraph.loopBus);
+    (loop.tracks || []).forEach(tr => applyObj(tr, mixGraph.trackBuses.get(tr.id)));
+  }
+  function mixAutoTimelineForExport(){
+    try {
+      if (typeof exportArrangement === "function" && exportArrangement()) return true;
+    } catch(e){}
+    return false;
+  }
+
   // Mix tab: every loop and track with volume, pan and EQ visible at once.
   function mixHandler(loop, track){
     return (kind, value) => {
@@ -5009,13 +5438,17 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       else if (kind === "pan") o.pan = value;
       persistLoops();
       applyLiveMixerUpdate(loop.id, track ? track.id : null, kind, value);
+      mixAutoMoveWrite(loop, track, kind, value);
     };
   }
   // A vertical fader built from plain elements, so it works the same on every phone.
   // Drag up or down anywhere on its column (relative, so touching it never jumps the value);
   // the column has touch-action: none, so dragging a fader never scrolls the page.
   function makeVFader(o){
-    const wrap = document.createElement("div"); wrap.className = "vf" + (o.big ? " vf-big" : "");
+    const wrap = document.createElement("div"); wrap.className = "vf" + (o.big ? " vf-big" : "") + (o.hasAuto ? " has-auto" : "");
+    wrap.dataset.kind = o.kind;
+    if (o.loopId) wrap.dataset.loop = o.loopId;
+    if (o.trackId) wrap.dataset.track = o.trackId;
     const lab = document.createElement("span"); lab.className = "vf-lab"; lab.textContent = o.label;
     const rail = document.createElement("div"); rail.className = "vf-rail"; rail.tabIndex = 0;
     rail.setAttribute("role", "slider"); rail.setAttribute("aria-orientation", "vertical");
@@ -5037,31 +5470,54 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       val.textContent = o.fmt(v);
       rail.setAttribute("aria-valuenow", v); rail.setAttribute("aria-valuetext", o.fmt(v));
     }
-    function set(nv){
+    function clamp(nv){
       nv = Math.round(nv / o.step) * o.step;
-      nv = Math.min(o.max, Math.max(o.min, parseFloat(nv.toFixed(4))));
+      return Math.min(o.max, Math.max(o.min, parseFloat(nv.toFixed(4))));
+    }
+    function set(nv){
+      nv = clamp(nv);
       if (nv === v) return;
       v = nv; draw(); o.onInput(v);
     }
+    wrap.setSilent = function(nv){
+      nv = clamp(nv);
+      if (nv === v) return;
+      v = nv; draw();
+    };
     let drag = null;
     rail.addEventListener("pointerdown", e => {
       e.preventDefault();
       try { rail.setPointerCapture(e.pointerId); } catch(err){}
       drag = { id: e.pointerId, y: e.clientY, v, span: Math.max(40, rail.clientHeight - capH) };
       wrap.classList.add("drag");
+      if (o.onTouchStart) o.onTouchStart(v);
     });
     rail.addEventListener("pointermove", e => {
       if (!drag || e.pointerId !== drag.id) return;
       e.preventDefault();
       set(drag.v + (drag.y - e.clientY) / drag.span * (o.max - o.min));
     });
-    const end = e => { if (drag && e.pointerId === drag.id){ drag = null; wrap.classList.remove("drag"); } };
+    const end = e => {
+      if (drag && e.pointerId === drag.id){
+        drag = null; wrap.classList.remove("drag");
+        if (o.onTouchEnd) o.onTouchEnd(v);
+      }
+    };
     rail.addEventListener("pointerup", end); rail.addEventListener("pointercancel", end);
     rail.addEventListener("touchstart", e => e.preventDefault(), { passive: false });
     rail.addEventListener("keydown", e => {
       const k = e.key;
-      if (k === "ArrowUp" || k === "ArrowRight"){ set(v + o.step); e.preventDefault(); }
-      else if (k === "ArrowDown" || k === "ArrowLeft"){ set(v - o.step); e.preventDefault(); }
+      if (k === "ArrowUp" || k === "ArrowRight"){
+        if (o.onTouchStart) o.onTouchStart(v);
+        set(v + o.step);
+        if (o.onTouchEnd) o.onTouchEnd(v);
+        e.preventDefault();
+      } else if (k === "ArrowDown" || k === "ArrowLeft"){
+        if (o.onTouchStart) o.onTouchStart(v);
+        set(v - o.step);
+        if (o.onTouchEnd) o.onTouchEnd(v);
+        e.preventDefault();
+      }
     });
     draw();
     wrap.appendChild(lab); wrap.appendChild(rail); wrap.appendChild(val);
@@ -5107,25 +5563,38 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     const onChange = mixHandler(loop, track);
     const who = (track ? nm.textContent : loop.name) + " ";
     const eq = o.eq || {low:0, mid:0, high:0};
+    const trackId = track ? track.id : "";
+    const faderOpts = (kind, extra) => Object.assign({
+      kind, loopId: loop.id, trackId,
+      hasAuto: mixAutoHas(o, kind),
+      onInput: x => onChange(kind, x),
+      onTouchStart: v => mixAutoBeginWrite(loop, track, kind, v),
+      onTouchEnd: () => mixAutoEndWrite(loop, track, kind)
+    }, extra);
     const eqRow = document.createElement("div"); eqRow.className = "mix-eq";
     [["low", "Low"], ["mid", "Mid"], ["high", "High"]].forEach(([k, l]) => {
-      eqRow.appendChild(makeVFader({ kind: k, label: l, aria: who + l + " EQ", min: -12, max: 12, step: 1, value: eq[k] || 0,
-        fmt: x => fmtMixerVal(k, x), onInput: x => onChange(k, x) }));
+      eqRow.appendChild(makeVFader(faderOpts(k, { label: l, aria: who + l + " EQ", min: -12, max: 12, step: 1, value: eq[k] || 0,
+        fmt: x => fmtMixerVal(k, x) })));
     });
     strip.appendChild(eqRow);
     const main = document.createElement("div"); main.className = "mix-main";
-    main.appendChild(makeVFader({ kind: "pan", label: "Pan", aria: who + "pan", min: -1, max: 1, step: 0.05, value: o.pan || 0,
-      fmt: x => fmtMixerVal("pan", x), onInput: x => onChange("pan", x) }));
-    main.appendChild(makeVFader({ kind: "volume", label: "Vol", aria: who + "volume", big: true, min: 0, max: 1.5, step: 0.01,
-      value: o.volume != null ? o.volume : 1, fmt: x => fmtMixerVal("volume", x), onInput: x => onChange("volume", x) }));
+    main.appendChild(makeVFader(faderOpts("pan", { label: "Pan", aria: who + "pan", min: -1, max: 1, step: 0.05, value: o.pan || 0,
+      fmt: x => fmtMixerVal("pan", x) })));
+    main.appendChild(makeVFader(faderOpts("volume", { label: "Vol", aria: who + "volume", big: true, min: 0, max: 1.5, step: 0.01,
+      value: o.volume != null ? o.volume : 1, fmt: x => fmtMixerVal("volume", x) })));
     strip.appendChild(main);
     return strip;
   }
   function renderMixView(){
     const box = document.getElementById("mixView");
     box.innerHTML = "";
+    box.appendChild(makeMixAutoBar());
+    mixAutoEnsureTick();
     if (!loops.length){
-      box.innerHTML = '<div class="song-empty">No loops yet — record something, then come back here to mix it.</div>';
+      const empty = document.createElement("div");
+      empty.className = "song-empty";
+      empty.textContent = "No loops yet — record something, then come back here to mix it.";
+      box.appendChild(empty);
       return;
     }
     const chans = [];
@@ -5401,6 +5870,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
         delete loop.events;
       }
       if (!loop.tracks) loop.tracks = [];
+      try { normalizeMixAuto(loop); } catch(e){}
     });
     splitLoopsToOneTrack();
   }
@@ -6243,16 +6713,31 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
 
   // Builds a compact mixer panel (Low/Mid/High/Vol/Pan sliders) bound to `data`
   // (a loop or track object — mutated directly) and persisted via onChange.
+  function findMixOwner(data){
+    for (let i = 0; i < loops.length; i++){
+      const loop = loops[i];
+      if (loop === data) return { loop, track: null };
+      const track = (loop.tracks || []).find(t => t === data);
+      if (track) return { loop, track };
+    }
+    return null;
+  }
   function createMixerPanel(data, onChange){
     const panel = document.createElement("div");
     panel.className = "mixer-panel";
+    const owner = findMixOwner(data);
     function row(label, min, max, step, value, kind){
-      const r = document.createElement("div"); r.className = "mixer-row";
+      const r = document.createElement("div"); r.className = "mixer-row" + (mixAutoHas(data, kind) ? " has-auto" : "");
       const lab = document.createElement("span"); lab.textContent = label;
       const input = document.createElement("input");
       input.type = "range"; input.min = min; input.max = max; input.step = step; input.value = value;
       const valEl = document.createElement("span"); valEl.className = "mixer-val";
       valEl.textContent = fmtMixerVal(kind, value);
+      const begin = () => { if (owner) mixAutoBeginWrite(owner.loop, owner.track, kind, parseFloat(input.value)); };
+      const finish = () => { if (owner) mixAutoEndWrite(owner.loop, owner.track, kind); };
+      input.addEventListener("pointerdown", begin);
+      input.addEventListener("pointerup", finish);
+      input.addEventListener("pointercancel", finish);
       input.addEventListener("input", () => {
         const v = parseFloat(input.value);
         valEl.textContent = fmtMixerVal(kind, v);
@@ -6538,6 +7023,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     await ensureAllClipsLoaded(loop);
     if (!playbackState.has(loop.id)) return; // stopped while clips were loading
     scheduleLoopCycle(loop);
+    try { mixAutoEnsureTick(); } catch(e){}
     renderLoopList();
   }
 
@@ -6599,6 +7085,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       const scale = loop.bpm / currentBPM();
       const cycleSec = loopCycleSec(loop);
       const mixGraph = buildLoopMixGraph(loop);
+      try { scheduleMixAutomation(loop, mixGraph, entry, totalSec); } catch(e){}
       const tracks = loop.tracks.filter(t => entry.trackIds ? entry.trackIds.has(t.id) : !t.muted);
       // A song part plays its loops only inside its window [off, off + win); without one, the whole length.
       const off = entry.offsetSec || 0;
@@ -7185,6 +7672,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
           }
           persistLoops();
           applyLiveMixerUpdate(loop.id, null, kind, value);
+          mixAutoMoveWrite(loop, null, kind, value);
         }));
       }
 
@@ -7240,6 +7728,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
               }
               persistLoops();
               applyLiveMixerUpdate(loop.id, track.id, kind, value);
+              mixAutoMoveWrite(loop, track, kind, value);
             }));
           }
         }
@@ -9017,7 +9506,8 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       secState.arr = (p.arrangement || []).filter(function(id){ return !!secById(id); });
       var c = secById(cur);
       loops = c.loops || []; c.loops = null;
-      loops.forEach(function(l){ if (!l.tracks) l.tracks = []; });
+      loops.forEach(function(l){ if (!l.tracks) l.tracks = []; try { normalizeMixAuto(l); } catch(e){} });
+      secState.sections.forEach(function(s){ (s.loops || []).forEach(function(l){ try { normalizeMixAuto(l); } catch(e){} }); });
     } else {
       secState = { cur: null, sections: [freshSection("Verse")], arr: [] };
       secState.cur = secState.sections[0].id;
@@ -9664,6 +10154,10 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     const clearItem = mk("button", null, "Clear grid"); clearItem.type = "button";
     clearItem.addEventListener("click", () => { fileMenu.classList.remove("show"); try { requestClearGrid(); } catch(e){} });
     fileMenu.appendChild(clearItem);
+    const clearAutoItem = mk("button", null, "Clear Automation"); clearAutoItem.type = "button";
+    clearAutoItem.id = "fileClearAuto";
+    clearAutoItem.addEventListener("click", () => { fileMenu.classList.remove("show"); try { requestClearAutomation(); } catch(e){} });
+    fileMenu.appendChild(clearAutoItem);
     const delLoopItem = mk("button", null, "Delete selected loop"); delLoopItem.type = "button";
     delLoopItem.addEventListener("click", () => {
       fileMenu.classList.remove("show");
@@ -10146,10 +10640,31 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     };
     try { placeSecBar(); } catch(e){}
     window.__bbOv = { presetChanged: updatePresetLabel, selectLoop, commitGrid, get selLoopId(){ return selLoopId; }, applyPresetToSelection, shiftGridNotes, get currentBendSemi(){ return currentBendSemi; }, setBendAll };
+    window.__bbMix = {
+      get mode(){ return mixAutoMode; },
+      setMode: setMixAutoMode,
+      loops: () => loops,
+      busValue(loopId, trackId, kind){
+        const g = activeMixGraphs.get(loopId); if (!g) return null;
+        const bus = trackId ? g.trackBuses.get(trackId) : g.loopBus;
+        if (!bus) return null;
+        if (kind === "volume") return bus.gain.gain.value;
+        if (kind === "pan") return bus.panner ? bus.panner.pan.value : 0;
+        if (kind === "low" || kind === "mid" || kind === "high") return bus[kind].gain.value;
+        return null;
+      },
+      async exportPreview(){
+        const total = loops.length ? Math.max.apply(null, loops.map(loopCycleSec)) : 0.4;
+        const entries = loops.map(l => ({ loop: l, trackIds: null }));
+        const buf = await renderEntries(entries, total);
+        return { length: buf.length, duration: buf.duration, sampleRate: buf.sampleRate };
+      }
+    };
   })();
 
   let startTab = "drums";
   try { const st = localStorage.getItem("web_instrument_tab"); if (TAB_NAMES.indexOf(st) >= 0) startTab = st; } catch(e){}
+  try { mixAutoEnsureTick(); } catch(e){}
   setTab(startTab, true);
 })();
 </script>
