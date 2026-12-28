@@ -1078,12 +1078,13 @@ body.ov #confirmModal { z-index: 10050 !important; }
       </div>
       <label class="metro-toggle" data-help="Plays a click track during count-in and recording. On for the first take; turns off by itself once you have a loop, so later takes play along to your loop instead. Tick it to keep the click on."><input type="checkbox" id="metroToggle" checked> Metronome while recording</label>
       <label class="metro-toggle" data-help="Snaps your recorded hits to the nearest grid line when you stop. Off keeps your timing exactly as played."><input type="checkbox" id="quantizeToggle"> Quantize</label>
-      <div class="tempo-controls" data-help="Quantize grid size: quarter, eighth, or sixteenth notes.">
+      <div class="tempo-controls" data-help="Quantize grid size: quarter, eighth, sixteenth, or thirty-second notes.">
         <span>Grid</span>
         <select id="quantizeSelect">
           <option value="4">1/4</option>
           <option value="8">1/8</option>
           <option value="16" selected>1/16</option>
+          <option value="32">1/32</option>
         </select>
       </div>
       <label class="metro-toggle" data-help="Shows the drawn drum kit (hi-hats, snare, toms, crash, ride, kick) as an alternate drum layout. Off by default; when on, turning the phone sideways switches to it."><input type="checkbox" id="drawnKitToggle"> Drawn drum kit layout</label>
@@ -1174,6 +1175,15 @@ body.ov #confirmModal { z-index: 10050 !important; }
           <option value="2">2</option>
           <option value="4">4</option>
           <option value="8">8</option>
+        </select>
+      </div>
+      <div class="tempo-controls">
+        <span>Div</span>
+        <select id="gridDivSelect" title="Grid subdivision">
+          <option value="4">1/4</option>
+          <option value="8">1/8</option>
+          <option value="16" selected>1/16</option>
+          <option value="32">1/32</option>
         </select>
       </div>
       <button class="btn ghost" id="gridClearBtn" hidden>Clear</button>
@@ -7307,17 +7317,45 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   }
 
   // ---------- Editable step grid ----------
-  let STEPS = 16;
+  const FINE_DIV = 32; // internal storage is always 32nd notes so coarser views never drop finer hits
+  let GRID_DIV = 16;  // visible steps per bar: 4, 8, 16, or 32
+  let BARS = 1;
+  let STEPS = 32;     // fine 32nd-note steps in the current loop
   const GRID_SEMITONES = []; for (let gs = 24; gs >= -24; gs--) GRID_SEMITONES.push(gs); // high to low, C2–C6, fixed pitch (not moved by the octave buttons)
   const GRID_VISIBLE_ROWS = 8;
   let gridNoteOffset = 12; // start around middle C
   function gridNoteFreq(semitoneFromC4){ return 440 * Math.pow(2, (60 + semitoneFromC4 - 69) / 12); }
-  // tonalGrid[semitone][step] = note length in steps (0 = no note starts here).
+  // tonalGrid[semitone][fineStep] = note length in 32nd-note steps (0 = no note starts here).
   const tonalGrid = {}; GRID_SEMITONES.forEach(s => { tonalGrid[s] = new Array(STEPS).fill(0); });
   const drumGrid = {}; KEY_ORDER.forEach((k,i) => { drumGrid[i] = new Array(STEPS).fill(false); });
+  function finePerView(){ return Math.max(1, FINE_DIV / GRID_DIV); }
+  function viewSteps(){ return BARS * GRID_DIV; }
+  function viewToFine(viewStep){ return viewStep * finePerView(); }
+  function drumViewOn(padIdx, viewStep){
+    const arr = drumGrid[padIdx]; if (!arr) return false;
+    const a = viewToFine(viewStep), n = finePerView();
+    for (let s = a; s < a + n && s < arr.length; s++) if (arr[s]) return true;
+    return false;
+  }
+  function setDrumView(padIdx, viewStep, on){
+    if (!drumGrid[padIdx]) drumGrid[padIdx] = new Array(STEPS).fill(false);
+    const a = viewToFine(viewStep), n = finePerView();
+    for (let s = a; s < a + n && s < STEPS; s++) drumGrid[padIdx][s] = false;
+    if (on && a < STEPS) drumGrid[padIdx][a] = true;
+  }
+  function tonalViewNoteAt(arr, viewStep){
+    if (!arr) return -1;
+    const a = viewToFine(viewStep), b = a + finePerView();
+    for (let p = 0; p < arr.length; p++){
+      if (!arr[p]) continue;
+      if (p < b && p + arr[p] > a) return p;
+    }
+    return -1;
+  }
 
   const gridRowsEl = document.getElementById("gridRows");
   const gridBarsSelect = document.getElementById("gridBarsSelect");
+  const gridDivSelect = document.getElementById("gridDivSelect");
   const gridTargetSelect = document.getElementById("gridTargetSelect");
   const gridTrackSelect = document.getElementById("gridTrackSelect");
   const gridClearBtn = document.getElementById("gridClearBtn");
@@ -7341,7 +7379,9 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   let gridTargetLoopId = null;  // null = building a standalone "New Loop"
   let gridTargetTrackId = null; // null = "+ New Track" within the target loop
 
-  function stepDurationMs(){ return (60000 / currentBPM()) / 4; } // 16th notes, 1 bar
+  function stepDurationMs(){ return (60000 / currentBPM()) / (FINE_DIV / 4); } // 32nd notes
+  function viewStepDurationMs(){ return (60000 / currentBPM()) / (GRID_DIV / 4); }
+  function barDurationMs(bpm){ return 4 * (60000 / (bpm || currentBPM())); }
 
   function clampGridNoteOffset(){
     const maxOff = Math.max(0, GRID_SEMITONES.length - GRID_VISIBLE_ROWS);
@@ -7379,8 +7419,8 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
         const label = document.createElement("div"); label.className = "grid-row-label"; label.textContent = p.name;
         row.appendChild(label);
         const steps = document.createElement("div"); steps.className = "grid-steps";
-        for (let s = 0; s < STEPS; s++){
-          const cell = makeGridCell(drumGrid[p.padIdx], s, s % 4 === 0);
+        for (let s = 0; s < viewSteps(); s++){
+          const cell = makeGridCell(p.padIdx, s, s % Math.max(1, GRID_DIV / 4) === 0);
           cell.dataset.row = String(rowIdx); cell.dataset.step = String(s);
           steps.appendChild(cell);
         }
@@ -7398,8 +7438,8 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
         row.appendChild(label);
         const steps = document.createElement("div"); steps.className = "grid-steps tonal";
         const cells = [];
-        for (let s = 0; s < STEPS; s++){
-          const c = makeTonalCell(semitone, s, s % 4 === 0);
+        for (let s = 0; s < viewSteps(); s++){
+          const c = makeTonalCell(semitone, s, s % Math.max(1, GRID_DIV / 4) === 0);
           c.dataset.row = String(rowIdx); c.dataset.step = String(s);
           cells.push(c); steps.appendChild(c);
         }
@@ -7433,14 +7473,16 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     if (!cells) return;
     const cls = ["on","note-start","note-tail","note-end","note-long","stretching"];
     cells.forEach(c => c.classList.remove(...cls));
-    for (let s = 0; s < arr.length && s < cells.length; s++){
+    const ratio = finePerView();
+    for (let s = 0; s < arr.length; s++){
       const len = arr[s]; if (!len) continue;
-      const end = Math.min(cells.length, s + len) - 1;
+      const viewStart = Math.floor(s / ratio);
+      const viewEnd = Math.min(cells.length, Math.ceil((s + len) / ratio)) - 1;
       const stretching = gridStretch && gridStretch.semitone === semitone && gridStretch.start === s;
-      for (let k = s; k <= end; k++){
-        const c = cells[k];
+      for (let k = viewStart; k <= viewEnd; k++){
+        const c = cells[k]; if (!c) continue;
         c.classList.add("on");
-        if (k === s) c.classList.add("note-start"); else c.classList.add("note-tail");
+        if (k === viewStart) c.classList.add("note-start"); else c.classList.add("note-tail");
         if (k === end) c.classList.add("note-end");
         if (len > 1) c.classList.add("note-long");
         if (stretching) c.classList.add("stretching");
@@ -7455,7 +7497,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   }
   function makeTonalCell(semitone, step, beat){
     const cell = document.createElement("div");
-    const isBarStart = step % 16 === 0 && step > 0;
+    const isBarStart = step % GRID_DIV === 0 && step > 0;
     cell.className = "grid-cell" + (beat ? " beat" : "") + (isBarStart ? " bar-start" : "");
     let down = false, moved = false, sx = 0, sy = 0, holdTimer = null, pid = null;
     const clearHold = () => { if (holdTimer){ clearTimeout(holdTimer); holdTimer = null; } };
@@ -7469,8 +7511,8 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
         holdTimer = null;
         if (!down || moved) return;
         const arr = tonalGrid[semitone];
-        let start = tonalNoteAt(arr, step);
-        if (start < 0){ arr[step] = 1; start = step; }
+        let start = tonalViewNoteAt(arr, step);
+        if (start < 0){ const fine = viewToFine(step); arr[fine] = finePerView(); start = fine; }
         gridStretch = { semitone, start, pointerId: pid };
         paintTonalRow(semitone);
       }, GRID_HOLD_MS);
@@ -7485,7 +7527,8 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
         const arr = tonalGrid[semitone];
         const st = gridStretch.start;
         const target = tonalStepAtX(semitone, e.clientX);
-        const len = Math.max(1, Math.min(tonalMaxLen(arr, st), target - st + 1));
+        const fineTarget = viewToFine(target) + finePerView() - 1;
+        const len = Math.max(1, Math.min(tonalMaxLen(arr, st), fineTarget - st + 1));
         if (arr[st] !== len){ arr[st] = len; paintTonalRow(semitone); }
         return;
       }
@@ -7496,8 +7539,9 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       if (gridStretch && gridStretch.pointerId === pid){ endStretch(); down = false; return; }
       if (down && !moved){
         const arr = tonalGrid[semitone];
-        const start = tonalNoteAt(arr, step);
-        if (start >= 0) arr[start] = 0; else arr[step] = 1;
+        const start = tonalViewNoteAt(arr, step);
+        if (start >= 0) arr[start] = 0;
+        else arr[viewToFine(step)] = finePerView();
         paintTonalRow(semitone);
       }
       down = false;
@@ -7509,10 +7553,10 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   // While stretching, the finger's sideways slide must not scroll the grid.
   document.getElementById("gridWrap").addEventListener("touchmove", (e) => { if (gridStretch) e.preventDefault(); }, { passive: false });
 
-  function makeGridCell(stateArr, step, beat){
+  function makeGridCell(padIdx, step, beat){
     const cell = document.createElement("div");
-    const isBarStart = step % 16 === 0 && step > 0;
-    cell.className = "grid-cell" + (beat ? " beat" : "") + (isBarStart ? " bar-start" : "") + (stateArr[step] ? " on" : "");
+    const isBarStart = step % GRID_DIV === 0 && step > 0;
+    cell.className = "grid-cell" + (beat ? " beat" : "") + (isBarStart ? " bar-start" : "") + (drumViewOn(padIdx, step) ? " on" : "");
     let down = false, moved = false, sx = 0, sy = 0;
     cell.addEventListener("pointerdown", (e) => { if (gridSelectMode) return; down = true; moved = false; sx = e.clientX; sy = e.clientY; });
     cell.addEventListener("pointermove", (e) => {
@@ -7520,14 +7564,14 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     });
     cell.addEventListener("pointerup", () => {
       if (down && !moved){
-        stateArr[step] = !stateArr[step];
-        cell.classList.toggle("on", stateArr[step]);
+        setDrumView(padIdx, step, !drumViewOn(padIdx, step));
+        cell.classList.toggle("on", drumViewOn(padIdx, step));
       }
       down = false;
     });
     cell.addEventListener("pointercancel", () => { down = false; moved = true; });
     cell.addEventListener("pointerleave", () => { down = false; });
-    cell._stateArr = stateArr; cell._step = step;
+    cell._padIdx = padIdx; cell._step = step;
     return cell;
   }
 
@@ -7556,7 +7600,8 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   }
   function resizeGridBars(bars, keep){
     stopGridPreview();
-    const next = Math.max(1, bars | 0) * 16;
+    BARS = Math.max(1, bars | 0);
+    const next = BARS * FINE_DIV;
     const oldSteps = STEPS;
     STEPS = next;
     GRID_SEMITONES.forEach(s => {
@@ -7574,10 +7619,10 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       if (keep) for (let n = 0; n < Math.min(prev.length, STEPS); n++) arr[n] = !!prev[n];
       drumGrid[i] = arr;
     });
-    gridBarsSelect.value = String(bars);
+    gridBarsSelect.value = String(BARS);
     const loop = loops.find(l => l.id === gridTargetLoopId);
     if (loop){
-      loop.duration = STEPS * ((60000 / (loop.bpm || currentBPM())) / 4);
+      loop.duration = BARS * barDurationMs(loop.bpm);
       persistLoops();
     }
     renderGrid();
@@ -7586,8 +7631,8 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   }
   gridBarsSelect.addEventListener("change", () => {
     const bars = parseInt(gridBarsSelect.value, 10) || 1;
-    const nextSteps = bars * 16;
-    const prevBars = Math.max(1, Math.round(STEPS / 16));
+    const nextSteps = bars * FINE_DIV;
+    const prevBars = Math.max(1, Math.round(STEPS / FINE_DIV));
     if (nextSteps < STEPS){
       gridBarsSelect.value = String(prevBars);
       askConfirm("Are you sure you want to do this? Extra recorded bars will be trimmed.", () => {
@@ -7596,6 +7641,12 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       return;
     }
     resizeGridBars(bars, true);
+  });
+  if (gridDivSelect) gridDivSelect.addEventListener("change", () => {
+    const next = parseInt(gridDivSelect.value, 10) || 16;
+    GRID_DIV = [4, 8, 16, 32].indexOf(next) >= 0 ? next : 16;
+    gridSel = null;
+    renderGrid();
   });
 
   function copyGridSelection(){
@@ -7608,13 +7659,14 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     for (let r = r0; r <= r1; r++){
       const key = keys[r];
       const line = [];
-      for (let s = s0; s <= s1; s++){
+      const a = viewToFine(s0), b = viewToFine(s1) + finePerView();
+      for (let s = a; s < b; s++){
         if (drums) line.push(drumGrid[key] && drumGrid[key][s] ? 1 : 0);
         else line.push((tonalGrid[key] && tonalGrid[key][s]) || 0);
       }
       rows.push(line);
     }
-    gridClip = { drums, rows, width: s1 - s0 + 1, r0 };
+    gridClip = { drums, rows, width: (s1 - s0 + 1) * finePerView(), r0 };
     gridEditingNote.textContent = "Copied " + (s1 - s0 + 1) + " step" + (s1 === s0 ? "" : "s") + ".";
   }
   function pasteGridSelection(){
@@ -7627,8 +7679,9 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     gridClip.rows.forEach((line, i) => {
       const key = keys[destR + i];
       if (key == null) return;
+      const destFine = viewToFine(destS);
       line.forEach((v, j) => {
-        const s = destS + j;
+        const s = destFine + j;
         if (s >= STEPS) return;
         if (drums){ if (!drumGrid[key]) drumGrid[key] = new Array(STEPS).fill(false); drumGrid[key][s] = !!v; }
         else { if (!tonalGrid[key]) tonalGrid[key] = new Array(STEPS).fill(0); tonalGrid[key][s] = v || 0; }
@@ -7723,7 +7776,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   // adding to / updating a track within an existing loop, so timing always
   // stays locked to that loop's shared timeline.
   function buildTrackFromGrid(bpm){
-    const dur = (60000 / bpm) / 4;
+    const dur = (60000 / bpm) / (FINE_DIV / 4);
     const events = [];
     let instrument, preset;
     if (currentInstrument === "drums"){
@@ -7749,14 +7802,15 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       });
     }
     events.sort((a,b) => a.t - b.t);
-    return { instrument, preset, events, duration: STEPS * dur };
+    return { instrument, preset, events, duration: BARS * barDurationMs(bpm) };
   }
 
   function resizeGridToLoop(loop){
-    const barDurationAtLoopBpm = 4 * (60000 / (loop.bpm || currentBPM()));
+    const barDurationAtLoopBpm = barDurationMs(loop.bpm);
     let roughBars = Math.round(loop.duration / barDurationAtLoopBpm) || 1;
     const bars = [1,2,4,8].reduce((best, b) => Math.abs(b - roughBars) < Math.abs(best - roughBars) ? b : best, 1);
-    STEPS = bars * 16;
+    BARS = bars;
+    STEPS = bars * FINE_DIV;
     gridBarsSelect.value = String(bars);
     GRID_SEMITONES.forEach(s => { tonalGrid[s] = new Array(STEPS).fill(0); });
     KEY_ORDER.forEach((k,i) => { drumGrid[i] = new Array(STEPS).fill(false); });
@@ -7922,7 +7976,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     }
 
     resizeGridToLoop(loop);
-    const dur = Math.max(1, loop.duration / STEPS);
+    const dur = Math.max(1, (60000 / (loop.bpm || currentBPM())) / (FINE_DIV / 4));
     // Pair each note-on with its note-off so the grid shows how long it holds.
     const sorted = track.events.slice().sort((a, b) => a.t - b.t);
     const openNotes = new Map();
@@ -7957,7 +8011,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     gridTargetTrackId = track.id;
     syncGridTargetSelectors();
     updateGridButtonsForState();
-    gridEditingNote.textContent = 'Editing "' + loop.name + '" → ' + trackLabel(track) + ' — imported to the nearest 16th-note step.';
+    gridEditingNote.textContent = 'Editing "' + loop.name + '" → ' + trackLabel(track) + ' — imported to the nearest 32nd-note step.';
   }
 
   // ---------- Custom sound editor (piano/classical/lead/pad/grime) ----------
@@ -9695,7 +9749,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       const loop = {
         id: "loop_" + Date.now() + "_" + Math.floor(Math.random()*1000),
         name: "Loop " + (loops.length + 1),
-        bpm, duration: bars * 16 * ((60000 / bpm) / 4),
+        bpm, duration: bars * 4 * (60000 / bpm),
         tracks: []
       };
       loops.push(loop);
