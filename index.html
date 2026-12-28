@@ -812,6 +812,8 @@ body.ov #tabBar, body.ov #gridDrawerTab, body.ov #zoneTopLeft, body.ov #stageHis
 body.ov .mix-bank, body.ov #sbPlay, body.ov #gridPlayBtn, body.ov #loopQuickBtn, body.ov #zoneSoundControls,
 body.ov #mixNav, body.ov .mix-nav, body.ov #stageBar, body.ov .stage-bar, body.ov #gridCloseBtn,
 body.ov #gridClearBtn, body.ov #gridTargetSelect, body.ov #gridAddTrackBtn, body.ov #gridTrackSelect,
+body.ov #gridSaveNewBtn, body.ov #gridUpdateBtn, body.ov #gridEditingNote,
+body.ov #gridDrawer .grid-top-row > .tempo-controls[hidden],
 body.ov #ovMixLoops, body.ov #zoneLoops { display: none !important; }
 /* top bar: File left, arrangement in the open bar, expand + help on the right */
 #ovTop { display: none; }
@@ -902,7 +904,10 @@ body.ov #secBar .sb-block.now { background: var(--accent, #2a7) !important; colo
 @keyframes ovPulse { from { filter: brightness(1); } to { filter: brightness(1.35); } }
 #ovPresetWheel { display: none; }
 body.ov.preset-open #ovPresetWheel { display: flex; position: fixed; left: var(--leftW); right: 4px; top: calc(var(--top) + var(--gridH) + 2px); height: var(--instH); z-index: 630; background: var(--card, #fff); border: 1px solid var(--accent, #2a7); border-radius: 10px; overflow-x: auto; overflow-y: hidden; align-items: center; gap: 8px; padding: 8px; box-sizing: border-box; }
+body.ov.preset-open.tab-synths #ovPresetWheel { flex-direction: column; align-items: stretch; overflow: hidden; gap: 6px; }
+#ovPresetWheel .ov-pw-row { display: flex; flex: 1 1 0; min-width: 0; width: 100%; min-height: 0; align-items: center; gap: 6px; overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; }
 #ovPresetWheel .kd-kit { flex: none; height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--key-white-edge); background: var(--bg); color: var(--ink); font-size: 0.8rem; font-weight: 600; white-space: nowrap; }
+body.ov.tab-synths #ovPresetWheel .kd-kit { height: 36px; padding: 0 10px; font-size: 0.74rem; }
 #ovPresetWheel .kd-kit.active { background: var(--accent); color: #fff; border-color: var(--accent); }
 /* mix: one fader strip per loop, no loops list */
 body.ov.tab-mix #mixView { display: block !important; position: fixed !important; top: var(--top) !important; left: var(--leftW) !important; right: 4px !important; bottom: calc(var(--bot) + 2px) !important; height: auto !important; overflow: hidden; z-index: 500; margin: 0 !important; padding: 0 !important; }
@@ -932,6 +937,10 @@ body.ov .grid-drawer .grid-top-row select { height: 28px; font-size: 0.72rem; }
 body.ov .grid-drawer .grid-editing-note { font-size: 0.64rem; margin-bottom: 2px !important; min-height: 0; }
 body.ov #gridWrap { overflow-x: auto !important; overflow-y: hidden !important; touch-action: pan-x; }
 body.ov #gridWrap .grid-cell { touch-action: pan-x; }
+#ovNoteShift { display: none; }
+body.ov.tab-synths #ovNoteShift { display: flex; position: absolute; left: 2px; top: 34px; bottom: 4px; width: 16px; flex-direction: column; justify-content: space-between; z-index: 6; pointer-events: none; }
+body.ov.tab-synths #ovNoteShift button { pointer-events: auto; width: 16px; height: 18px; padding: 0; border: 1px solid var(--key-white-edge, #ccc); border-radius: 5px; background: var(--card, #fff); color: var(--ink, #111); font-size: 9px; line-height: 16px; }
+body.ov.tab-synths #gridDrawer .grid-row-label { width: 52px; padding-left: 14px; touch-action: none; cursor: ns-resize; }
 body.ov .grid-rows { height: 100% !important; }
 body.ov .grid-row { flex: 1 1 0 !important; min-height: 0; max-height: none !important; height: auto !important; }
 body.ov.tab-drums #zoneCenter, body.ov.tab-mix #zoneCenter { visibility: hidden !important; }
@@ -3287,7 +3296,8 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   function setBendAll(semi){
     currentBendSemi = semi;
     activeVoices.forEach(v => { if (v && v.setBend) v.setBend(semi); });
-    bendThumb.style.top = (50 - (semi / PITCH_BEND_RANGE) * 50) + "%";
+    const thumb = document.getElementById("bendThumb") || bendThumb;
+    if (thumb) thumb.style.top = (50 - (semi / PITCH_BEND_RANGE) * 50) + "%";
   }
   function bendFromEvent(e){
     const r = bendBar.getBoundingClientRect();
@@ -9702,6 +9712,16 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       gridEditingNote.textContent = "Edit saved to " + (loop.name || "the loop") + ".";
     }
 
+    function applyLoopSound(instrument, preset){
+      const loop = loops.find(l => l.id === selLoopId);
+      const track = loopTrack(loop);
+      if (!track || track.type === "audio") return;
+      const drums = instrument === "drums";
+      if ((track.instrument === "drums") !== drums) return;
+      track.instrument = instrument;
+      track.preset = preset;
+      persistLoops(); renderLoopList();
+    }
     function applyPresetToSelection(value){
       if (currentInstrument === "drums"){
         try { selectDrumKit(value); } catch(e){}
@@ -9709,17 +9729,14 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
         currentPresets[currentInstrument] = value;
         try { renderPresetRow(); updatePanelVisibility(); } catch(e){}
       }
-      const loop = loops.find(l => l.id === selLoopId);
-      const track = loopTrack(loop);
-      if (track && track.type !== "audio"){
-        const drums = currentInstrument === "drums";
-        if ((track.instrument === "drums") === drums){
-          track.preset = value;
-          if (!drums) track.instrument = currentInstrument;
-          persistLoops(); renderLoopList();
-        }
-      }
-      try { if (playbackState.size) { /* live playback reads track.preset on the next hit */ } } catch(e){}
+      applyLoopSound(currentInstrument, value);
+      try { if (playbackState.size) { /* live playback reads track.instrument/preset on the next hit */ } } catch(e){}
+    }
+    function applyInstrumentFamily(id){
+      if (!id || id === "drums") return;
+      try { selectInstrument(id); } catch(e){}
+      applyLoopSound(id, currentPresets[id] || 0);
+      renderPresetWheel();
     }
     function presetEntries(){
       if (currentInstrument === "drums"){
@@ -9731,13 +9748,25 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     }
     function renderPresetWheel(){
       presetWheel.innerHTML = "";
+      const addKit = (parent, label, active, onTap) => {
+        const b = mk("button", null, label); b.type = "button";
+        b.className = "kd-kit" + (active ? " active" : "");
+        b.addEventListener("click", onTap);
+        parent.appendChild(b);
+      };
+      if (currentInstrument !== "drums"){
+        const famRow = mk("div", null); famRow.className = "ov-pw-row"; famRow.id = "ovInstRow";
+        INSTRUMENTS.filter(inst => inst.id !== "drums").forEach(inst => {
+          addKit(famRow, inst.label, inst.id === currentInstrument, () => applyInstrumentFamily(inst.id));
+        });
+        presetWheel.appendChild(famRow);
+      }
+      const presetRowEl = mk("div", null); presetRowEl.className = "ov-pw-row"; presetRowEl.id = "ovPresetRow";
       const active = currentInstrument === "drums" ? currentPresets.drums : (currentPresets[currentInstrument] || 0);
       presetEntries().forEach(en => {
-        const b = mk("button", null, en.label); b.type = "button";
-        b.className = "kd-kit" + (en.value === active ? " active" : "");
-        b.addEventListener("click", () => { applyPresetToSelection(en.value); closePresetWheel(); });
-        presetWheel.appendChild(b);
+        addKit(presetRowEl, en.label, en.value === active, () => { applyPresetToSelection(en.value); closePresetWheel(); });
       });
+      presetWheel.appendChild(presetRowEl);
     }
     function openPresetWheel(){
       renderPresetWheel();
@@ -9844,15 +9873,25 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       const max = Math.max(0, col.scrollHeight - col.clientHeight);
       col.scrollTop = Math.max(0, Math.min(max, col.scrollTop + dy));
     }
+    let vbBendAnim = null;
     function bendSpring(){
-      const from = parseFloat((bendThumbEl && bendThumbEl.style.top) || "50");
+      cancelAnimationFrame(vbBendAnim);
+      const fromSemi = currentBendSemi;
+      const fromTop = parseFloat((bendThumbEl && bendThumbEl.style.top) || "50");
       const t0 = performance.now();
       const step = (t) => {
         const k = Math.min(1, (t - t0) / 140);
-        if (bendThumbEl) bendThumbEl.style.top = (from + (50 - from) * k) + "%";
-        if (k < 1) requestAnimationFrame(step);
+        if (fromSemi) setBendAll(fromSemi * (1 - k));
+        else if (bendThumbEl) bendThumbEl.style.top = (fromTop + (50 - fromTop) * k) + "%";
+        if (k < 1) vbBendAnim = requestAnimationFrame(step);
+        else setBendAll(0);
       };
-      requestAnimationFrame(step);
+      vbBendAnim = requestAnimationFrame(step);
+    }
+    function resetBendNow(){
+      cancelAnimationFrame(vbBendAnim);
+      vbBendAnim = null;
+      try { setBendAll(0); } catch(e){}
     }
     if (bendBar){
       bendBar.classList.remove("bend-off", "kit-mode");
@@ -9861,25 +9900,31 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
         if (vbPid !== null) return;
         vbPid = e.pointerId; vbStartY = e.clientY; vbLastY = e.clientY; vbMoved = false; vbLastStep = 0;
         vbPreset = B.classList.contains("preset-open");
+        cancelAnimationFrame(vbBendAnim);
         try { bendBar.setPointerCapture(e.pointerId); } catch(err){}
       });
       bendBar.addEventListener("pointermove", (e) => {
         if (e.pointerId !== vbPid) return;
         const dy = vbStartY - e.clientY;
-        if (Math.abs(dy) > 6) vbMoved = true;
+        if (Math.abs(dy) > 14) vbMoved = true;
         const r = bendBar.getBoundingClientRect();
         const f = Math.max(-1, Math.min(1, dy / ((r.height / 2) || 1)));
-        bendThumbAt(f);
         if (vbPreset){
+          bendThumbAt(f);
           if (vbLastStep === 0 && Math.abs(f) >= 0.35){ vbLastStep = f > 0 ? 1 : -1; stepPresetWheel(vbLastStep > 0 ? -1 : 1); }
           else if (vbLastStep !== 0 && Math.abs(f) <= 0.12) vbLastStep = 0;
-        } else if (currentTab === "synths"){
-          if (vbLastStep === 0 && Math.abs(f) >= 0.28){
-            vbLastStep = f > 0 ? 1 : -1;
-            try { shiftGridNotes(vbLastStep > 0 ? -1 : 1); } catch(err){}
-          } else if (vbLastStep !== 0 && Math.abs(f) <= 0.1) vbLastStep = 0;
+        } else if (currentTab === "synths" && currentInstrument !== "drums"){
+          if (vbMoved){
+            cancelAnimationFrame(vbBendAnim);
+            setBendAll(f * PITCH_BEND_RANGE);
+          } else {
+            bendThumbAt(f);
+          }
         } else if ((currentTab === "drums" || currentTab === "mix") && loopStripCanScroll()){
+          bendThumbAt(f);
           scrollLoopStripBy(vbLastY - e.clientY);
+        } else {
+          bendThumbAt(f);
         }
         vbLastY = e.clientY;
       });
@@ -9946,9 +9991,36 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       renderCol();
     }
     setInterval(syncUi, 250);
+    const noteShift = mk("div", "ovNoteShift");
+    const noteUp = mk("button", null, "▲"); noteUp.type = "button"; noteUp.title = "Show higher notes";
+    const noteDown = mk("button", null, "▼"); noteDown.type = "button"; noteDown.title = "Show lower notes";
+    noteUp.addEventListener("click", e => { e.stopPropagation(); try { shiftGridNotes(-1); } catch(err){} });
+    noteDown.addEventListener("click", e => { e.stopPropagation(); try { shiftGridNotes(1); } catch(err){} });
+    noteShift.append(noteUp, noteDown);
+    gridDrawer.appendChild(noteShift);
+    let nsPid = null, nsStartY = 0, nsLastStep = 0;
+    gridRowsEl.addEventListener("pointerdown", e => {
+      if (currentTab !== "synths" || currentInstrument === "drums") return;
+      if (!e.target.closest(".grid-row-label")) return;
+      nsPid = e.pointerId; nsStartY = e.clientY; nsLastStep = 0;
+      try { gridRowsEl.setPointerCapture(e.pointerId); } catch(err){}
+    });
+    gridRowsEl.addEventListener("pointermove", e => {
+      if (e.pointerId !== nsPid) return;
+      const dy = nsStartY - e.clientY;
+      if (nsLastStep === 0 && Math.abs(dy) >= 16){
+        nsLastStep = dy > 0 ? 1 : -1;
+        try { shiftGridNotes(nsLastStep > 0 ? -1 : 1); } catch(err){}
+      } else if (nsLastStep !== 0 && Math.abs(dy) <= 6) nsLastStep = 0;
+    });
+    const nsUp = e => { if (e.pointerId === nsPid) nsPid = null; };
+    gridRowsEl.addEventListener("pointerup", nsUp);
+    gridRowsEl.addEventListener("pointercancel", nsUp);
+
     const _setTab = setTab;
     setTab = function(t, force){
       if (t === "loops") t = "mix";
+      if (t !== "synths") resetBendNow();
       _setTab(t, force);
       gridDrawer.classList.add("open");
       if (selLoopId) setTimeout(loadSelIntoGrid, 0);
@@ -9956,7 +10028,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       syncUi();
     };
     try { placeSecBar(); } catch(e){}
-    window.__bbOv = { presetChanged: updatePresetLabel, selectLoop, commitGrid, get selLoopId(){ return selLoopId; }, applyPresetToSelection, shiftGridNotes };
+    window.__bbOv = { presetChanged: updatePresetLabel, selectLoop, commitGrid, get selLoopId(){ return selLoopId; }, applyPresetToSelection, shiftGridNotes, get currentBendSemi(){ return currentBendSemi; }, setBendAll };
   })();
 
   let startTab = "drums";
