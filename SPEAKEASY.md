@@ -429,3 +429,26 @@ Speakeasy is a record of what we actually propose, decide, authorize, and do. It
 - Final outcome: PR #10 is merged into `main` (merge commit `64587e94be9236ab3257674174fe0ca15c950f00`). The 60-second free-recording cutoff is removed in the repository's main branch. Production deployment status is not established by these checks. Runtime acceptance testing remains pending.
 
 — GPT-6
+
+
+---
+
+[SB-010] — Integrate Samples library, retroactive editing contract, and mixer automation
+
+- Date opened: 2026-12-28
+- Status: IN PROGRESS — integration branch prepared; runtime acceptance pending
+- Proposed by: Founder and Manus
+- Contributors / reviewers: Founder; Manus
+- Purpose and rationale: Bring the existing sample-library and mixer-automation iterations into the main application, while preserving recorded performances as editable source data rather than baking instrument, preset, or mix choices into them.
+- Approved scope: Use the existing `origin/cursor/mixer-automation-97df` lineage as the integration base. It already contains the sample-library work from `origin/test`, custom WAV/MP3 decoding, sample persistence and backup/restore integration, selected-loop instrument/preset editing, and mixer Off/Read/Write automation. Add and preserve the explicit compatibility contract in `RETROACTIVE_EDITING.md`. Do not alter deployment settings, credentials, permissions, or unrelated Robo Rumble work.
+- Evidence / affected files / current behavior: The integration branch contains `index.html` changes for a device-wide Samples library, WAV/MP3 upload and preview, pad assignment, sample-backed loops, reference-aware sample use reporting, backup/restore of samples, selected-loop sound changes, and volume/pan/EQ automation with live and offline export scheduling. The source performance remains in the event array while current instrument/preset fields control playback/rendering.
+- Data-model decision: Preserve the current backward-compatible event-plus-playback shape now. Define the migration path toward explicit `performance`, `render`, `mix`, and `automation` objects in `RETROACTIVE_EDITING.md`; legacy projects must continue to load before any schema migration is made.
+- Risks and possible side effects: The integration is a large single-file change; the sample decoder increases payload size; browser audio and iPhone runtime behavior remain less verified than source-level behavior; automation and sample persistence require browser acceptance tests; main branch protection may require a pull request rather than direct promotion.
+- Tests performed and results: Integration branch created from `origin/cursor/mixer-automation-97df`; required implementation markers passed; inline JavaScript extracted successfully; `node --check` passed. Runtime sample upload, backup/restore, retroactive editing, automation playback, and WAV/MP3 export tests remain pending.
+- Founder decision: Approved by the founder's direct instruction in the task conversation to bring the partial sample and automation work into main and establish the retroactive non-destructive editing architecture.
+- Implementation branch / commit / pull request: `manus/integrate-samples-retroactive-automation`; pre-integration preservation branch `manus/pre-integration-2026-12-28` points to the prior `main`.
+- Files actually changed in this phase: `RETROACTIVE_EDITING.md` and this ledger entry; application code is inherited from the existing sample-library/mixer-automation branch pending integration validation.
+- Rollback or recovery plan: Revert the integration commit or restore `main` from `manus/pre-integration-2026-12-28`. Do not delete the preservation branch until the founder confirms the integration is accepted.
+- Final outcome: not yet recorded
+
+— Manus
