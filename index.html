@@ -589,7 +589,14 @@
   .tempo-nudge { display: flex; gap: 5px; justify-content: center; align-items: center; flex-wrap: wrap; margin-top: 12px; font-size: 0.74rem; color: var(--sub); }
   .tempo-nudge button { border: 1px solid var(--key-white-edge); background: var(--bg); color: var(--ink); border-radius: 8px; padding: 6px 8px; font-size: 0.74rem; cursor: pointer; }
   #tempoLenText { width: 100%; text-align: center; margin-top: 2px; }
-  .assign-panel, .confirm-panel { background: var(--card); color: var(--ink); border-radius: 14px; padding: 14px; width: min(340px, 100%); max-height: 82vh; overflow-y: auto; box-shadow: 0 10px 30px var(--shadow); }
+  .assign-panel, .confirm-panel { background: var(--card); color: var(--ink); border-radius: 14px; padding: 14px; width: min(420px, 100%); max-height: 82vh; overflow-y: auto; box-shadow: 0 10px 30px var(--shadow); }
+  #assignTabs, #assignCustomKits { display: flex; gap: 6px; overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; padding: 0 0 8px; }
+  #assignTabs { margin: 0 0 8px; }
+  #assignCustomKits { margin: 0 0 8px; align-items: center; }
+  .assign-tab, .assign-kit-pill { flex: none; height: 32px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--key-white-edge); background: var(--bg); color: var(--ink); font-size: 0.74rem; font-weight: 600; white-space: nowrap; cursor: pointer; }
+  .assign-tab.active, .assign-kit-pill.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .assign-kit-pill.save { border-style: dashed; }
+  #assignCustomLabel { flex: none; font-size: 0.68rem; font-weight: 700; color: var(--sub); text-transform: uppercase; letter-spacing: 0.04em; }
   .assign-title { font-size: 0.8rem; color: var(--sub); margin-bottom: 8px; text-align: center; }
   #assignMenuList { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
   .assign-opt { border: 1px solid var(--key-white-edge); background: var(--bg); color: var(--ink); border-radius: 9px; padding: 10px 6px; font-size: 0.78rem; cursor: pointer; }
@@ -1213,7 +1220,7 @@ body.ov #confirmModal { z-index: 10050 !important; }
     <div class="samples-note" id="samplesNote"></div>
     <div id="samplesList"></div>
   </div>
-</div><div id="assignMenu"><div class="assign-panel" id="assignPanel"><div class="assign-title" id="assignTitle">Choose a sound for this pad</div><div class="assign-sub" id="assignSub"></div><div id="assignMenuList"></div><div class="assign-actions"><button class="btn ghost" id="assignSaveKit" data-help="Save the kit as it is now as a new custom kit.">＋ Save as custom kit</button><button class="btn ghost" id="assignRenameKit">Rename</button><button class="btn ghost" id="assignDeleteKit">Delete kit</button><button class="btn primary" id="assignDone">Done</button></div></div></div>
+</div><div id="assignMenu"><div class="assign-panel" id="assignPanel"><div class="assign-title" id="assignTitle">Choose a sound for this pad</div><div class="assign-sub" id="assignSub"></div><div id="assignTabs"></div><div id="assignCustomKits"></div><div id="assignMenuList"></div><div class="assign-actions"><button class="btn ghost" id="assignSaveKit" data-help="Save the kit as it is now as a new custom kit." hidden>＋ Save as custom kit</button><button class="btn ghost" id="assignRenameKit" hidden>Rename</button><button class="btn ghost" id="assignDeleteKit" hidden>Delete kit</button><button class="btn primary" id="assignDone">Done</button></div></div></div>
 <div id="historyPanel">
   <div class="songs-panel-row"><strong id="historyTitle" style="flex:1;font-size:0.85rem;">History</strong><button class="btn ghost" id="historyClearBtn">Delete all</button><button class="btn ghost" id="historyCloseBtn">✕</button></div>
   <div id="historyList"></div>
@@ -2894,12 +2901,19 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   const SLOTS_KEY = "web_instrument_kit_slots_v1";
   const HISTORY_KEY = "web_instrument_kit_history_v1";
   // Six finger-friendly pads, matched 1-to-1 with the six drum-grid rows.
-  // Default: Kick, Snare, Closed Hat, Open Hat, Crash, Ride.
-  // Tribal / Aux keep a six-sound slice of their older layout.
+  // Visual 3×2 order: top High Tom, Low Tom, Open Hat/Ride; bottom Kick, Snare, Closed Hat.
   const PAD_COUNT = 6;
-  const DEFAULT_PAD_LAYOUT = [0, 1, 2, 3, 8, 9];
-  const LEGACY_PAD_LAYOUT = [8, 9, 7, 5, 0, 1];
-  function defaultPadLayoutFor(k){ return (k === "tribal" || k === "aux") ? LEGACY_PAD_LAYOUT.slice() : DEFAULT_PAD_LAYOUT.slice(); }
+  const DEFAULT_PAD_LAYOUT = [7, 5, 3, 0, 1, 2];
+  const TRIBAL_PAD_LAYOUT = [2, 4, 5, 0, 1, 6];
+  const AUX_PAD_LAYOUT = [6, 7, 0, 9, 8, 5];
+  const OLD_DEFAULT_PAD_LAYOUT = [0, 1, 2, 3, 8, 9];
+  const OLD_LEGACY_PAD_LAYOUT = [8, 9, 7, 5, 0, 1];
+  function defaultPadLayoutFor(k){
+    if (k === "tribal") return TRIBAL_PAD_LAYOUT.slice();
+    if (k === "aux") return AUX_PAD_LAYOUT.slice();
+    return DEFAULT_PAD_LAYOUT.slice();
+  }
+  function samePadLayout(a, b){ return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => v === b[i]); }
   function normalizePadLayout(l, k){
     const fallback = defaultPadLayoutFor(k);
     if (!Array.isArray(l) || !l.length) return fallback;
@@ -2912,12 +2926,17 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   }
   let padLayouts = {}, kitSlots = [null, null, null, null, null], kitHistory = {};
   try { padLayouts = JSON.parse(localStorage.getItem(LAYOUTS_KEY) || "{}") || {}; } catch(e){ padLayouts = {}; }
+  Object.keys(padLayouts).forEach(k => {
+    const old = (k === "tribal" || k === "aux") ? OLD_LEGACY_PAD_LAYOUT : OLD_DEFAULT_PAD_LAYOUT;
+    if (samePadLayout(padLayouts[k], old)) padLayouts[k] = defaultPadLayoutFor(k);
+  });
   try { const sl = JSON.parse(localStorage.getItem(SLOTS_KEY) || "[]"); if (Array.isArray(sl)) kitSlots = [0,1,2,3,4].map(i => sl[i] || null); } catch(e){}
   try { kitHistory = JSON.parse(localStorage.getItem(HISTORY_KEY) || "{}") || {}; } catch(e){ kitHistory = {}; }
   kitSlots = kitSlots.map(id => (id && savedKits.some(k => k.id === id)) ? id : null);
   savedKits.forEach(k => { if (!kitSlots.includes(k.id)){ const i = kitSlots.indexOf(null); if (i >= 0) kitSlots[i] = k.id; } });
   function persistSlots(){ try { localStorage.setItem(SLOTS_KEY, JSON.stringify(kitSlots)); } catch(e){} }
   function persistLayouts(){ try { localStorage.setItem(LAYOUTS_KEY, JSON.stringify(padLayouts)); } catch(e){} }
+  persistLayouts();
   function persistHistory(){
     try { localStorage.setItem(HISTORY_KEY, JSON.stringify(kitHistory)); }
     catch(e){
@@ -3821,6 +3840,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   // their changes automatically.
   let assignSlot = -1;
   let assignNote = "";
+  let assignTab = "this";
   function isEditableKit(key){ return key === "custom" || !!savedKitById(key); }
   function setPadSoundEntry(kitKey, padIdx, entry){
     if (kitKey === "custom"){ customKitSounds[padIdx] = entry; persistCustomKitSounds(); refreshCustomKit(); return true; }
@@ -3870,7 +3890,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   function openAssignMenu(slot, keepScroll){
     const panel = document.getElementById("assignPanel");
     const scrollTop = keepScroll ? panel.scrollTop : 0;
-    if (!keepScroll) assignNote = "";
+    if (!keepScroll){ assignNote = ""; assignTab = "this"; }
     assignSlot = slot;
     const key = drumKitKey(currentPresets.drums);
     const pads = currentDrumPads();
@@ -3885,8 +3905,11 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     sub.textContent = assignNote || (editable
       ? "Tap any sound to hear it on this pad. Changes save to " + kitName + " automatically."
       : "Tap any sound to hear it on this pad. A sound from another kit saves your version as a new custom kit, so " + kitName + " stays as it is.");
+    const tabsEl = document.getElementById("assignTabs");
+    const customEl = document.getElementById("assignCustomKits");
+    tabsEl.innerHTML = "";
+    customEl.innerHTML = "";
     assignMenuList.innerHTML = "";
-    const group = (label) => { const h = document.createElement("div"); h.className = "assign-group"; h.textContent = label; assignMenuList.appendChild(h); };
     const addOpt = (label, active, onPick) => {
       const b = document.createElement("button");
       b.className = "assign-opt" + (active ? " active" : "");
@@ -3894,88 +3917,127 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       b.addEventListener("click", onPick);
       assignMenuList.appendChild(b);
     };
-    // Your own sounds come first, with the Upload button right on top.
-    group("Your sounds");
-    const up = document.createElement("button");
-    up.className = "assign-upload"; up.id = "assignUploadBtn";
-    up.textContent = uploadBusy ? "Adding…" : "⬆ Upload your own sounds";
-    up.disabled = uploadBusy;
-    up.addEventListener("click", () => { sampleUploadInput.value = ""; sampleUploadInput.click(); });
-    assignMenuList.appendChild(up);
-    const note = document.createElement("div");
-    note.className = "assign-upload-note" + (uploadNote.cls ? " " + uploadNote.cls : "");
-    note.id = "assignUploadNote";
-    note.textContent = uploadNote.text || (userSamples.length
-      ? "Tap one of your sounds to put it on this pad. You can pick several files at once."
-      : "Pick WAV (or other audio) files from your phone. You can pick several at once; they're kept with your kits.");
-    assignMenuList.appendChild(note);
-    userSamples.forEach(u => {
-      const entry = "user:" + u.id;
-      const wrap = document.createElement("div"); wrap.className = "assign-user";
+    const tabs = [{ id: "this", label: kitName || "This kit" }]
+      .concat(PICKER_KITS.map(([kk, label]) => ({ id: kk, label })))
+      .concat([{ id: "extras", label: "Extras" }, { id: "samples", label: "Samples" }]);
+    if (!tabs.some(t => t.id === assignTab)) assignTab = "this";
+    tabs.forEach(tab => {
       const b = document.createElement("button");
-      b.className = "assign-opt" + (curEntry === entry ? " active" : "") + (uploadNote.fresh && uploadNote.fresh.includes(u.id) ? " fresh" : "");
-      b.textContent = u.name; b.title = u.name;
-      b.addEventListener("click", () => {
-        ensureAudio(); playUserSample(u.id);
-        uploadNote = { text: "" };
-        if (assignSoundToSlot(slot, entry)) assignNote = assignNote || ('"' + u.name + '" is on this pad.');
+      b.type = "button";
+      b.className = "assign-tab" + (assignTab === tab.id ? " active" : "");
+      b.textContent = tab.id === "this" ? ("This kit · " + tab.label) : tab.label;
+      b.addEventListener("click", () => { assignTab = tab.id; openAssignMenu(slot, true); });
+      tabsEl.appendChild(b);
+    });
+    const customLabel = document.createElement("span");
+    customLabel.id = "assignCustomLabel";
+    customLabel.textContent = "Custom kits";
+    customEl.appendChild(customLabel);
+    const savePill = document.createElement("button");
+    savePill.type = "button";
+    savePill.className = "assign-kit-pill save";
+    savePill.textContent = "+ Save custom kit";
+    savePill.addEventListener("click", () => document.getElementById("assignSaveKit").click());
+    customEl.appendChild(savePill);
+    savedKits.forEach(kit => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "assign-kit-pill" + (currentPresets.drums === kit.id ? " active" : "");
+      b.textContent = kit.name;
+      b.addEventListener("click", () => { selectDrumKit(kit.id); openAssignMenu(slot, true); });
+      customEl.appendChild(b);
+    });
+    const saved = savedKitById(key);
+    if (saved){
+      const renamePill = document.createElement("button");
+      renamePill.type = "button"; renamePill.className = "assign-kit-pill"; renamePill.textContent = "Rename";
+      renamePill.addEventListener("click", () => document.getElementById("assignRenameKit").click());
+      const deletePill = document.createElement("button");
+      deletePill.type = "button"; deletePill.className = "assign-kit-pill"; deletePill.textContent = "Delete";
+      deletePill.addEventListener("click", () => document.getElementById("assignDeleteKit").click());
+      customEl.appendChild(renamePill);
+      customEl.appendChild(deletePill);
+    }
+    if (assignTab === "samples"){
+      const up = document.createElement("button");
+      up.className = "assign-upload"; up.id = "assignUploadBtn";
+      up.textContent = uploadBusy ? "Adding…" : "⬆ Upload your own sounds";
+      up.disabled = uploadBusy;
+      up.addEventListener("click", () => { sampleUploadInput.value = ""; sampleUploadInput.click(); });
+      assignMenuList.appendChild(up);
+      const note = document.createElement("div");
+      note.className = "assign-upload-note" + (uploadNote.cls ? " " + uploadNote.cls : "");
+      note.id = "assignUploadNote";
+      note.textContent = uploadNote.text || (userSamples.length
+        ? "Tap one of your sounds to put it on this pad. You can pick several files at once."
+        : "Pick WAV (or other audio) files from your phone. You can pick several at once; they're kept with your kits.");
+      assignMenuList.appendChild(note);
+      userSamples.forEach(u => {
+        const entry = "user:" + u.id;
+        const wrap = document.createElement("div"); wrap.className = "assign-user";
+        const b = document.createElement("button");
+        b.className = "assign-opt" + (curEntry === entry ? " active" : "") + (uploadNote.fresh && uploadNote.fresh.includes(u.id) ? " fresh" : "");
+        b.textContent = u.name; b.title = u.name;
+        b.addEventListener("click", () => {
+          ensureAudio(); playUserSample(u.id);
+          uploadNote = { text: "" };
+          if (assignSoundToSlot(slot, entry)) assignNote = assignNote || ('"' + u.name + '" is on this pad.');
+          openAssignMenu(slot, true);
+        });
+        const del = document.createElement("button");
+        del.className = "assign-del"; del.textContent = "✕"; del.title = "Remove " + u.name; del.setAttribute("aria-label", "Remove " + u.name);
+        del.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          const used = sampleUseReport(u.id);
+          const warn = (used.pads.length || used.loops.length)
+            ? ' "' + u.name + '" is used by ' + used.pads.concat(used.loops).join(", ") + "."
+            : "";
+          askConfirm("Are you sure you want to do this?" + warn + ' Delete "' + u.name + '" from your samples?', async () => {
+            await removeUserSample(u.id);
+            uploadNote = { text: 'Removed "' + u.name + '".', cls: "" };
+            openAssignMenu(slot, true);
+          }, "Delete", "Cancel");
+        });
+        wrap.appendChild(b); wrap.appendChild(del);
+        assignMenuList.appendChild(wrap);
+      });
+    } else if (assignTab === "this"){
+      pads.forEach((p, i) => addOpt(p.name, i === cur, () => {
+        const l = getPadLayout(key); l[slot] = i; setPadLayout(key, l);
+        ensureAudio(); pads[i].build();
+        renderStageGrid();
+        openAssignMenu(slot, true);
+      }));
+      addOpt("Ride Bell", cur === "bell", () => {
+        const l = getPadLayout(key); l[slot] = "bell"; setPadLayout(key, l);
+        ensureAudio(); DRUM_VARIANTS.bell();
+        renderStageGrid();
         openAssignMenu(slot, true);
       });
-      const del = document.createElement("button");
-      del.className = "assign-del"; del.textContent = "✕"; del.title = "Remove " + u.name; del.setAttribute("aria-label", "Remove " + u.name);
-      del.addEventListener("click", (ev) => {
-        ev.stopPropagation();
-        const used = sampleUseReport(u.id);
-        const warn = (used.pads.length || used.loops.length)
-          ? ' "' + u.name + '" is used by ' + used.pads.concat(used.loops).join(", ") + "."
-          : "";
-        askConfirm("Are you sure you want to do this?" + warn + ' Delete "' + u.name + '" from your samples?', async () => {
-          await removeUserSample(u.id);
-          uploadNote = { text: 'Removed "' + u.name + '".', cls: "" };
-          openAssignMenu(slot, true);
-        }, "Delete", "Cancel");
+    } else if (assignTab === "extras"){
+      SOUND_CATEGORIES.forEach(cat => {
+        Object.entries(SOUND_LIBRARY).forEach(([soundKey, def]) => {
+          if (def.cat !== cat) return;
+          addOpt(def.label, curEntry === soundKey, () => {
+            ensureAudio(); def.build();
+            assignSoundToSlot(slot, soundKey);
+            openAssignMenu(slot, true);
+          });
+        });
       });
-      wrap.appendChild(b); wrap.appendChild(del);
-      assignMenuList.appendChild(wrap);
-    });
-    group("This kit (" + kitName + ")");
-    pads.forEach((p, i) => addOpt(p.name, i === cur, () => {
-      const l = getPadLayout(key); l[slot] = i; setPadLayout(key, l);
-      ensureAudio(); pads[i].build();
-      renderStageGrid();
-      openAssignMenu(slot, true);
-    }));
-    addOpt("Ride Bell", cur === "bell", () => {
-      const l = getPadLayout(key); l[slot] = "bell"; setPadLayout(key, l);
-      ensureAudio(); DRUM_VARIANTS.bell();
-      renderStageGrid();
-      openAssignMenu(slot, true);
-    });
-    PICKER_KITS.forEach(([kk, label]) => {
-      group(label);
-      (FACTORY_KITS[kk] || []).forEach((p, i) => {
-        const entry = "kit:" + kk + ":" + i;
-        addOpt(p.name, curEntry === entry && kk !== key, () => {
+    } else {
+      (FACTORY_KITS[assignTab] || []).forEach((p, i) => {
+        const entry = "kit:" + assignTab + ":" + i;
+        addOpt(p.name, curEntry === entry, () => {
           ensureAudio(); p.build();
           assignSoundToSlot(slot, entry);
           openAssignMenu(slot, true);
         });
       });
-    });
-    group("Sound library");
-    SOUND_CATEGORIES.forEach(cat => {
-      Object.entries(SOUND_LIBRARY).forEach(([soundKey, def]) => {
-        if (def.cat !== cat) return;
-        addOpt(def.label, curEntry === soundKey, () => {
-          ensureAudio(); def.build();
-          assignSoundToSlot(slot, soundKey);
-          openAssignMenu(slot, true);
-        });
-      });
-    });
-    const saved = savedKitById(key);
-    document.getElementById("assignRenameKit").style.display = saved ? "" : "none";
-    document.getElementById("assignDeleteKit").style.display = saved ? "" : "none";
+    }
+    document.getElementById("assignRenameKit").style.display = "none";
+    document.getElementById("assignDeleteKit").style.display = "none";
+    document.getElementById("assignSaveKit").style.display = "none";
     assignMenu.style.display = "flex";
     panel.scrollTop = scrollTop;
   }
@@ -3991,6 +4053,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     const slot = assignSlot;
     ensureAudio();
     uploadBusy = true;
+    assignTab = "samples";
     uploadNote = { text: "Adding " + files.length + " sound" + (files.length === 1 ? "" : "s") + "…" };
     openAssignMenu(slot, true);
     let res = { added: [], failed: files.map(f => f.name) };
