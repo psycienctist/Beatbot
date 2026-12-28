@@ -801,11 +801,13 @@
   input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
   .card:has(#pianoWrap), .card:has(#pianoWrap) * { -webkit-user-select: none; user-select: none; }
 /* ================= Overhaul layout (body.ov) ================= */
-body.ov { --top: 44px; --bot: 112px; --instH: 196px; --songH: 0px; --leftW: 44px;
+body.ov { --top: calc(44px + env(safe-area-inset-top, 0px)); --bot: 112px; --instH: 196px; --songH: 0px; --leftW: 44px;
   --bendH: 112px; --bendBottom: 56px;
+  --loopDot: 30px; --loopGap: 6px; --loopPad: 4px;
+  --loopWin: calc(6 * var(--loopDot) + 5 * var(--loopGap) + 2 * var(--loopPad));
   --availH: calc(100dvh - var(--top) - var(--bot));
   --gridH: max(150px, calc(var(--availH) - var(--instH) - 8px)); }
-body.ov.ov-help { --top: 100px; }
+body.ov.ov-help { --top: calc(100px + env(safe-area-inset-top, 0px)); }
 body.ov #tabBar, body.ov #gridDrawerTab, body.ov #zoneTopLeft, body.ov #stageHistoryBtn, body.ov #tunerBtn,
 body.ov .mix-bank, body.ov #sbPlay, body.ov #gridPlayBtn, body.ov #loopQuickBtn, body.ov #zoneSoundControls,
 body.ov #mixNav, body.ov .mix-nav, body.ov #stageBar, body.ov .stage-bar, body.ov #gridCloseBtn,
@@ -813,15 +815,22 @@ body.ov #gridClearBtn, body.ov #gridTargetSelect, body.ov #gridAddTrackBtn, body
 body.ov #ovMixLoops, body.ov #zoneLoops { display: none !important; }
 /* top bar: File left, arrangement in the open bar, expand + help on the right */
 #ovTop { display: none; }
-body.ov #ovTop { display: flex; position: fixed; top: 0; left: 0; right: 0; height: 44px; align-items: center; gap: 6px; padding: 0 6px; z-index: 700; background: var(--bg, #fff); border-bottom: 1px solid var(--key-white-edge, #ddd); }
+body.ov #ovTop { display: flex; position: fixed; top: 0; left: 0; right: 0; height: var(--top); align-items: center; gap: 6px; padding: env(safe-area-inset-top, 0px) max(6px, env(safe-area-inset-right, 0px)) 0 max(6px, env(safe-area-inset-left, 0px)); box-sizing: border-box; z-index: 700; background: var(--bg, #fff); border-bottom: 1px solid var(--key-white-edge, #ddd); }
 #ovFileBtn { flex: none; height: 32px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--key-white-edge, #ccc); background: var(--card, #fff); color: var(--ink, #111); font-weight: 700; font-size: 0.78rem; }
-#ovArrange { flex: 1 1 auto; min-width: 0; height: 36px; overflow: hidden; display: flex; align-items: center; }
-body.ov #ovArrange #secBar { margin: 0; width: 100%; }
-body.ov #ovArrange #secBar .sb-row { min-height: 32px; }
+#ovArrange { flex: 1 1 auto; min-width: 0; height: 36px; overflow-x: auto; overflow-y: hidden; display: flex; align-items: center; -webkit-overflow-scrolling: touch; }
+body.ov #secBar { display: flex !important; }
+body.ov #ovArrange #secBar { margin: 0; width: 100%; height: 100%; }
+body.ov:not(.arr-open) #ovArrange #secBar { flex-direction: row; align-items: center; gap: 0; }
+body.ov:not(.arr-open) #ovArrange #secBar .sb-lbl,
+body.ov:not(.arr-open) #ovArrange #secBar .sb-row:not(:first-child),
+body.ov:not(.arr-open) #ovArrange #sbPlay { display: none !important; }
+body.ov:not(.arr-open) #ovArrange #secBar .sb-row { min-height: 0; height: 100%; width: 100%; align-items: center; }
+body.ov:not(.arr-open) #ovArrange #sbParts { height: 100%; align-items: center; overflow-x: auto; overflow-y: hidden; }
+body.ov:not(.arr-open) #ovArrange .sb-chip { height: 26px; padding: 0 8px; font-size: 0.7rem; }
 #ovExpandBtn { flex: none; width: 32px; height: 32px; border-radius: 10px; border: 1px solid var(--key-white-edge, #ccc); background: var(--card, #fff); color: var(--ink, #111); font-size: 0.9rem; font-weight: 700; padding: 0; }
 #ovExpandBtn.on { background: var(--accent, #2a7); color: #fff; border-color: var(--accent, #2a7); }
-body.ov #helpBtn { position: static !important; flex: none; }
-#ovFileMenu { display: none; position: fixed; top: 46px; left: 6px; z-index: 900; background: var(--card, #fff); border: 1px solid var(--key-white-edge, #ccc); border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.25); padding: 6px; min-width: 170px; }
+body.ov #helpBtn { position: static !important; flex: none; width: 32px; height: 32px; }
+#ovFileMenu { display: none; position: fixed; top: calc(var(--top) + 2px); left: max(6px, env(safe-area-inset-left, 0px)); z-index: 900; background: var(--card, #fff); border: 1px solid var(--key-white-edge, #ccc); border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.25); padding: 6px; min-width: 170px; }
 #ovFileMenu.show { display: block; }
 #ovFileMenu button { display: block; width: 100%; text-align: left; height: 40px; padding: 0 12px; border: none; background: none; color: var(--ink, #111); font-size: 0.9rem; border-radius: 8px; }
 #ovFileMenu button:active { background: var(--key-white-edge, #eee); }
@@ -829,11 +838,11 @@ body.ov #helpBtn { position: static !important; flex: none; }
 body.ov.arr-open #ovArrangeOverlay { display: block; position: fixed; left: var(--leftW); right: 4px; top: var(--top); height: var(--gridH); z-index: 620; background: var(--card, #fff); border: 1px solid var(--key-white-edge, #ddd); border-radius: 10px; overflow: auto; padding: 8px; box-sizing: border-box; }
 body.ov.arr-open #ovArrangeOverlay #secBar { display: flex !important; }
 /* help shown at the top instead of over the page */
-body.ov #helpBanner, body.ov #helpTooltip { position: fixed !important; top: 44px !important; left: 0 !important; right: 0 !important; bottom: auto !important; width: auto !important; max-width: none !important; height: 56px !important; transform: none !important; margin: 0 !important; border-radius: 0 !important; overflow-y: auto; z-index: 690 !important; box-sizing: border-box; font-size: 0.72rem; }
+body.ov #helpBanner, body.ov #helpTooltip { position: fixed !important; top: var(--top) !important; left: 0 !important; right: 0 !important; bottom: auto !important; width: auto !important; max-width: none !important; height: 56px !important; transform: none !important; margin: 0 !important; border-radius: 0 !important; overflow-y: auto; z-index: 690 !important; box-sizing: border-box; font-size: 0.72rem; }
 body.ov:not(.ov-help) #helpBanner { display: none !important; }
 /* left loop column */
 #ovLoops { display: none; }
-body.ov #ovLoops { display: flex; flex-direction: column; align-items: center; gap: 6px; position: fixed; left: 2px; width: 40px; top: calc(var(--top) + 4px); bottom: calc(var(--bendBottom) + var(--bendH) + 8px); overflow-y: auto; overflow-x: hidden; z-index: 610; scrollbar-width: none; padding: 2px 0; }
+body.ov #ovLoops { display: flex; flex-direction: column; align-items: center; gap: var(--loopGap); position: fixed; left: 2px; width: 40px; top: calc(var(--top) + 4px); height: var(--loopWin); bottom: auto; overflow-y: auto; overflow-x: hidden; z-index: 610; scrollbar-width: none; padding: var(--loopPad) 0; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y; box-sizing: border-box; }
 #ovLoops::-webkit-scrollbar { display: none; }
 .ov-dot { flex: none; width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--key-white-edge, #bbb); background: var(--card, #f4f4f4); color: var(--sub, #777); font-size: 0.68rem; font-weight: 700; padding: 0; display: flex; align-items: center; justify-content: center; }
 .ov-dot.lit { background: var(--accent, #2a7); border-color: var(--accent, #2a7); color: #fff; box-shadow: 0 0 8px var(--accent, #2a7); }
@@ -911,7 +920,7 @@ body.ov .mix-strip.ov-focus { outline: 2.5px solid var(--ink, #111); outline-off
   body.ov #ovTuneTime { bottom: 4px; right: 6px; }
   body.ov.tab-drums #gridDrawer, body.ov.tab-synths #gridDrawer { right: 4px !important; }
   body.ov #bendBar { bottom: var(--bendBottom) !important; height: var(--bendH) !important; }
-  body.ov #ovLoops { bottom: calc(var(--bendBottom) + var(--bendH) + 8px); }
+  body.ov #ovLoops { height: var(--loopWin); bottom: auto; }
 }
 body.ov .grid-drawer .card { padding: 4px 6px 4px !important; height: 100%; }
 body.ov .grid-drawer .card h2 { display: none; }
@@ -9823,8 +9832,18 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       hBar.addEventListener("pointercancel", hUp);
     }
 
-    let vbPid = null, vbStartY = 0, vbMoved = false, vbLastStep = 0, vbPreset = false;
+    let vbPid = null, vbStartY = 0, vbLastY = 0, vbMoved = false, vbLastStep = 0, vbPreset = false;
     function bendThumbAt(f){ if (bendThumbEl) bendThumbEl.style.top = (50 - f * 50) + "%"; }
+    function loopStripCanScroll(){
+      const col = $("ovLoops");
+      return !!(col && loops.length > 6 && col.scrollHeight > col.clientHeight + 1);
+    }
+    function scrollLoopStripBy(dy){
+      const col = $("ovLoops");
+      if (!col) return;
+      const max = Math.max(0, col.scrollHeight - col.clientHeight);
+      col.scrollTop = Math.max(0, Math.min(max, col.scrollTop + dy));
+    }
     function bendSpring(){
       const from = parseFloat((bendThumbEl && bendThumbEl.style.top) || "50");
       const t0 = performance.now();
@@ -9840,7 +9859,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       bendBar.addEventListener("pointerdown", (e) => {
         e.preventDefault();
         if (vbPid !== null) return;
-        vbPid = e.pointerId; vbStartY = e.clientY; vbMoved = false; vbLastStep = 0;
+        vbPid = e.pointerId; vbStartY = e.clientY; vbLastY = e.clientY; vbMoved = false; vbLastStep = 0;
         vbPreset = B.classList.contains("preset-open");
         try { bendBar.setPointerCapture(e.pointerId); } catch(err){}
       });
@@ -9854,12 +9873,15 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
         if (vbPreset){
           if (vbLastStep === 0 && Math.abs(f) >= 0.35){ vbLastStep = f > 0 ? 1 : -1; stepPresetWheel(vbLastStep > 0 ? -1 : 1); }
           else if (vbLastStep !== 0 && Math.abs(f) <= 0.12) vbLastStep = 0;
-        } else if (currentInstrument !== "drums"){
+        } else if (currentTab === "synths"){
           if (vbLastStep === 0 && Math.abs(f) >= 0.28){
             vbLastStep = f > 0 ? 1 : -1;
             try { shiftGridNotes(vbLastStep > 0 ? -1 : 1); } catch(err){}
           } else if (vbLastStep !== 0 && Math.abs(f) <= 0.1) vbLastStep = 0;
+        } else if ((currentTab === "drums" || currentTab === "mix") && loopStripCanScroll()){
+          scrollLoopStripBy(vbLastY - e.clientY);
         }
+        vbLastY = e.clientY;
       });
       const vUp = (e) => {
         if (e.pointerId !== vbPid) return;
