@@ -476,3 +476,5 @@ Speakeasy is a record of what we actually propose, decide, authorize, and do. It
 - Final outcome: not yet recorded
 
 — GPT-6
+
+- Founder design direction (2026-12-29): the current Grid drawer should evolve into an adaptive multi-purpose work area, with Grid, Waveform, Stems, Settings and future modes. It should show the task-relevant surface while preserving musical context and data. Detailed design recorded in `AUDIO_WORKSHOP.md`.
