@@ -8717,6 +8717,126 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   topTransport.className = "top-transport";
   topTransport.id = "topTransport";
   topTransport.append(recBtn, playAllBtn, saveOnlyBtn, loadOnlyBtn, mixdownBtn, document.getElementById("elapsed"));
+
+  // ---------- Always-visible tempo control (wired to the real recording tempo) ----------
+  const tempoDock = document.createElement("div");
+  tempoDock.id = "tempoDock";
+  tempoDock.className = "tempo-dock";
+  const tempoValueBtn = document.createElement("button");
+  tempoValueBtn.id = "tempoValueBtn";
+  tempoValueBtn.type = "button";
+  tempoValueBtn.className = "tempo-value";
+  tempoValueBtn.title = "Tap to enter an exact BPM. Hold Shift and drag vertically to fine-adjust.";
+  const tapTempoBtn = document.createElement("button");
+  tapTempoBtn.id = "tapTempoBtn";
+  tapTempoBtn.type = "button";
+  tapTempoBtn.className = "tempo-tap";
+  tapTempoBtn.textContent = "Tap";
+  tapTempoBtn.title = "Tap in time to set the actual project tempo.";
+  const tempoShiftBtn = document.createElement("button");
+  tempoShiftBtn.id = "tempoShiftBtn";
+  tempoShiftBtn.type = "button";
+  tempoShiftBtn.className = "tempo-shift";
+  tempoShiftBtn.textContent = "⇧";
+  tempoShiftBtn.title = "Hold while dragging the BPM number vertically for fine adjustment.";
+  tempoDock.append(tempoValueBtn, tapTempoBtn, tempoShiftBtn);
+  topTransport.appendChild(tempoDock);
+
+  function syncTempoDock(){
+    tempoValueBtn.textContent = fmtBpm(currentBPM());
+    tempoValueBtn.setAttribute("aria-label", "Tempo " + fmtBpm(currentBPM()) + " beats per minute. Tap to edit.");
+  }
+  function applyTempoControl(value){
+    const bpm = Math.max(40, Math.min(220, Number(value)));
+    if (!Number.isFinite(bpm)) return;
+    setExactTempo(bpm);
+    syncTempoDock();
+    // If the click is running, restart it at the new interval immediately.
+    if (metroInterval) startMetronome();
+  }
+  function makeTempoEntry(){
+    const input = document.createElement("input");
+    input.type = "number";
+    input.min = "40";
+    input.max = "220";
+    input.step = "0.1";
+    input.inputMode = "decimal";
+    input.className = "tempo-entry";
+    input.value = String(currentBPM());
+    input.setAttribute("aria-label", "Enter tempo in beats per minute");
+    let committed = false;
+    const finish = (save) => {
+      if (committed) return;
+      committed = true;
+      const value = Number(input.value);
+      if (save && input.value.trim() !== "" && Number.isFinite(value)) applyTempoControl(value);
+      input.replaceWith(tempoValueBtn);
+      syncTempoDock();
+    };
+    input.addEventListener("keydown", e => {
+      if (e.key === "Enter"){ e.preventDefault(); finish(true); }
+      if (e.key === "Escape"){ e.preventDefault(); finish(false); }
+    });
+    input.addEventListener("blur", () => finish(true));
+    tempoValueBtn.replaceWith(input);
+    input.focus();
+    input.select();
+  }
+  tempoValueBtn.addEventListener("click", () => {
+    if (!suppressTempoClick) makeTempoEntry();
+    suppressTempoClick = false;
+  });
+  let tapTempoTimes = [];
+  tapTempoBtn.addEventListener("click", () => {
+    const now = performance.now();
+    const last = tapTempoTimes[tapTempoTimes.length - 1];
+    if (last && now - last > 2200) tapTempoTimes = [];
+    tapTempoTimes.push(now);
+    if (tapTempoTimes.length > 6) tapTempoTimes.shift();
+    if (tapTempoTimes.length >= 2){
+      const intervals = [];
+      for (let i = 1; i < tapTempoTimes.length; i++) intervals.push(tapTempoTimes[i] - tapTempoTimes[i - 1]);
+      intervals.sort((a,b) => a-b);
+      const median = intervals[Math.floor(intervals.length / 2)];
+      if (median >= (60000/220) && median <= (60000/40)) applyTempoControl(60000 / median);
+    }
+    tapTempoBtn.classList.add("tapped");
+    setTimeout(() => tapTempoBtn.classList.remove("tapped"), 110);
+  });
+  let tempoShiftHeld = false;
+  let tempoDragY = null;
+  let suppressTempoClick = false;
+  const setTempoShift = held => {
+    tempoShiftHeld = held;
+    tempoShiftBtn.classList.toggle("active", held);
+    tempoShiftBtn.setAttribute("aria-pressed", held ? "true" : "false");
+  };
+  tempoShiftBtn.addEventListener("pointerdown", e => {
+    e.preventDefault();
+    setTempoShift(true);
+    try { tempoShiftBtn.setPointerCapture(e.pointerId); } catch(err){}
+  });
+  ["pointerup","pointercancel","lostpointercapture"].forEach(name => tempoShiftBtn.addEventListener(name, () => setTempoShift(false)));
+  window.addEventListener("keydown", e => { if (e.key === "Shift") setTempoShift(true); });
+  window.addEventListener("keyup", e => { if (e.key === "Shift") setTempoShift(false); });
+  tempoValueBtn.addEventListener("pointerdown", e => {
+    if (!(tempoShiftHeld || e.shiftKey)) return;
+    e.preventDefault();
+    suppressTempoClick = true;
+    tempoDragY = e.clientY;
+    try { tempoValueBtn.setPointerCapture(e.pointerId); } catch(err){}
+  });
+  tempoValueBtn.addEventListener("pointermove", e => {
+    if (tempoDragY == null || !(tempoShiftHeld || e.shiftKey)) return;
+    const delta = tempoDragY - e.clientY;
+    if (Math.abs(delta) < 1) return;
+    applyTempoControl(currentBPM() + delta * 0.05);
+    tempoDragY = e.clientY;
+  });
+  const finishTempoDrag = () => { tempoDragY = null; };
+  ["pointerup","pointercancel","lostpointercapture"].forEach(name => tempoValueBtn.addEventListener(name, finishTempoDrag));
+  tempoSlider.addEventListener("input", syncTempoDock);
+  syncTempoDock();
   document.getElementById("zoneTopLeft").prepend(topTransport);
   saveSongBtn.style.display = "none";
   new MutationObserver(syncRec).observe(topTransport,
@@ -8839,6 +8959,14 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     #topTransport > .side-btn, #topTransport > .rec-btn { flex: 1 1 0; min-width: 0; height: 46px; margin: 0; padding: 2px 0; font-size: 0.6rem;
       line-height: 1.25; white-space: nowrap; overflow: hidden; }
     #topTransport > .rec-btn { justify-content: center; gap: 3px; }
+    .tempo-dock { display:flex; flex:0 0 auto; align-items:center; gap:3px; margin-left:2px; padding:2px 3px; border:1px solid var(--key-white-edge); border-radius:9px; background:var(--card); min-width:0; }
+    .tempo-dock button { height:38px; border:0; border-radius:6px; background:var(--bg); color:var(--ink); font-weight:700; cursor:pointer; padding:0 6px; }
+    .tempo-dock .tempo-value { min-width:42px; font-size:.78rem; font-variant-numeric:tabular-nums; touch-action:none; }
+    .tempo-dock .tempo-tap { font-size:.68rem; }
+    .tempo-dock .tempo-shift { min-width:26px; font-size:.8rem; }
+    .tempo-dock .tempo-shift.active, .tempo-dock .tempo-tap.tapped { background:var(--accent); color:#fff; }
+    .tempo-entry { width:54px; min-width:0; height:34px; border:1px solid var(--accent); border-radius:6px; background:var(--bg); color:var(--ink); font-size:.8rem; text-align:center; }
+    @media (max-width:420px) { .tempo-dock { gap:2px; padding:2px; } .tempo-dock button { padding:0 4px; } .tempo-dock .tempo-value { min-width:38px; } }
     #appShell { padding-top: 88px; }
     .stage-bar { padding-top: 88px; }
     #stageRecBtn, #stagePlayBtn, #stageSaveBtn, #stageLoadBtn, #stageMixBtn { display: none !important; }
