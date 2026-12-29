@@ -52,6 +52,7 @@ input[type=range]{accent-color:var(--accent);min-width:100px;flex:1}
 <div id="surface" class="surface" aria-live="polite"></div>
 <p class="note">Switching modes preserves the selected source and each mode's local state. This prototype uses demonstration data; it does not yet edit audio or run source separation.</p>
 </section>
+<section class="performance"><div class="instrumentbar"><strong>Instrument</strong><button id="drumMode" aria-pressed="true">Drums</button><button id="keysMode" aria-pressed="false">Keyboard</button><label for="family">Sound</label><select id="family"><option>Synth</option><option>Bass</option><option>Piano</option></select><label for="preset">Preset</label><select id="preset"><option>Default</option><option>Warm</option><option>Bright</option><option>Deep</option></select></div><div id="playingSurface" class="playing-surface"></div><p class="performance-note">Persistent performance layer · demo controls only; no instrument audio is connected.</p></section>
 <section class="transport"><button id="play" class="primary">▶ Preview</button><span id="status">Demo session · no audio file loaded</span></section>
 </main>
 <script>
