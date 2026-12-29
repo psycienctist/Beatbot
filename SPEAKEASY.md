@@ -452,3 +452,36 @@ Speakeasy is a record of what we actually propose, decide, authorize, and do. It
 - Final outcome: not yet recorded
 
 — Manus
+
+
+---
+
+[SB-011] — Audio Workshop: waveform editing and offline stem-separation feasibility prototype
+
+- Date opened: 2026-12-29
+- Status: IN PROGRESS — isolated prototype authorized; no production integration authorized
+- Proposed by: GPT-6, following the founder's instruction to take initiative and begin the waveform/stem-separation work without requiring the founder to perform the initial engineering.
+- Contributors / reviewers: Founder; GPT-6
+- Purpose and rationale: Establish whether Beat Bot can offer a practical, non-destructive waveform editor and offline/on-device source separation, while reducing the founder's hands-on testing burden.
+- Approved scope: Build and test a self-contained prototype in a new isolated branch and a dedicated prototype directory. Investigate waveform rendering, non-destructive region editing, and an extensible separation engine capable of presenting all useful stems produced by a model (including six-source models), without imposing an arbitrary four-stem product limit. Evaluate model download, deliberate on-device persistence, offline operation after setup, memory use, processing time, and separation quality. Use local/synthetic test audio where possible. Document device-specific limitations and a later, narrowly scoped iPhone acceptance checklist.
+- Explicit exclusions: Do not modify `main`, the production app, existing sample or project data, deployment settings, credentials, permissions, or publishing sources. Do not merge, deploy, or replace any live/test link. Do not upload user audio to a cloud service. Do not add cloud separation as a default or silently add paid services. Do not change existing app behavior as part of this prototype.
+- Technical principles: Original audio remains immutable; edits are stored as region/render metadata; separated stems are new derived assets linked to their source; all model outputs are surfaced rather than hidden by a fixed UI cap; model-specific output quality is described honestly; offline operation must not depend on a CDN at processing time after the required assets have been deliberately downloaded and verified.
+- Risks / unknowns: iOS browser memory pressure and sustained CPU load may limit long files; six-source model quality varies by source; first model download is substantial; browser storage can be evicted; model execution and waveform interaction must not block the UI; current hosting headers may affect multithreaded WASM. No iPhone runtime claims are made until tested on-device.
+- Evidence / current baseline: Main is at `48615fbd5cebe1b23adf2335eda82118d848a078`. Current application is a single-file HTML app. Existing track/stem export is not source separation. Existing imported-audio editing is not yet a dedicated waveform workspace. Existing sample upload/playback paths are distinct from the proposed waveform/separation prototype.
+- Tests planned: Static and unit tests for waveform coordinate mapping, region boundaries, non-destructive source preservation, import/export round trips, model-output enumeration, model integrity/cache persistence, offline reload, chunked processing, cancellation/recovery, and memory cleanup. Run available desktop/browser checks in this environment; clearly mark real iPhone Safari/Firefox acceptance as pending if no device runner is available.
+- Founder decision: Approved by the founder's instruction on 2026-12-29 to take initiative and begin the previously proposed isolated feasibility prototype for waveform editing and offline stem separation. Approval is limited to this branch and prototype scope; it does not authorize production changes, merge, deployment, or additional unrelated work.
+- Implementation branch: `gpt6/audio-workshop-feasibility-2026-12-29`
+- Files actually changed at entry creation: `SPEAKEASY.md` only; prototype implementation pending.
+- Founder design clarification (2026-12-29): The adaptive work area must also provide dedicated **Loops** and **Arrangement** modes. Loops opens an expanded, detailed loop-editing surface; Arrangement opens a song-timeline surface for organizing loops and parts. Each selected mode fully replaces the Grid surface. It must not appear as a dropdown/overlay with the Grid visible underneath. This is part of the existing isolated prototype scope, not production integration approval.
+- Implementation update: `AUDIO_WORKSHOP.md` now records the six initial modes and the full-replacement rule. `prototype/audio-workshop/index.html` now demonstrates Grid, Loops, Arrangement, Waveform, Stems and Settings as mutually exclusive work-area modes. The Loop and Arrangement controls remain illustrative; they are not connected to live project data or audio operations.
+- Rollback or recovery plan: Close the draft PR and delete the isolated branch; main and production remain untouched.
+- Final outcome: not yet recorded
+
+— GPT-6
+
+- Founder design direction (2026-12-29): the current Grid drawer should evolve into an adaptive multi-purpose work area, with Grid, Waveform, Stems, Settings and future modes. It should show the task-relevant surface while preserving musical context and data. Detailed design recorded in `AUDIO_WORKSHOP.md`.
+
+
+- Founder design direction (2026-12-29): Separate the persistent playing surface from the adaptive task workspace. The drum kit should remain visible/playable while drums are active; the keyboard should remain visible/playable when keyboard mode is selected. Place an instrument/preset selector immediately above the playing surface. For keyboard mode, it selects instrument families (Synth, Bass, Piano, etc.) and their sub-presets. For drum mode, it selects kits and supports quick pad-sound replacements. Reduce the Grid's height to make room for this selector. Detailed custom-kit construction and drum replacement belong in the adaptive workspace (dedicated Kit editor), rather than in a long section below the drum kit. Deep-editing modes still fully replace the Grid surface, while the selected instrument's playing surface remains accessible. This is a design clarification for the isolated prototype; it does not authorize production integration, merge, or deployment.
+
+- Founder tempo-control direction (2026-12-29): Replace the current difficult small horizontal BPM slider with a touch-friendly BPM value, direct numeric entry on tap, and Tap Tempo by repeated taps. Fine adjustment should use the center button on the left navigator as a held shift modifier while dragging vertically on the BPM value; up increases and down decreases gradually. Put these controls in the persistent play/record transport area, available across workspaces and instruments. Keep metronome enable/disable distinct, but ensure tempo changes propagate consistently to metronome and recording/playback timing. The prototype may simulate the held navigator modifier with a Shift control; production should reuse the real navigator center button if present. Prototype-only direction; no production integration authorized.
