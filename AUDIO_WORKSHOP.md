@@ -12,19 +12,21 @@ The grid remains available; it becomes one mode among several. When a musician i
 
 ## Work-area modes
 
-Initial mode candidates:
+Initial modes:
 
 1. **Grid** — existing step-sequencer editing, preserved as a first-class mode.
-2. **Waveform** — inspect audio; set start/end; split and create regions; audition; apply fades, gain and reverse as non-destructive operations.
-3. **Stems** — choose and run an available separation model; show every output that model actually produces (for example drums, bass, vocals, guitar, piano and other); audition, solo/mute and promote selected stems to tracks.
-4. **Settings** — contextual controls for the active instrument, editor, separation model, audio quality, storage and performance.
-5. **Future modes** — additional instrument and workflow tools can use the same work area without requiring a new permanent screen or forcing all controls to coexist.
+2. **Loops** — expand the selected loop into a detailed editing workspace: inspect its contents and length, navigate sections, adjust repetitions and timing, and edit loop-level structure without being constrained to the compact grid view.
+3. **Arrangement** — organize loops and other musical parts into a song timeline; control their order, placement, duration and transitions.
+4. **Waveform** — inspect audio; set start/end; split and create regions; audition; apply fades, gain and reverse as non-destructive operations.
+5. **Stems** — choose and run an available separation model; show every output that model actually produces (for example drums, bass, vocals, guitar, piano and other); audition, solo/mute and promote selected stems to tracks.
+6. **Settings** — contextual controls for the active instrument, editor, separation model, audio quality, storage and performance.
+7. **Future modes** — additional instrument and workflow tools can use the same work area without requiring a new permanent screen or forcing all controls to coexist.
 
 The list is extensible. It is not a promise that every mode ships in the first prototype.
 
 ## Interaction principles
 
-- **One work area, one active task.** Avoid displaying grid controls in waveform or stem mode unless they are directly relevant.
+- **One work area, one active task.** The selected mode replaces the Grid surface completely. Do not use a dropdown/overlay that leaves the Grid visible underneath. Avoid displaying grid controls in Loops, Arrangement, Waveform or Stems mode unless they are directly relevant.
 - **Fast mode switching.** A compact mode switcher should make Grid, Waveform, Stems and Settings discoverable without hiding the main performance controls.
 - **Preserve context.** Switching modes must not discard the current loop, selected audio, edit region, separation result or unsaved work.
 - **Clear active context.** Show which loop, sample, track or source file the work area is acting on.
@@ -38,16 +40,17 @@ The list is extensible. It is not a promise that every mode ships in the first p
 The work area is a persistent region with:
 - a compact header identifying the active mode and selected source/context;
 - a mode switcher;
-- a mode-specific content surface;
+- one full-size, mode-specific content surface that replaces the previous mode;
 - contextual actions and status;
 - a predictable way to return to Grid.
 
-The main performance controls and navigation remain separate from the adaptive work area. The panel should be able to expand/collapse as the current app does, but changing its mode must not alter the underlying musical data.
+The main performance controls and navigation remain separate from the adaptive work area. This is not an additional drawer layered over the grid: Grid itself yields its space to the selected tool. Changing modes must not alter the underlying musical data or discard unsaved work.
 
 ## Prototype scope
 
 The isolated prototype should demonstrate:
-- switching between Grid, Waveform, Stems and Settings surfaces;
+- switching between Grid, Loops, Arrangement, Waveform, Stems and Settings surfaces;
+- full replacement of the active surface (no visible Grid underneath non-Grid modes);
 - a basic waveform display with non-destructive region selection and split/trim metadata;
 - model-independent rendering of separation outputs, including six outputs when provided;
 - clear source/derived-asset relationships;
@@ -59,6 +62,8 @@ Actual on-device separation is a separate technical validation gate. A static UI
 ## Acceptance criteria
 
 - Grid remains functional and accessible as a mode.
+- Loops and Arrangement are first-class workspace modes, not secondary overlays.
+- Non-Grid modes fully replace the Grid surface; no grid remains visible underneath.
 - Switching modes does not clear or mutate musical data.
 - Waveform region edits do not modify the original audio bytes.
 - Stem UI enumerates all outputs supplied by a model, with no hard-coded four-stem product cap.
@@ -77,4 +82,4 @@ Actual on-device separation is a separate technical validation gate. A static UI
 
 ## Founder direction
 
-On 2026-12-29, the founder proposed that the area currently assigned exclusively to the grid should be reusable as a multi-purpose section, transforming into waveform editing, stem separation, settings and other task-specific surfaces. This document records that direction for the isolated feasibility work.
+On 2026-12-29, the founder clarified that the area currently assigned exclusively to the grid should be a full-replacement, multi-purpose workspace. In addition to Grid, Waveform, Stems and Settings, it must include detailed Loops and Arrangement modes. The selected tool replaces the Grid entirely; it must not drop down as an overlay while the Grid remains visible underneath. This document records that direction for the isolated feasibility work.
