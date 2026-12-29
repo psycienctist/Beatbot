@@ -452,3 +452,20 @@ Speakeasy is a record of what we actually propose, decide, authorize, and do. It
 - Final outcome: not yet recorded
 
 — Manus
+
+
+[SB-012] — Adopt single-main-app continuous release procedure
+
+- Date opened: 2026-12-29
+- Status: APPROVED — DOCUMENTATION / OPERATING POLICY
+- Proposed by: Founder and GPT-6
+- Purpose: Remove routine preview promotion and duplicate-version overhead while retaining recoverability and evidence-based implementation.
+- Founder decision: The founder approved a workflow in which explicit approval of a defined change authorizes implementation and release of that change. Once the contributor's checks indicate the change is successful and there are no material unresolved issues to report, publish it directly to the one production app. The founder then tests the normal live app when convenient. If the live behavior is wrong, restore the previous working version and investigate.
+- Operating rules: Back up the current working production revision before application changes; implement in the authoritative application codebase; do not build disconnected mockups or parallel product versions; run relevant checks before release; disclose known failures, incomplete work, and material uncertainty; do not silently expand approved scope; record files, commits, tests, release outcome, and rollback details. Routine preview testing and a second approval to promote are not required.
+- Hosting direction: GitHub is the authoritative source repository; Cloudflare Pages is the recommended production host, with the default branch as the single production source. Hosting configuration or migration remains a separate change and must not be represented as completed until verified.
+- Rollback: Keep the pre-change revision identifiable and recoverable. If a defect is found after release, restore that revision and record the incident and corrective work.
+- Files actually changed for this decision: `CONTRIBUTING.md` (operating procedure) and `SPEAKEASY.md` (this decision record). No application code, hosting configuration, deployment settings, or production app behavior changed as part of documenting this policy.
+- Tests performed and results: Documentation review only; no application tests applicable.
+- Final outcome: Operating policy recorded. It supersedes earlier wording in this ledger that required routine isolated preview review and a separate founder approval before every production deployment, for changes covered by an explicitly approved scope.
+
+— GPT-6
