@@ -10511,12 +10511,9 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     }
     function openPresetWheel(){
       renderPresetWheel();
-      B.classList.add("preset-open");
-      $("bendBar").classList.add("preset-mode");
     }
     function closePresetWheel(){
-      B.classList.remove("preset-open");
-      const bar = $("bendBar"); if (bar) bar.classList.remove("preset-mode");
+      // The selector is persistent; closing it would hide the active instrument controls.
     }
     function stepPresetWheel(dir){
       const entries = presetEntries();
