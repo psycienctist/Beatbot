@@ -83,3 +83,28 @@ Actual on-device separation is a separate technical validation gate. A static UI
 ## Founder direction
 
 On 2026-12-29, the founder clarified that the area currently assigned exclusively to the grid should be a full-replacement, multi-purpose workspace. In addition to Grid, Waveform, Stems and Settings, it must include detailed Loops and Arrangement modes. The selected tool replaces the Grid entirely; it must not drop down as an overlay while the Grid remains visible underneath. This document records that direction for the isolated feasibility work.
+
+
+## Instrument and preset layout
+
+The adaptive work area is not the instrument's playing surface. Keep the active instrument available while the musician uses the work area:
+
+- The **drum kit** remains visible and playable while drums are the selected instrument.
+- The **keyboard** remains visible and playable when the musician switches to keyboard mode.
+- A compact **instrument/preset strip** sits immediately above the playing surface. In keyboard mode it selects the instrument family (Synth, Bass, Piano, etc.) and then the family-specific sub-preset. In drum mode it selects the kit and provides quick per-pad sound/replacement choices.
+- The Grid may be reduced in height to make room for this selector strip. It should remain useful rather than dominate the phone screen.
+- Detailed custom-kit construction and drum replacement should happen in the adaptive work area (a dedicated Kit mode/editor), not in a long section below the drum kit. The drum pads remain accessible while editing.
+- Deep editing modes such as Loops, Arrangement, Waveform and Stems replace the Grid surface completely; they do not cover it while leaving it visible underneath. The instrument selector and playing surface remain persistent unless the user explicitly switches instrument family.
+
+This establishes two complementary layers: a persistent **performance layer** (instrument selector + drum kit/keyboard) and a **task workspace** (Grid or another full-replacement editor). The task workspace can change without making the musician lose access to the instrument.
+
+## Additional interaction and acceptance criteria
+
+- The active drum kit or keyboard remains visible and playable while changing presets and sub-presets.
+- Switching between drum and keyboard changes the persistent playing surface deliberately; no hidden or off-screen instrument is required to keep playing.
+- Synth, Bass, Piano and future keyboard instrument families expose their own relevant sub-presets in the selector strip.
+- Drum-kit selection and individual pad replacement are reachable without scrolling below the playing surface.
+- The Grid uses a more compact height than the current oversized concept, leaving a clear, touch-friendly middle band for instrument/preset selection.
+- Detailed custom-kit editing uses the adaptive workspace while retaining access to the drum pads.
+- Switching workspace modes or instrument presets does not silently discard the selected loop, source, kit assignments, or unsaved edits.
+- Layout is validated at phone portrait dimensions; no controls should depend on desktop hover.
