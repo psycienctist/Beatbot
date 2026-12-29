@@ -10252,6 +10252,21 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     B.appendChild(arrangeOverlay);
     const presetWheel = mk("div", "ovPresetWheel");
     B.appendChild(presetWheel);
+    const performanceLayoutStyle = mk("style", "performanceLayoutStyle");
+    performanceLayoutStyle.textContent = [
+      "body.ov { --selectorH:66px; --gridH:max(110px, calc(var(--availH) - var(--instH) - var(--selectorH) - 12px)); }",
+      "body.ov #ovPresetWheel { display:flex !important; position:fixed; left:var(--leftW); right:4px; top:calc(var(--top) + var(--gridH) + 2px); height:var(--selectorH); z-index:630; background:var(--card); border:1px solid var(--key-white-edge); border-radius:9px; overflow:hidden; flex-direction:column; align-items:stretch; justify-content:center; gap:3px; padding:3px 6px; box-sizing:border-box; }",
+      "body.ov #ovPresetWheel .ov-pw-row { flex:1 1 0; min-height:0; width:100%; overflow-x:auto; overflow-y:hidden; }",
+      "body.ov #ovPresetWheel .kd-kit { height:26px; padding:0 9px; font-size:.68rem; border-radius:7px; }",
+      "body.ov.tab-drums #padStage { top:calc(var(--top) + var(--gridH) + var(--selectorH) + 4px) !important; height:var(--instH) !important; }",
+      "body.ov.tab-synths #zoneCenter { top:calc(var(--top) + var(--gridH) + var(--selectorH) + 4px) !important; height:var(--instH) !important; }",
+      "body.ov .workspace-bar { display:flex; flex:0 0 30px; align-items:center; gap:5px; padding:3px 6px; background:var(--bg); border-bottom:1px solid var(--key-white-edge); }",
+      "body.ov .workspace-tab { height:26px; min-width:58px; padding:0 12px; border:1px solid var(--key-white-edge); border-radius:7px; background:var(--card); color:var(--ink); font-size:.72rem; font-weight:700; }",
+      "body.ov .workspace-tab.active { background:var(--accent); border-color:var(--accent); color:#fff; }",
+      "body.ov.kit-workspace #kitBuilderCard { display:block !important; flex:1 1 auto; min-height:0; overflow-y:auto; position:static !important; width:100%; max-height:none !important; margin:0 !important; border-radius:0 !important; }",
+      "body.ov.kit-workspace #gridDrawer { display:flex !important; flex-direction:column; }"
+    ].join("\n");
+    document.head.appendChild(performanceLayoutStyle);
 
     function updatePresetLabel(){}
     function setArrangeOpen(on){
@@ -10461,7 +10476,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       try { if (playbackState.size) { /* live playback reads track.instrument/preset on the next hit */ } } catch(e){}
     }
     function applyInstrumentFamily(id){
-      if (!id || id === "drums") return;
+      if (!id) return;
       try { selectInstrument(id); } catch(e){}
       applyLoopSound(id, currentPresets[id] || 0);
       renderPresetWheel();
@@ -10482,13 +10497,11 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
         b.addEventListener("click", onTap);
         parent.appendChild(b);
       };
-      if (currentInstrument !== "drums"){
-        const famRow = mk("div", null); famRow.className = "ov-pw-row"; famRow.id = "ovInstRow";
-        INSTRUMENTS.filter(inst => inst.id !== "drums").forEach(inst => {
-          addKit(famRow, inst.label, inst.id === currentInstrument, () => applyInstrumentFamily(inst.id));
-        });
-        presetWheel.appendChild(famRow);
-      }
+      const famRow = mk("div", null); famRow.className = "ov-pw-row"; famRow.id = "ovInstRow";
+      INSTRUMENTS.forEach(inst => {
+        addKit(famRow, inst.label, inst.id === currentInstrument, () => applyInstrumentFamily(inst.id));
+      });
+      presetWheel.appendChild(famRow);
       const presetRowEl = mk("div", null); presetRowEl.className = "ov-pw-row"; presetRowEl.id = "ovPresetRow";
       const active = currentInstrument === "drums" ? currentPresets.drums : (currentPresets[currentInstrument] || 0);
       presetEntries().forEach(en => {
@@ -10515,6 +10528,43 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       applyPresetToSelection(next.value);
       renderPresetWheel();
     }
+
+    // The performance selector stays visible above the instrument surface.
+    // The Grid and Kit editor are mutually exclusive workspaces.
+    renderPresetWheel();
+    const workspaceBar = mk("div", "workspaceBar");
+    workspaceBar.className = "workspace-bar";
+    const gridWorkspaceCard = gridDrawer.querySelector(".card");
+    const kitWorkspaceCard = $("kitBuilderCard");
+    const kitWorkspaceHome = extra;
+    const workspaceButtons = {};
+    [["grid","Grid"],["kit","Kit"]].forEach(([mode,label]) => {
+      const b = mk("button", null, label); b.type = "button";
+      b.className = "workspace-tab";
+      b.addEventListener("click", () => setWorkspaceMode(mode));
+      workspaceBar.appendChild(b);
+      workspaceButtons[mode] = b;
+    });
+    gridDrawer.insertBefore(workspaceBar, gridWorkspaceCard);
+    function setWorkspaceMode(mode){
+      const kitMode = mode === "kit";
+      if (kitMode && currentInstrument !== "drums") selectInstrument("drums");
+      gridWorkspaceCard.style.display = kitMode ? "none" : "";
+      if (kitMode){
+        gridDrawer.appendChild(kitWorkspaceCard);
+        kitWorkspaceCard.style.display = "block";
+        try { renderKitBuilderRows(); } catch(e){}
+      } else {
+        if (kitWorkspaceCard.parentNode !== kitWorkspaceHome) kitWorkspaceHome.appendChild(kitWorkspaceCard);
+        kitWorkspaceCard.style.display = "none";
+      }
+      B.classList.toggle("kit-workspace", kitMode);
+      workspaceButtons.grid.classList.toggle("active", !kitMode);
+      workspaceButtons.kit.classList.toggle("active", kitMode);
+      workspaceButtons.kit.setAttribute("aria-pressed", kitMode ? "true" : "false");
+      workspaceButtons.grid.setAttribute("aria-pressed", kitMode ? "false" : "true");
+    }
+    setWorkspaceMode("grid");
 
     // Twin bars: replace the old listeners by cloning.
     function rebindBar(id){
