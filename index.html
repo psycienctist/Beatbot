@@ -1092,7 +1092,7 @@ body.ov #confirmModal { z-index: 10050 !important; }
         <span>Tempo</span>
         <div class="tempo-adjust">
           <button type="button" id="tempoShiftBtn" class="tempo-shift" aria-pressed="false">Shift</button>
-          <input type="range" id="tempoSlider" min="40" max="220" value="100" orient="vertical" aria-label="Tempo fine adjustment">
+          <input type="range" id="tempoSlider" min="40" max="220" step="0.1" value="100" orient="vertical" aria-label="Tempo fine adjustment">
           <div class="tempo-readout">
             <button type="button" id="tempoLabel" class="tempo-value" aria-label="Edit BPM">100 BPM</button>
             <button type="button" id="tapTempoBtn" class="tap-tempo">Tap Tempo</button>
@@ -6061,7 +6061,8 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     setExactTempo(Number(tempoSlider.value));
   });
   tempoSlider.addEventListener("pointerdown", e => {
-    if (!tempoShiftHeld) { e.preventDefault(); return; }
+    e.preventDefault();
+    if (!tempoShiftHeld) return;
     tempoDragY = e.clientY;
     tempoDragStart = currentBPM();
     tempoSlider.setPointerCapture?.(e.pointerId);
@@ -6104,10 +6105,6 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   });
   document.addEventListener("keydown", e => { if (e.key === "Shift") setTempoShift(true); });
   document.addEventListener("keyup", e => { if (e.key === "Shift") setTempoShift(false); });
-  tempoSlider.addEventListener("input", () => {
-    if (tempoShiftHeld) return;
-    setExactTempo(Number(tempoSlider.value));
-  });
   try {
     const t = parseInt(localStorage.getItem("web_instrument_tempo"), 10);
     if (t >= 40 && t <= 220){ tempoSlider.value = String(t); tempoLabel.textContent = t + " BPM"; }
