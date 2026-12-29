@@ -472,6 +472,8 @@ Speakeasy is a record of what we actually propose, decide, authorize, and do. It
 - Founder decision: Approved by the founder's instruction on 2026-12-29 to take initiative and begin the previously proposed isolated feasibility prototype for waveform editing and offline stem separation. Approval is limited to this branch and prototype scope; it does not authorize production changes, merge, deployment, or additional unrelated work.
 - Implementation branch: `gpt6/audio-workshop-feasibility-2026-12-29`
 - Files actually changed at entry creation: `SPEAKEASY.md` only; prototype implementation pending.
+- Founder design clarification (2026-12-29): The adaptive work area must also provide dedicated **Loops** and **Arrangement** modes. Loops opens an expanded, detailed loop-editing surface; Arrangement opens a song-timeline surface for organizing loops and parts. Each selected mode fully replaces the Grid surface. It must not appear as a dropdown/overlay with the Grid visible underneath. This is part of the existing isolated prototype scope, not production integration approval.
+- Implementation update: `AUDIO_WORKSHOP.md` now records the six initial modes and the full-replacement rule. `prototype/audio-workshop/index.html` now demonstrates Grid, Loops, Arrangement, Waveform, Stems and Settings as mutually exclusive work-area modes. The Loop and Arrangement controls remain illustrative; they are not connected to live project data or audio operations.
 - Rollback or recovery plan: Close the draft PR and delete the isolated branch; main and production remain untouched.
 - Final outcome: not yet recorded
 
