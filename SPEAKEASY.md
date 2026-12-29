@@ -469,3 +469,30 @@ Speakeasy is a record of what we actually propose, decide, authorize, and do. It
 - Final outcome: Operating policy recorded. It supersedes earlier wording in this ledger that required routine isolated preview review and a separate founder approval before every production deployment, for changes covered by an explicitly approved scope.
 
 — GPT-6
+
+
+---
+
+[SB-013] — Bring live tempo and persistent performance controls into the main app
+
+- Date opened: 2026-12-29
+- Status: IMPLEMENTED — SOURCE-LEVEL CHECKS PASSED; DEVICE RUNTIME TEST PENDING
+- Proposed by: Founder and GPT-6
+- Contributors / reviewers: Founder; GPT-6
+- Purpose and rationale: Replace disconnected design iterations with working controls in the authoritative application. Keep tempo accessible, make instrument and preset selection continuously available, and move custom drum-kit editing into the adaptive work area.
+- Founder approval: The founder directed GPT-6 to implement the previously discussed Beat Bot changes after approving the single-main-app release procedure. Scope for this iteration: live tempo interaction; persistent instrument-family/preset selection; Grid/Kit workspace behavior. No unrelated changes.
+- Pre-change production revision: `3e7f0865921368b1bbc82ee1a44f58f4875e75e6`.
+- Pre-change backup: `backup/pre-audio-workshop-2026-12-29` created from that exact revision before application changes.
+- Files actually changed: `index.html`.
+- Implementation commits on `main`:
+  - `eef79ebe0a5cab75ee506fba19dfd6cc6a2d3e73` — initial always-visible tempo control iteration; subsequently corrected after inspection found existing tempo controls and handlers already present.
+  - `e5a754b865418a68d7168bc68d0465935a99192d` — moved the existing real tempo controls into the persistent transport; retained Tap Tempo and exact BPM entry; added Shift-held vertical dragging on the BPM readout; the existing setExactTempo path restarts an active metronome at the updated interval.
+  - `08b634a1e98bd8784812cc8ea0b0f1c4125efd74` — made instrument-family and preset selection persist above the playing surface, including drums as a family choice; added Grid/Kit workspace tabs, with the existing kit editor replacing the grid in Kit mode; reduced grid height to make room for the selector.
+  - `4103f4075df66fa91c0ae720f0344a789a383bb2` — kept the selector persistent rather than allowing the old overlay gesture to hide it.
+- Tests performed and results: Extracted inline JavaScript blocks were parsed individually after each substantive change; all passed the final source-level syntax check. Confirmed that the tempo control IDs remain unique after removing the first duplicate-control attempt. These checks do not prove browser interaction, audio timing, iPhone layout, touch gestures, or project persistence at runtime.
+- Known limitations / remaining scope: The waveform editor and offline stem-separation engine are not implemented by this entry. The Grid/Kit workspace and persistent selector have not yet been exercised in a real browser or on the founder's iPhone. The Cloudflare Pages hosting recommendation is not a verified deployment configuration; no hosting settings or deployment workflow were changed here.
+- Rollback or recovery plan: Restore `index.html` from `backup/pre-audio-workshop-2026-12-29` or revert the application commits listed above. The backup branch points to the exact pre-change main commit.
+- Production deployment result: Source changes are committed to `main`. No deployment completion or live URL update has been verified; the repository currently exposes no deployment workflow in the inspected workflow files. Do not describe the live hosted app as updated until the configured host's deployment is confirmed.
+- Final outcome: Source implementation recorded; runtime and hosting verification remain open.
+
+— GPT-6
