@@ -108,3 +108,18 @@ This establishes two complementary layers: a persistent **performance layer** (i
 - Detailed custom-kit editing uses the adaptive workspace while retaining access to the drum pads.
 - Switching workspace modes or instrument presets does not silently discard the selected loop, source, kit assignments, or unsaved edits.
 - Layout is validated at phone portrait dimensions; no controls should depend on desktop hover.
+
+
+## Tempo interaction
+
+Tempo should be directly manipulable without the current small horizontal slider:
+- Display the BPM value as a large, touch-friendly control.
+- Tapping the BPM value opens direct numeric entry (including decimal BPM where useful).
+- A dedicated Tap Tempo control estimates BPM from repeated taps, using several recent intervals and ignoring stale taps.
+- Fine adjustment uses a modifier gesture: hold the center button of the left navigator (the shift modifier), then drag vertically on the BPM value. Up increases tempo; down decreases it. Adjustment is gradual and fine-grained.
+- Put Tap Tempo and BPM controls in the persistent transport/record-play area, so they are available regardless of the selected workspace or instrument preset.
+- Remove the current horizontal tempo slider from the intended design. Do not replace it with another tiny, coarse slider.
+- Keep the existing metronome enable/disable separate from tempo setting; changing BPM should update the metronome and recording/playback timing consistently.
+- The prototype's Shift button simulates holding the navigator center button; actual integration must use the existing navigator control if available, not introduce a redundant on-screen modifier.
+
+Prototype interaction acceptance: Tap Tempo updates the displayed BPM from tap intervals; tapping the BPM value permits numeric entry; holding Shift and dragging vertically changes BPM in small increments; values remain within the supported tempo range. This is UI interaction proof only until connected to the real audio clock/metronome.
