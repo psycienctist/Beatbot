@@ -496,3 +496,19 @@ Speakeasy is a record of what we actually propose, decide, authorize, and do. It
 - Final outcome: Source implementation recorded; runtime and hosting verification remain open.
 
 — GPT-6
+
+---
+
+[SB-014] — One backup branch for all contributors
+
+- Date opened: 2026-12-30
+- Status: IMPLEMENTED — founder-approved policy
+- Proposed by: Founder
+- Contributors / reviewers: Founder; Sesame
+- Purpose and rationale: The repository had collected several dated backup branches, which the founder found confusing. The founder decided: "one backup branch only that we all function on," and before updating main, back up what is currently on main to that branch, then add the new updates to main.
+- Approved scope: Create the single branch `backup`; delete the extra backup branches; document the procedure in CONTRIBUTING.md (section 3) and point to it from README.md.
+- Branch changes: Created `backup` at `192753a` (main before this documentation change). Deleted `backup/pre-audio-workshop-2026-12-29` (3e7f086), `backup/pre-waveform-editing-2026-12-29` (36e27de) and `manus/pre-integration-2026-12-28` (37919a3). All three commits were already in main's history, so no work was lost. SB-013's rollback reference to `backup/pre-audio-workshop-2026-12-29` now means commit 3e7f086.
+- Not changed: `test` (still serves the live GitHub Pages site), `index.html`, open PRs #25 and #34, and other feature branches.
+- Rule going forward: Never create another backup branch or tag. Before every update to main: force-push main into `backup`, confirm the hashes match, then push the change to main. Roll back by force-pushing `backup` into main.
+
+— Sesame

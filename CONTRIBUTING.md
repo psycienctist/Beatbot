@@ -27,16 +27,63 @@ The founder's explicit approval of a defined scope authorizes the contributor to
 
 Approval is limited to the recorded scope. A materially different feature, an expanded scope, a new data-handling practice, a permission change, a new paid service, or another consequential decision requires separate approval.
 
-## 3. Back up before changing the application
+## 3. The one backup branch rule (founder decision, 2026-12-30, SB-014)
 
-Before modifying application code or production behavior:
+Beat Bot has exactly **one** backup branch: `backup`. Everyone (human or AI) uses it.
 
-- Identify the exact current production commit.
-- Create or verify a recoverable backup reference (for example, a clearly named Git branch or tag) pointing to that exact commit.
-- Confirm that the backup reference exists before proceeding.
-- Do not overwrite or delete the only known-good revision.
+- **Never create another backup branch or tag.** No dated, numbered, or per-feature backups (for example, no `backup/pre-something-2026-12-29`). Do not add backup files to the repo either.
+- `backup` always holds the version of `main` from right before the most recent update.
+- Do not commit work to `backup`. It is only ever overwritten with a copy of `main`.
 
-The backup is a safety mechanism, not another version the founder must select or manage. Keep it until the change has been accepted in normal use and the project's retention practice permits cleanup.
+### Every update to `main`, in this order
+
+**Step 1 — Copy current `main` into `backup`** (this replaces the old backup):
+
+```bash
+git fetch origin
+git push --force origin origin/main:refs/heads/backup
+```
+
+**Step 2 — Confirm the backup matches `main`** (the two hashes must be identical):
+
+```bash
+git fetch origin
+git rev-parse origin/main origin/backup
+```
+
+If they differ, stop and repeat Step 1. Do not touch `main` until they match.
+
+**Step 3 — Apply the approved change to `main`:**
+
+```bash
+git checkout main
+git reset --hard origin/main   # start from the exact current main
+# ...make the approved change...
+git add <files>
+git commit -m "Clear description of the change"
+git push origin main
+```
+
+**Step 4 — Check before calling it done.** At minimum, run a syntax check of every inline script in `index.html` (an extracted-script parse with `node --check` or equivalent). Then state plainly whether it has been tried in a real browser and on the founder's iPhone. A syntax check is not a runtime test.
+
+**Step 5 — Record it** in SPEAKEASY.md (see section 8), including the commit `backup` points to.
+
+**One change at a time.** If you push several commits for one approved change, take the backup once, before the first commit. Take a fresh backup before the next approved change.
+
+### Rolling back
+
+If an update breaks the app, put `main` back to the backup:
+
+```bash
+git fetch origin
+git push --force origin origin/backup:refs/heads/main
+```
+
+Then tell the founder exactly what was rolled back and why. Do not overwrite `backup` again until `main` is working, or the last good copy is lost.
+
+### The `test` branch
+
+As of 2026-12-30, the live app at https://psycienctist.github.io/Beatbot/ is served by GitHub Pages from the **`test`** branch, not from `main`. `test` is not a backup. Leave it alone unless the founder approves updating the live app or changing what branch it is served from. Updating `main` does **not** change the live app while this is the case.
 
 ## 4. Implement the real behavior
 
@@ -81,7 +128,7 @@ If hosting is configured for automatic deployment from `main`, merging or updati
 After release, the founder tests the normal live application when convenient.
 
 - If it works as agreed, no further approval or promotion action is required.
-- If the founder reports that it is wrong, acknowledge the specific failure, restore the previous known-good revision when appropriate, and investigate.
+- If the founder reports that it is wrong, acknowledge the specific failure, restore the previous known-good revision from `backup` when appropriate (see section 3, Rolling back), and investigate.
 - Do not make unrelated changes while diagnosing the reported issue.
 - After a fix is ready, follow the same backup, implementation, verification, and direct-release procedure.
 
@@ -93,7 +140,7 @@ Update SPEAKEASY after implementation. Record:
 
 - The approved scope and approval date.
 - Contributor(s).
-- Backup branch/tag and pre-change commit.
+- The commit `backup` pointed to before the change (the pre-change `main` commit).
 - Actual files changed and resulting commit.
 - Checks performed, with honest results.
 - Known limitations and tests not performed.
@@ -109,7 +156,7 @@ Never place passwords, API keys, tokens, private credentials, or sensitive user 
 Before work:
 - [ ] Is the requested change recorded in SPEAKEASY?
 - [ ] Is the founder's approval explicit and is the scope clear?
-- [ ] Have I identified the current production revision and made a recoverable backup?
+- [ ] Did I copy current `main` into `backup` and confirm the two hashes match? (No other backup branches.)
 
 Before release:
 - [ ] Did I change the real application rather than a disconnected demonstration?

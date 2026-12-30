@@ -1,4 +1,7 @@
 # Beat Bot
+
+> **Contributors (human or AI): read [CONTRIBUTING.md](./CONTRIBUTING.md) before changing anything.** There is one backup branch, `backup`. Before every update to `main`, copy `main` into `backup`, then push the change to `main`. Do not create any other backup branches.
+
 ## Shared Audio & Sampling Architecture Specification
 
 **Version:** 0.1 — Initial technical specification  
