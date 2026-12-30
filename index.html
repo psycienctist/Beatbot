@@ -10831,6 +10831,116 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   try { mixAutoEnsureTick(); } catch(e){}
   setTab(startTab, true);
 })();
+
+  // ---------- Shared bottom transport + thumb instrument selector ----------
+  // The horizontal strip is the always-present transport. A single tap toggles
+  // playback; a double tap uses the existing Record workflow (including its
+  // count-in / first-note arming behavior).
+  hBarMode = function(){ return "transport"; };
+  hBarSync();
+  const transportTapDelay = 280;
+  let transportTapTimer = null;
+  let transportPointer = null;
+  hBar.addEventListener("pointerdown", (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    transportPointer = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
+  });
+  hBar.addEventListener("pointermove", (e) => {
+    if (!transportPointer || e.pointerId !== transportPointer.id) return;
+    if (Math.hypot(e.clientX - transportPointer.x, e.clientY - transportPointer.y) > 12) transportPointer.moved = true;
+  });
+  function transportPointerUp(e){
+    if (!transportPointer || e.pointerId !== transportPointer.id) return;
+    const tap = !transportPointer.moved && e.type === "pointerup";
+    transportPointer = null;
+    if (!tap) return;
+    if (transportTapTimer){
+      clearTimeout(transportTapTimer);
+      transportTapTimer = null;
+      recBtn.click();
+      hBarShowLabel("● Record armed");
+      return;
+    }
+    transportTapTimer = setTimeout(() => {
+      transportTapTimer = null;
+      if (isRecording || isArmed || isCountingIn) recBtn.click();
+      else togglePlayAll();
+      hBarShowLabel(isRecording ? "■ Stop recording" : (anyPlaying() ? "■ Stop" : "▶ Play"));
+    }, transportTapDelay);
+  }
+  hBar.addEventListener("pointerup", transportPointerUp);
+  hBar.addEventListener("pointercancel", (e) => { if (transportPointer && e.pointerId === transportPointer.id) transportPointer = null; });
+
+  const instrumentSelector = document.createElement("button");
+  instrumentSelector.id = "activeInstrumentSelector";
+  instrumentSelector.type = "button";
+  instrumentSelector.setAttribute("aria-label", "Switch active instrument");
+  instrumentSelector.setAttribute("data-help", "Tap to alternate between Drums and Synths. Press and hold, then flick in a direction to access additional instrument families as they become available.");
+  instrumentSelector.innerHTML = '<span class="ais-icon">🥁</span><span class="ais-label">Drums</span>';
+  document.body.appendChild(instrumentSelector);
+  const selectorStyle = document.createElement("style");
+  selectorStyle.textContent = `
+    #hBar { left: 8px !important; right: 78px !important; width: auto !important; }
+    body.ov #hBar { left: 6px !important; right: 78px !important; width: auto !important; }
+    #topTransport > #recBtn, #playAllBtn.bottom-play { display: none !important; }
+    #activeInstrumentSelector {
+      position: fixed; right: 10px; bottom: calc(8px + env(safe-area-inset-bottom));
+      z-index: 480; width: 58px; height: 56px; border-radius: 15px;
+      border: 1px solid var(--key-white-edge); background: var(--card); color: var(--ink);
+      box-shadow: 0 3px 10px var(--shadow); display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 2px; padding: 3px;
+      touch-action: none; -webkit-tap-highlight-color: transparent;
+    }
+    #activeInstrumentSelector:active { transform: scale(.96); }
+    #activeInstrumentSelector .ais-icon { font-size: 1.25rem; line-height: 1; }
+    #activeInstrumentSelector .ais-label { font-size: .58rem; font-weight: 800; line-height: 1.1; }
+    #appShell { padding-bottom: calc(8px + 56px + 10px + env(safe-area-inset-bottom)) !important; }
+    #padStage { padding-bottom: calc(8px + 56px + 10px + env(safe-area-inset-bottom)) !important; }
+  `;
+  document.head.appendChild(selectorStyle);
+  function syncActiveInstrumentSelector(){
+    const drums = document.body.classList.contains("tab-drums") || currentInstrument === "drums";
+    instrumentSelector.querySelector(".ais-icon").textContent = drums ? "🥁" : "🎹";
+    instrumentSelector.querySelector(".ais-label").textContent = drums ? "Drums" : "Synths";
+    instrumentSelector.setAttribute("aria-label", "Active instrument: " + (drums ? "Drums" : "Synths") + ". Tap to switch.");
+  }
+  let selectorPointer = null;
+  instrumentSelector.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    selectorPointer = { id:e.pointerId, x:e.clientX, y:e.clientY, held:false, moved:false, timer:null };
+    try { instrumentSelector.setPointerCapture(e.pointerId); } catch(err){}
+    selectorPointer.timer = setTimeout(() => { if (selectorPointer) selectorPointer.held = true; }, 260);
+  });
+  instrumentSelector.addEventListener("pointermove", (e) => {
+    if (!selectorPointer || selectorPointer.id !== e.pointerId) return;
+    const dx=e.clientX-selectorPointer.x, dy=e.clientY-selectorPointer.y;
+    if (Math.hypot(dx,dy)>14) selectorPointer.moved=true;
+    if (selectorPointer.held && Math.hypot(dx,dy)>42){
+      const direction = Math.abs(dx)>Math.abs(dy) ? (dx<0 ? "left" : "right") : (dy<0 ? "up" : "down");
+      clearTimeout(selectorPointer.timer);
+      selectorPointer = null;
+      if (direction === "up") hBarShowLabel("DJ instrument is on the build list");
+      else if (direction === "left") hBarShowLabel("Brass instruments are on the build list");
+      else if (direction === "right") hBarShowLabel("Strings instruments are on the build list");
+      else hBarShowLabel("Instrument library");
+    }
+  });
+  function selectorPointerUp(e){
+    if (!selectorPointer || selectorPointer.id !== e.pointerId) return;
+    const p=selectorPointer; selectorPointer=null; clearTimeout(p.timer);
+    if (!p.held && !p.moved && e.type==="pointerup"){
+      const drums = document.body.classList.contains("tab-drums") || currentInstrument === "drums";
+      setTab(drums ? "synths" : "drums");
+      if (drums && currentInstrument === "drums") selectInstrument(lastTonalInstrument || "piano");
+      else if (!drums) selectInstrument("drums");
+      syncActiveInstrumentSelector();
+    }
+  }
+  instrumentSelector.addEventListener("pointerup", selectorPointerUp);
+  instrumentSelector.addEventListener("pointercancel", selectorPointerUp);
+  new MutationObserver(syncActiveInstrumentSelector).observe(document.body, {attributes:true, attributeFilter:["class"]});
+  syncActiveInstrumentSelector();
+
 </script>
 </body>
 </html>
