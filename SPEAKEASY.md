@@ -512,3 +512,17 @@ Speakeasy is a record of what we actually propose, decide, authorize, and do. It
 - Rule going forward: Never create another backup branch or tag. Before every update to main: force-push main into `backup`, confirm the hashes match, then push the change to main. Roll back by force-pushing `backup` into main.
 
 — Sesame
+
+[SB-015] — Live app now served from main
+
+- Date opened: 2026-12-30
+- Status: IMPLEMENTED — founder-approved
+- Proposed by: Founder
+- Contributors / reviewers: Founder; Sesame
+- Decision (founder's words): "pointed at the main branch ... I don't care about testing before it goes live. We put it live and then I test it and if it's not working, then we just revert."
+- Change: GitHub Pages source switched from `test` (/) to `main` (/). Pushing to `main` now updates https://psycienctist.github.io/Beatbot/.
+- Backup: `backup` set to main before this documentation commit, per SB-014.
+- Not changed: `test` branch content (kept as an old snapshot; nothing deploys from it), open PR #34, other branches.
+- Also logs: commit 3cf4815 removed the old files `beatbot_backup` and `SPEAKEASY_backup.md`.
+
+— Sesame

@@ -1,6 +1,6 @@
 # Beat Bot
 
-> **Contributors (human or AI): read [CONTRIBUTING.md](./CONTRIBUTING.md) before changing anything.** There is one backup branch, `backup`. Before every update to `main`, copy `main` into `backup`, then push the change to `main`. Do not create any other backup branches.
+> **Contributors (human or AI): read [CONTRIBUTING.md](./CONTRIBUTING.md) before changing anything.** There is one backup branch, `backup`. Before every update to `main`, copy `main` into `backup`, then push the change to `main`. Do not create any other backup branches. Pushing to `main` updates the live app at https://psycienctist.github.io/Beatbot/.
 
 ## Shared Audio & Sampling Architecture Specification
 

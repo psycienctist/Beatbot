@@ -81,9 +81,13 @@ git push --force origin origin/backup:refs/heads/main
 
 Then tell the founder exactly what was rolled back and why. Do not overwrite `backup` again until `main` is working, or the last good copy is lost.
 
-### The `test` branch
+### The live app is served from `main`
 
-As of 2026-12-30, the live app at https://psycienctist.github.io/Beatbot/ is served by GitHub Pages from the **`test`** branch, not from `main`. `test` is not a backup. Leave it alone unless the founder approves updating the live app or changing what branch it is served from. Updating `main` does **not** change the live app while this is the case.
+Since 2026-12-30, the live app at https://psycienctist.github.io/Beatbot/ is served by GitHub Pages directly from **`main`** (root folder). Every push to `main` goes live within a few minutes. That is the founder's decision: there is no preview stage. The founder tests the live app on the iPhone, and if it is broken, roll back by copying `backup` into `main` (above).
+
+That is why the backup step is mandatory: copy `main` into `backup` before every push to `main`.
+
+The `test` branch no longer serves anything. It is kept only as an old snapshot (the 2026-12-28 merge). Do not deploy from it or point Pages back at it.
 
 ## 4. Implement the real behavior
 
@@ -121,7 +125,7 @@ When the approved change has passed the relevant checks and no material unresolv
 
 If hosting is configured for automatic deployment from `main`, merging or updating `main` may trigger publication. Contributors must verify the actual deployment result; a Git commit alone is not proof that the live app updated.
 
-**Hosting direction:** GitHub is the source of truth. Cloudflare Pages is the recommended production host, with `main` as its production branch. Do not claim that Cloudflare Pages is configured or migrate hosting until that setup has actually been completed and verified. No routine preview environment is required by this operating policy.
+**Hosting:** GitHub Pages serves the live app from `main` (see section 3). Cloudflare Pages is not set up; do not migrate hosting without founder approval. No preview environment is used.
 
 ## 7. Founder testing and rollback
 
