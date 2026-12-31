@@ -548,3 +548,24 @@ Speakeasy is a record of what we actually propose, decide, authorize, and do. It
 - Final outcome: not yet recorded.
 
 — GPT-6
+
+
+[SB-017] — Grid note fix, visible tempo control, Stems/MIDI menu entry, preset Revert, Bass label
+
+- Date: 2026-12-31
+- Status: DONE — live on main
+- Approved by: Founder (Al), 2026-12-31
+- Pre-change production revision: `634f011a3162ba2b611f174e11e1f882e1460899` (`backup` points here for revert, per SB-014).
+- Merged: PR #42, squash commit `aa39fb6e4578e2c9b72cd4fe7ea5d903b66d19d8`.
+- What landed (`index.html` only):
+  - Grid: `paintTonalRow` referenced an undefined `end`, so tonal notes after the first never drew. It now uses `viewEnd`.
+  - Tempo: a BPM button on the transport opens the tempo editor (type a BPM, tap tempo).
+  - File menu: added a "🧩 Stems / MIDI" entry.
+  - Preset Revert now restores the kit pads and refreshes the preset selector highlight.
+  - "Grimey Bass" is displayed as "Bass"; the internal id `grime` is unchanged.
+- Tests: headless Chrome at 390x844 and 844x390. No console errors; playhead speed doubles from 60 to 120 BPM; grid notes at steps 1, 3, 5 all draw (main drew only the first, with `end is not defined` errors); Revert restored the Tribal pads; Stems/MIDI panel opens from the File menu; earlier features intact; no visible Clear or Delete buttons. The live site was confirmed byte-identical to the tested file.
+- Also: PR #41 branch (`feat/strings-horns-sample-editor`, commit `9f6813c`) got the same grid fix, its own Strings/Horns Attack range (0.01–1.5 s), and the Bass label. Verified; PR #41 is left for the Founder to merge.
+- Deferred: layout issues, pending the Founder's layout redesign.
+- Rollback: point `main` back to `backup` (`634f011`).
+
+— beat bot
