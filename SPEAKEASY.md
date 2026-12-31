@@ -526,3 +526,25 @@ Speakeasy is a record of what we actually propose, decide, authorize, and do. It
 - Also logs: commit 3cf4815 removed the old files `beatbot_backup` and `SPEAKEASY_backup.md`.
 
 — Sesame
+
+
+[SB-016] — Stem Creator foundation and monophonic audio-to-MIDI MVP
+
+- Date opened: 2026-12-30
+- Status: IN PROGRESS — browser acceptance passed; final source commit pending
+- Proposed by: Founder and GPT-6
+- Contributors / reviewers: Founder; GPT-6
+- Purpose and rationale: Add the first usable stem workflow and audio-to-MIDI foundation without replacing or mutating original audio. Use the linked Conversion-Tool experience as a product reference, not as an undocumented external dependency.
+- Founder approval: The founder explicitly approved the recommended staged scope: Stage A data-model and import foundation, manual linked-stem import, then a monophonic audio-to-MIDI MVP.
+- Approved scope: Preserve original audio tracks; import manually separated audio files as independent derived loops with source relationships; provide a Stem Creator panel; analyze clean monophonic audio with a browser-side autocorrelation MVP; create a new BeatBot synthesized event loop; preserve source clips and existing performance/mixer data; persist and reload derived metadata.
+- Pre-change production revision: `caed095df71a67052654c92a76a18d20c22f79c9`.
+- Pre-change backup: `backup` and `known-good/2026-12-31-stem-and-midi-foundation-2026-12-30` point to the exact pre-change revision.
+- Evidence / current behavior: Conversion-Tool's linked stem splitter and audio-to-MIDI pages describe server-side processing, common audio formats, a 500 MB upload limit, and accuracy limitations for dense/polyphonic audio. No public API or downloadable implementation was identified.
+- Files changed: `index.html`, `SPEAKEASY.md`.
+- Implementation details: Added a Stems / MIDI panel; manual stem import stores audio blobs in the existing IndexedDB clip store and creates derived loops with `stemGroupId`, `stemRole`, and `derivedFrom`; audio-to-MIDI creates a new event loop with `conversion.kind: audio-to-midi` and `method: monophonic-autocorrelation-v1`.
+- Tests performed and results: `node --check` on extracted inline JavaScript passed; `git diff --check` passed; browser panel controls rendered with `errors: []`; controlled audio-to-MIDI test created one note while the source clip remained unchanged; manual WAV stem import created one linked stem whose source clip relationship and source audio remained intact; both derived records survived browser reload with `errors: []`.
+- Known limitations: This is not automatic AI source separation; users must provide separated stem files. Audio-to-MIDI is intentionally monophonic and approximate; chords and dense mixes are not yet supported. No real iPhone test has been performed.
+- Rollback or recovery plan: Restore `main` from `known-good/2026-12-31-stem-and-midi-foundation-2026-12-30` or use `./scripts/rollback-to-known-good.sh` with that tag. The original source audio remains preserved by the feature's data model.
+- Final outcome: not yet recorded.
+
+— GPT-6

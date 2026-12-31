@@ -468,6 +468,14 @@
     box-shadow: 0 6px 24px var(--shadow); padding: 10px; max-height: 80vh; overflow-y:auto;
   }
   .songs-panel { top: 6px; left: 116px; width: 230px; }
+  .audio-tools-panel { top: 6px; left: 116px; width: min(360px, 82vw); }
+  .audio-tools-panel .tool-section { border-top:1px solid var(--key-white-edge); margin-top:9px; padding-top:9px; }
+  .audio-tools-panel label { display:block; color:var(--sub); font-size:0.7rem; margin:5px 0 3px; }
+  .audio-tools-panel select, .audio-tools-panel input[type="file"] { width:100%; font-size:0.72rem; }
+  .audio-tools-panel .tool-actions { display:flex; gap:6px; flex-wrap:wrap; margin-top:7px; }
+  .audio-tools-panel .tool-actions .btn { flex:1; min-width:120px; font-size:0.7rem; }
+  .audio-tools-panel .tool-status { color:var(--sub); font-size:0.68rem; line-height:1.35; min-height:1.2em; margin-top:7px; }
+  .audio-tools-panel .tool-note { color:var(--sub); font-size:0.64rem; line-height:1.35; margin:4px 0 0; }
   .transport-panel { bottom: 6px; left: 116px; width: min(560px, 72vw); }
   .songs-panel-row { display:flex; gap:6px; margin-bottom:8px; }
   .songs-panel-row input { flex:1; min-width:0; }
@@ -1039,6 +1047,7 @@ body.ov #confirmModal { z-index: 10050 !important; }
     <button class="side-btn" id="newProjectBtn" title="Start a new project">📄+<br>New</button>
     <button class="side-btn" id="tunerBtn" title="Guitar tuner — listens through your mic">🎸<br>Tuner</button>
     <button class="side-btn" id="importAudioBtn" title="Import an audio file as a new loop">📥<br>Import</button>
+    <button class="side-btn" id="audioToolsBtn" title="Create linked stems or convert audio to MIDI">🧩<br>Stems<br>/ MIDI</button>
     <input type="file" id="importAudioInput" accept="audio/*" hidden>
   </div>
 
@@ -1053,6 +1062,30 @@ body.ov #confirmModal { z-index: 10050 !important; }
       <button class="btn ghost" id="backupBtn" data-help="Backup — saves one file with all your songs, loops, mic takes, kits, your uploaded sounds and settings. Keep it somewhere safe (Files, iCloud, email).">⬇ Backup all</button>
       <button class="btn ghost" id="restoreBtn" data-help="Restore — load a Backup file. Songs in the backup are added back; nothing on this device is deleted.">⬆ Restore</button>
       <input type="file" id="restoreInput" accept=".json,application/json" style="display:none;">
+    </div>
+  </div>
+
+  <div class="songs-panel audio-tools-panel" id="audioToolsPanel" style="display:none;">
+    <div class="songs-panel-row"><strong style="flex:1;font-size:0.85rem;">Stems &amp; Audio-to-MIDI</strong><button class="btn ghost" id="audioToolsCloseBtn">✕</button></div>
+    <div class="tool-note">Create linked audio stems from manually separated files, or turn a clean monophonic audio track into an editable BeatBot instrument track. The original audio is preserved.</div>
+    <div class="tool-section">
+      <strong style="font-size:0.76rem;">Stem Creator</strong>
+      <label for="stemSourceSelect">Source audio loop</label>
+      <select id="stemSourceSelect"></select>
+      <label for="stemFilesInput">Separated stem files</label>
+      <input id="stemFilesInput" type="file" accept="audio/*" multiple>
+      <div class="tool-actions"><button class="btn primary" id="stemImportBtn">Add linked stems</button></div>
+      <div class="tool-status" id="stemStatus" aria-live="polite"></div>
+    </div>
+    <div class="tool-section">
+      <strong style="font-size:0.76rem;">Audio-to-MIDI MVP</strong>
+      <label for="midiSourceSelect">Source audio loop</label>
+      <select id="midiSourceSelect"></select>
+      <label for="midiInstrumentSelect">Target instrument</label>
+      <select id="midiInstrumentSelect"><option value="piano">Piano</option><option value="classical">Classical Piano</option><option value="lead">Synth Lead</option><option value="pad">Synth Pad</option><option value="bass">Grimey Bass</option></select>
+      <div class="tool-actions"><button class="btn primary" id="audioToMidiBtn">Analyze monophonic audio</button></div>
+      <div class="tool-status" id="midiStatus" aria-live="polite"></div>
+      <div class="tool-note">Best results come from a clean solo melody, bass line, or vocal. Full mixes and chords are intentionally treated as approximate.</div>
     </div>
   </div>
 
@@ -5032,6 +5065,163 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     } finally {
       importAudioBtn.innerHTML = original;
     }
+  });
+
+  // ---------- Stem Creator + Audio-to-MIDI MVP ----------
+  const audioToolsBtn = document.getElementById("audioToolsBtn");
+  const audioToolsPanel = document.getElementById("audioToolsPanel");
+  const audioToolsCloseBtn = document.getElementById("audioToolsCloseBtn");
+  const stemSourceSelect = document.getElementById("stemSourceSelect");
+  const midiSourceSelect = document.getElementById("midiSourceSelect");
+  const stemFilesInput = document.getElementById("stemFilesInput");
+  const stemImportBtn = document.getElementById("stemImportBtn");
+  const stemStatus = document.getElementById("stemStatus");
+  const midiInstrumentSelect = document.getElementById("midiInstrumentSelect");
+  const audioToMidiBtn = document.getElementById("audioToMidiBtn");
+  const midiStatus = document.getElementById("midiStatus");
+
+  function audioSourceLoops(){
+    return loops.filter(loop => Array.isArray(loop.tracks) && loop.tracks.some(track => track.type === "audio" && track.clipId));
+  }
+  function refreshAudioToolSources(){
+    const sources = audioSourceLoops();
+    [stemSourceSelect, midiSourceSelect].forEach(sel => {
+      if (!sel) return;
+      const previous = sel.value;
+      sel.innerHTML = "";
+      if (!sources.length){
+        const empty = document.createElement("option"); empty.value = ""; empty.textContent = "No imported audio loops yet"; sel.appendChild(empty); return;
+      }
+      sources.forEach(loop => {
+        const track = loop.tracks.find(t => t.type === "audio" && t.clipId);
+        const opt = document.createElement("option");
+        opt.value = loop.id; opt.textContent = (loop.name || "Audio loop") + " · " + fmtTime(loop.duration || track.durationMs || 0);
+        sel.appendChild(opt);
+      });
+      sel.value = sources.some(loop => loop.id === previous) ? previous : sources[0].id;
+    });
+  }
+  function selectedAudioSource(select){
+    const loop = loops.find(l => l.id === (select && select.value));
+    const track = loop && loop.tracks.find(t => t.type === "audio" && t.clipId);
+    return loop && track ? { loop, track } : null;
+  }
+  function derivedStemName(sourceName, fileName){
+    const base = (fileName || "Stem").replace(/\.[^.]+$/, "").replace(/[._-]+/g, " ").trim() || "Stem";
+    return (sourceName || "Audio") + " · " + base;
+  }
+  function derivedLoopId(prefix){ return prefix + "_" + Date.now() + "_" + Math.floor(Math.random() * 1000); }
+
+  function setAudioToolBusy(busy){
+    [stemImportBtn, audioToMidiBtn].forEach(btn => { if (btn) btn.disabled = busy; });
+  }
+  audioToolsBtn?.addEventListener("click", () => {
+    const open = audioToolsPanel.style.display !== "none";
+    audioToolsPanel.style.display = open ? "none" : "block";
+    if (!open) refreshAudioToolSources();
+  });
+  audioToolsCloseBtn?.addEventListener("click", () => { audioToolsPanel.style.display = "none"; });
+
+  stemImportBtn?.addEventListener("click", async () => {
+    const source = selectedAudioSource(stemSourceSelect);
+    const files = Array.from(stemFilesInput.files || []);
+    if (!source){ stemStatus.textContent = "Choose an imported audio loop first."; return; }
+    if (!files.length){ stemStatus.textContent = "Choose one or more separated audio files."; return; }
+    ensureAudio(); setAudioToolBusy(true); stemStatus.textContent = "Importing linked stems…";
+    const stemGroupId = "stemgroup_" + Date.now();
+    let added = 0;
+    try {
+      for (const file of files){
+        const arrBuf = await file.arrayBuffer();
+        const audioBuffer = await audioCtx.decodeAudioData(arrBuf.slice(0));
+        const clipId = "clip_" + Date.now() + "_" + Math.floor(Math.random() * 1000);
+        await saveClipBlob(clipId, file); audioBufferCache.set(clipId, audioBuffer);
+        const durationMs = audioBuffer.duration * 1000;
+        loops.push({
+          id: derivedLoopId("loop_stem"), name: derivedStemName(source.loop.name, file.name),
+          bpm: source.loop.bpm || currentBPM(), duration: durationMs, stemGroupId,
+          derivedFrom: { loopId: source.loop.id, trackId: source.track.id, clipId: source.track.clipId },
+          stemRole: (file.name || "stem").replace(/\.[^.]+$/, ""),
+          tracks: [{ id: newTrackId(), type: "audio", muted: false, clipId, recordedBpm: source.loop.bpm || currentBPM(), durationMs, startOffsetMs: 0 }]
+        });
+        added++;
+      }
+      if (added){ persistLoops(); renderLoopList(); refreshAudioToolSources(); }
+      stemStatus.textContent = added + " linked stem" + (added === 1 ? "" : "s") + " added. The source audio was preserved.";
+      stemFilesInput.value = "";
+    } catch(e){
+      stemStatus.textContent = added ? "Added " + added + " stem" + (added === 1 ? "" : "s") + "; one file could not be decoded." : "Couldn't decode those stem files.";
+    } finally { setAudioToolBusy(false); }
+  });
+
+  function analyzeMonophonicBuffer(buffer){
+    if (!buffer || !buffer.length) return [];
+    const sr = buffer.sampleRate, frameSize = 2048, hop = 512;
+    const channels = buffer.numberOfChannels;
+    const data = Array.from({length: channels}, (_, c) => buffer.getChannelData(c));
+    const frames = [];
+    const minLag = Math.max(2, Math.floor(sr / 1000));
+    const maxLag = Math.min(frameSize - 2, Math.floor(sr / 50));
+    for (let start = 0; start + frameSize <= buffer.length; start += hop){
+      let energy = 0;
+      for (let i = 0; i < frameSize; i++){
+        let v = 0; for (let c = 0; c < channels; c++) v += data[c][start + i] || 0;
+        v /= channels; energy += v * v;
+      }
+      const rms = Math.sqrt(energy / frameSize);
+      if (rms < 0.015) continue;
+      let bestLag = 0, best = 0;
+      for (let lag = minLag; lag <= maxLag; lag++){
+        let corr = 0, normA = 0, normB = 0;
+        for (let i = 0; i < frameSize - lag; i++){
+          let a = 0, b = 0;
+          for (let c = 0; c < channels; c++){ a += data[c][start + i] || 0; b += data[c][start + i + lag] || 0; }
+          a /= channels; b /= channels; corr += a * b; normA += a * a; normB += b * b;
+        }
+        const normalized = corr / Math.sqrt((normA * normB) || 1);
+        if (normalized > best){ best = normalized; bestLag = lag; }
+      }
+      if (bestLag && best >= 0.35){
+        const freq = sr / bestLag;
+        const midi = Math.round(69 + 12 * Math.log2(freq / 440));
+        if (midi >= 24 && midi <= 108) frames.push({ t: start * 1000 / sr, midi });
+      }
+    }
+    const notes = [];
+    frames.forEach(frame => {
+      const last = notes[notes.length - 1];
+      if (last && last.midi === frame.midi && frame.t - last.end <= (hop * 1000 / sr) * 2) last.end = frame.t + hop * 1000 / sr;
+      else notes.push({ midi: frame.midi, start: frame.t, end: frame.t + hop * 1000 / sr });
+    });
+    return notes.filter(n => n.end - n.start >= 60);
+  }
+
+  audioToMidiBtn?.addEventListener("click", async () => {
+    const source = selectedAudioSource(midiSourceSelect);
+    if (!source){ midiStatus.textContent = "Choose an imported audio loop first."; return; }
+    ensureAudio(); setAudioToolBusy(true); midiStatus.textContent = "Analyzing pitch…";
+    try {
+      const buffer = await ensureClipLoaded(source.track.clipId);
+      const notes = analyzeMonophonicBuffer(buffer);
+      if (!notes.length){ midiStatus.textContent = "No confident monophonic notes were detected. Try a cleaner solo recording."; return; }
+      const instrument = midiInstrumentSelect.value || "piano";
+      const events = [];
+      notes.forEach((n, i) => {
+        const id = "audio_midi_" + Date.now() + "_" + i;
+        const freq = 440 * Math.pow(2, (n.midi - 69) / 12);
+        events.push({ kind:"on", id, freq, t: Math.max(0, n.start) });
+        events.push({ kind:"off", id, t: Math.min(source.track.durationMs || source.loop.duration, n.end) });
+      });
+      events.sort((a,b) => a.t - b.t);
+      loops.push({
+        id: derivedLoopId("loop_midi"), name: (source.loop.name || "Audio") + " · MIDI " + (PRESET_LABELS[instrument]?.[0] || instrument),
+        bpm: source.loop.bpm || currentBPM(), duration: source.loop.duration, derivedFrom: { loopId: source.loop.id, trackId: source.track.id, clipId: source.track.clipId },
+        conversion: { kind:"audio-to-midi", method:"monophonic-autocorrelation-v1", sourceClipId: source.track.clipId },
+        tracks: [{ id: newTrackId(), instrument, preset: 0, muted: false, events }]
+      });
+      persistLoops(); renderLoopList(); midiStatus.textContent = notes.length + " notes created in a new " + instrument + " loop. The source audio was preserved.";
+    } catch(e){ midiStatus.textContent = "Couldn't analyze that audio file."; }
+    finally { setAudioToolBusy(false); }
   });
 
   // ---------- Tabs: Synths | Drums | Loops | Mix ----------
