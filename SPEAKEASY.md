@@ -595,3 +595,18 @@ Speakeasy is a record of what we actually propose, decide, authorize, and do. It
 - Tests performed and results: both inline JavaScript blocks pass `node --check`; Python HTML parser accepts `index.html`; `git diff --check` passes.
 - Runtime acceptance still needed: exercise Strings/Horns on the piano and grid, upload a WAV/MP3, preview each edit mode, save multi-slice output, reuse a derived sample on a pad and in a loop, and verify the original sample remains available.
 - Final outcome: local feature implementation complete; not pushed or deployed.
+
+
+[SB-018] — Strings, Horns, and sample editor merged and live
+
+- Date: 2026-12-31
+- Status: DONE — live on main
+- Approved by: Founder (Al), 2026-12-31, by voice: "let's merge strings and horns."
+- Pre-change production revision: `bc1fe697519e8fae0adce305760b80939a96c512`. `backup` was updated to that state first (PR #44, merge commit `4d163d0`), per SB-014.
+- Merged: `feat/strings-horns-sample-editor` (PR #41) through PR #45, squash commit `84bfce90e1035483735bdd831aa311de543838ec`. PR #41 is closed in favor of #45.
+- Conflicts resolved: the instrument list (kept Bass, Strings, Horns) and SPEAKEASY.md (kept every entry from both sides, unedited). Note that the Manus Strings/Horns entry above also carries the label SB-016, the same as GPT-6's Stem Creator entry.
+- Tests: headless Chrome at 390x844 and 844x390. No console errors; Strings and Horns appear in the instrument list with Attack 0.01–1.5 s (Strings default 0.16 s); grid notes at steps 1, 3, 5 draw; tempo scales playback 60 to 120 BPM; preset Revert restores the pads; Stems/MIDI opens; no visible Clear or Delete buttons. The live site was confirmed byte-identical to the tested file.
+- Not yet tested: the sample editor with a real uploaded WAV/MP3 (trim, speed, reverse, slice), and a real iPhone.
+- Rollback: point `main` back to `backup` (`bc1fe69` content).
+
+— beat bot
