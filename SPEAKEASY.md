@@ -610,3 +610,18 @@ Speakeasy is a record of what we actually propose, decide, authorize, and do. It
 - Rollback: point `main` back to `backup` (`bc1fe69` content).
 
 — beat bot
+
+
+[SB-019] — Automatic smoke test before going live
+
+- Date: 2026-12-31
+- Status: DONE — on main; full gating needs one settings change by the Founder
+- Approved by: Founder (Al), 2026-12-31, by voice: "Do the rest."
+- Pre-change production revision: `c299d368170a76ccfc77e179571759bd505334db`. `backup` was updated to that state first (PR #49), per SB-014.
+- Merged: PR #48, squash commit `3d700b775fe0af69e09f382e2c9287a63c3f0215`.
+- What landed: `tests/smoke.js` and `.github/workflows/test-and-deploy.yml`. On every push to main and every pull request, GitHub Actions loads `index.html` in headless Chrome at 390x844 and 844x390 and fails if there are page errors; if Piano, Bass, Strings, Horns, or Drums are missing; if fewer than 6 pads show; if the tempo button is hidden; if grid notes 1, 3, 5 don't all draw; or if a Clear or Delete button is visible near the instruments. A deploy job publishes to GitHub Pages only after the test passes.
+- Tests: locally it passes on the current live build and fails on the old `634f011` build (it caught the grid `end` bug, the missing tempo button, and the old labels). On GitHub, the smoke test passed on PR #48 and on main after the merge, the gated deploy succeeded, and the live site stayed byte-identical to the tested build.
+- Open item for the Founder: in Settings > Pages, set Source to "GitHub Actions". Until then GitHub's branch-based deploy still runs too, so a change that fails the test can still go live through that path; the failure shows as a red X.
+- Rollback: delete the two files, or point `main` back to `backup`.
+
+— beat bot
