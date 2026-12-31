@@ -548,3 +548,30 @@ Speakeasy is a record of what we actually propose, decide, authorize, and do. It
 - Final outcome: not yet recorded.
 
 — GPT-6
+
+[SB-016] — Add strings, horns, and non-destructive sample editor
+- Date opened: 2026-12-31
+- Status: IN PROGRESS
+- Proposed by: Founder, via Beatbot task request
+- Contributors / reviewers: Manus
+- Purpose and rationale: Expand the playable instrument palette with multiple Strings and Horns presets, and let musicians process uploaded samples without losing the original.
+- Approved scope: Add Strings and Horns to the existing preset-based tonal instrument selector and track metadata; provide multiple factory presets for each; add a sample editor for library samples with speed, reverse, trim, and slice/chop controls; save processed results as new samples while preserving the source sample; keep changes local to the application and do not deploy or push.
+- Risks and possible side effects: Additional Web Audio voices increase CPU use; processed samples consume additional device storage; browser decoding/export support remains limited to the app's existing WAV/MP3 support.
+- Alternatives considered: Destructive in-place editing (rejected because it risks existing loops and projects); external DSP dependency (rejected for a self-contained app).
+- Founder decision: Approved by the direct feature request in the current task.
+- Approval date and exact approved scope: 2026-12-31 — exact scope above.
+- Implementation branch / commit / pull request: `feat/strings-horns-sample-editor`; not committed yet.
+- Files actually changed: `index.html` — implementation in progress.
+- Tests performed and results: not yet recorded.
+- Independent review: not yet recorded.
+- Rollback or recovery plan: Revert the feature branch; originals remain preserved because edits create new sample records.
+- Final outcome: not yet recorded.
+
+[SB-016 outcome] — 2026-12-31
+- Status: COMPLETED — UNVERIFIED (local implementation; runtime/browser acceptance still pending)
+- Implementation branch: `feat/strings-horns-sample-editor`
+- Files actually changed: `index.html`, `SPEAKEASY.md`
+- Implemented: five Strings presets plus Custom; five Horns presets plus Custom; Web Audio voice dispatch and bend/release support; sample editor with preview, trim range, speed 0.25x–4x, reverse, and 1–32 slice/chop outputs; edited samples are saved as new WAV library items and originals remain unchanged; partial multi-slice writes roll back.
+- Tests performed and results: both inline JavaScript blocks pass `node --check`; Python HTML parser accepts `index.html`; `git diff --check` passes.
+- Runtime acceptance still needed: exercise Strings/Horns on the piano and grid, upload a WAV/MP3, preview each edit mode, save multi-slice output, reuse a derived sample on a pad and in a loop, and verify the original sample remains available.
+- Final outcome: local feature implementation complete; not pushed or deployed.

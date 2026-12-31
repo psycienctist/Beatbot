@@ -594,6 +594,12 @@
   #samplesList { overflow-y: auto; padding: 0 14px 14px; display: flex; flex-direction: column; gap: 8px; }
   .sample-card { border: 1px solid var(--key-white-edge); border-radius: 10px; padding: 10px; background: var(--bg); }
   .sample-card.playing { border-color: var(--accent); }
+  .sample-editor { margin-top: 10px; padding: 10px; border-radius: 9px; background: var(--card); border: 1px solid var(--key-white-edge); }
+  .sample-editor-grid { display:grid; grid-template-columns: 1fr auto; gap: 8px 10px; align-items:center; font-size:.72rem; color:var(--sub); }
+  .sample-editor-grid input[type=range], .sample-editor-grid input[type=number] { width:100%; min-width:0; }
+  .sample-editor-actions { display:flex; flex-wrap:wrap; gap:6px; margin-top:9px; }
+  .sample-editor-actions .btn { flex:1 1 30%; }
+  .sample-editor-note { font-size:.68rem; color:var(--sub); margin-top:7px; }
   .sample-card-name { font-weight: 700; font-size: 0.86rem; margin-bottom: 2px; word-break: break-word; }
   .sample-card-meta { font-size: 0.7rem; color: var(--sub); margin-bottom: 8px; }
   .sample-card-actions { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -1707,6 +1713,8 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     {id:"lead", label:"Synth Lead"},
     {id:"pad", label:"Synth Pad"},
     {id:"grime", label:"Grimey Bass"},
+    {id:"strings", label:"Strings"},
+    {id:"horns", label:"Horns"},
     {id:"drums", label:"Drums"},
   ];
 
@@ -1717,9 +1725,11 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     lead: ["Classic Saw","Square","Acid","Soft","Screamer","Custom"],
     pad: ["Warm","Glass","Choir","Dark","Shimmer","Custom"],
     grime: ["Classic Wobble","Sub Growl","Screech","Slow Wub","Reese","Custom"],
+    strings: ["Warm Ensemble","Chamber","Pizzicato","Cinematic","Solo Violin","Custom"],
+    horns: ["Brass Section","Trumpet","Muted Trumpet","Trombone","French Horn","Custom"],
     drums: ["Rock","Hip-Hop","Pop","Tribal","Aux Perc","Custom Kit"],
   };
-  const currentPresets = { piano:0, classical:0, lead:0, pad:0, grime:0, drums:0 };
+  const currentPresets = { piano:0, classical:0, lead:0, pad:0, grime:0, strings:0, horns:0, drums:0 };
   const CUSTOM_PRESET_IDX = 5;
 
   let audioCtx = null, masterGain = null, compressor = null, streamDest = null;
@@ -2038,6 +2048,20 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     { distortion:35, lfoRate:1.8, lfoDepth:500, filterFreq:800,  filterQ:8,  subType:"square",   sawDetune:10 }, // Slow Wub
     { distortion:15, lfoRate:0.5, lfoDepth:50,  filterFreq:1600, filterQ:4,  subType:"sawtooth", sawDetune:25 }, // Reese
   ];
+  const STRINGS_VARIANTS = [
+    { harmonics:[1,0.42,0.18,0.08], attack:0.16, decayTo:0.72, release:1.8, filterFreq:3600, filterQ:0.7, vibratoRate:5.2, vibratoDepth:14 },
+    { harmonics:[1,0.32,0.12], attack:0.10, decayTo:0.5, release:1.2, filterFreq:3000, filterQ:0.8, vibratoRate:4.5, vibratoDepth:8 },
+    { harmonics:[1,0.5,0.22], attack:0.008, decayTo:0.18, release:0.35, filterFreq:5200, filterQ:0.3, vibratoRate:5.8, vibratoDepth:3 },
+    { harmonics:[1,0.5,0.3,0.16], attack:0.28, decayTo:0.9, release:2.8, filterFreq:2800, filterQ:1.0, vibratoRate:4.8, vibratoDepth:18 },
+    { harmonics:[1,0.26,0.08], attack:0.05, decayTo:0.35, release:0.75, filterFreq:4400, filterQ:0.45, vibratoRate:6.1, vibratoDepth:22 },
+  ];
+  const HORN_VARIANTS = [
+    { harmonics:[1,0.5,0.28,0.12], attack:0.045, decayTo:0.3, release:0.35, filterFreq:2600, filterQ:1.2, growl:0.08 },
+    { harmonics:[1,0.32,0.18,0.08], attack:0.025, decayTo:0.22, release:0.24, filterFreq:3400, filterQ:0.9, growl:0.04 },
+    { harmonics:[1,0.42,0.24], attack:0.06, decayTo:0.28, release:0.3, filterFreq:1900, filterQ:1.8, growl:0.12 },
+    { harmonics:[1,0.6,0.35,0.18], attack:0.07, decayTo:0.36, release:0.42, filterFreq:1500, filterQ:1.1, growl:0.05 },
+    { harmonics:[1,0.45,0.25,0.12], attack:0.12, decayTo:0.5, release:0.8, filterFreq:2200, filterQ:0.8, growl:0.02 },
+  ];
 
   // ---------- User-customizable "Custom" slot per instrument (persisted) ----------
   const CUSTOM_SOUND_DEFAULTS = {
@@ -2046,6 +2070,8 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     lead:      { waveType:"sawtooth", filterStart:250, filterPeak:3200, Q:5, gainPeak:0.35, releaseTime:0.25, distortion:0 },
     pad:       { waveType:"sine", voices:3, spread:15, detunes:[-15,0,15], filterFreq:2200, filterQ:1, attack:0.45, release:1.0 },
     grime:     { distortion:45, lfoRate:5.5, lfoDepth:550, filterFreq:900, filterQ:9, subType:"square", sawDetune:14 },
+    strings:   { harmonics:[1,0.42,0.18,0.08], attack:0.16, decayTo:0.72, release:1.8, filterFreq:3600, filterQ:0.7, vibratoRate:5.2, vibratoDepth:14 },
+    horns:     { harmonics:[1,0.5,0.28,0.12], attack:0.045, decayTo:0.3, release:0.35, filterFreq:2600, filterQ:1.2, growl:0.08 },
   };
   let customSounds = null;
   function loadCustomSounds(){
@@ -2068,6 +2094,8 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   LEAD_VARIANTS.push(customSounds.lead);
   PAD_VARIANTS.push(customSounds.pad);
   GRIME_VARIANTS.push(customSounds.grime);
+  STRINGS_VARIANTS.push(customSounds.strings);
+  HORN_VARIANTS.push(customSounds.horns);
 
   const PARAM_SCHEMAS = {
     piano: [
@@ -2107,6 +2135,13 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     ],
   };
   PARAM_SCHEMAS.classical = PARAM_SCHEMAS.piano;
+  PARAM_SCHEMAS.strings = PARAM_SCHEMAS.piano.concat([
+    {key:"vibratoRate", label:"Vibrato Rate", type:"range", min:0, max:9, step:0.1},
+    {key:"vibratoDepth", label:"Vibrato Depth", type:"range", min:0, max:35, step:1},
+  ]);
+  PARAM_SCHEMAS.horns = PARAM_SCHEMAS.piano.concat([
+    {key:"growl", label:"Growl", type:"range", min:0, max:0.35, step:0.01},
+  ]);
 
   // Pitch bend range, in semitones each way, for the slide-to-bend gesture
   const PITCH_BEND_RANGE = 2;
@@ -2266,6 +2301,36 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
         osc1.stop(t + 0.2); osc2.stop(t + 0.2); sub.stop(t + 0.2); if (lfo) lfo.stop(t + 0.2);
       }
     };
+  }
+
+  function bowedStringsOn(freq, presetIdx){
+    const v = STRINGS_VARIANTS[presetIdx || 0], now = audioNow();
+    const g = audioCtx.createGain(); g.gain.setValueAtTime(0, now);
+    g.gain.linearRampToValueAtTime(0.30, now + v.attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + v.attack + v.decayTo + v.release);
+    const filter = audioCtx.createBiquadFilter(); filter.type = "lowpass"; filter.frequency.value = v.filterFreq; filter.Q.value = v.filterQ;
+    g.connect(filter); filter.connect(currentDest());
+    const oscs = [], lfo = audioCtx.createOscillator(), lfoGain = audioCtx.createGain();
+    lfo.frequency.value = v.vibratoRate; lfoGain.gain.value = v.vibratoDepth; lfo.connect(lfoGain);
+    v.harmonics.forEach((amp, i) => {
+      const o = audioCtx.createOscillator(); o.type = i === 0 ? "sawtooth" : "sine";
+      o.frequency.value = freq * (i + 1); o.detune.value = (i % 2 ? -2 : 2);
+      lfoGain.connect(o.detune); const og = audioCtx.createGain(); og.gain.value = amp / Math.max(1, v.harmonics.length * 0.58);
+      o.connect(og); og.connect(g); o.start(now); o.stop(now + v.attack + v.decayTo + v.release + 0.1); oscs.push(o);
+    });
+    lfo.start(now); lfo.stop(now + v.attack + v.decayTo + v.release + 0.1);
+    return { oscs, g, setBend: makeBender(oscs.map(o => ({osc:o, baseFreq:o.frequency.value}))), release(){ const t=audioNow(); g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value,t); g.gain.linearRampToValueAtTime(0.0001,t+v.release); oscs.forEach(o=>{try{o.stop(t+v.release+0.05)}catch(e){}}); try{lfo.stop(t+v.release+0.05)}catch(e){} } };
+  }
+  function brassOn(freq, presetIdx){
+    const v = HORN_VARIANTS[presetIdx || 0], now = audioNow();
+    const g = audioCtx.createGain(); g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(0.34, now + v.attack);
+    const filter = audioCtx.createBiquadFilter(); filter.type = "lowpass"; filter.frequency.setValueAtTime(v.filterFreq * 0.55, now); filter.frequency.linearRampToValueAtTime(v.filterFreq, now + v.attack + 0.12); filter.Q.value = v.filterQ;
+    g.connect(filter); filter.connect(currentDest());
+    const oscs = [];
+    v.harmonics.forEach((amp, i) => { const o=audioCtx.createOscillator(); o.type=i===0?"sawtooth":"square"; o.frequency.value=freq*(i+1); const og=audioCtx.createGain(); og.gain.value=amp/Math.max(1,v.harmonics.length*0.7); o.connect(og); og.connect(g); o.start(now); oscs.push(o); });
+    let lfo=null, lfoGain=null;
+    if (v.growl > 0){ lfo=audioCtx.createOscillator(); lfo.frequency.value=5.5; lfoGain=audioCtx.createGain(); lfoGain.gain.value=v.growl; lfo.connect(lfoGain); lfoGain.connect(g.gain); lfo.start(now); }
+    return { oscs, g, setBend: makeBender(oscs.map(o=>({osc:o,baseFreq:o.frequency.value}))), release(){ const t=audioNow(); g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value,t); g.gain.linearRampToValueAtTime(0.0001,t+v.release); oscs.forEach(o=>{try{o.stop(t+v.release+0.05)}catch(e){}}); if(lfo)try{lfo.stop(t+v.release+0.05)}catch(e){} } };
   }
 
   // ---------- Generic percussion synthesis ----------
@@ -3110,6 +3175,8 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     if (instrument === "lead") return synthLeadOn(freq, presetIdx);
     if (instrument === "pad") return synthPadOn(freq, presetIdx);
     if (instrument === "grime") return grimeBassOn(freq, presetIdx);
+    if (instrument === "strings") return bowedStringsOn(freq, presetIdx);
+    if (instrument === "horns") return brassOn(freq, presetIdx);
     return null;
   }
 
@@ -10377,6 +10444,56 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   let samplesNote = { text: "", cls: "" };
   let samplesPadPickId = null;
   let samplesRenameId = null;
+  let samplesEditId = null;
+  const sampleEditDefaults = () => ({ start:0, end:1, speed:1, reverse:false, slices:1 });
+  let sampleEdit = sampleEditDefaults();
+  function processedSampleBuffer(source, opt, sliceIndex){
+    if (!source) throw new Error("Sample is not loaded.");
+    const start = Math.max(0, Math.min(0.99, Number(opt.start) || 0));
+    const end = Math.max(start + 0.001, Math.min(1, Number(opt.end) || 1));
+    const slices = Math.max(1, Math.min(32, Math.round(Number(opt.slices) || 1)));
+    const si = Math.max(0, Math.min(slices - 1, sliceIndex || 0));
+    const segStart = start + (end - start) * (si / slices);
+    const segEnd = start + (end - start) * ((si + 1) / slices);
+    const inStart = Math.floor(segStart * source.length), inEnd = Math.max(inStart + 1, Math.floor(segEnd * source.length));
+    const speed = Math.max(0.25, Math.min(4, Number(opt.speed) || 1));
+    const outLen = Math.max(1, Math.round((inEnd - inStart) / speed));
+    const out = audioCtx.createBuffer(source.numberOfChannels, outLen, source.sampleRate);
+    for (let c=0;c<source.numberOfChannels;c++){
+      const input=source.getChannelData(c), data=out.getChannelData(c);
+      for(let i=0;i<outLen;i++){ const pos=(i*speed); const base=opt.reverse ? (inEnd-1-pos) : (inStart+pos); const a=Math.max(0,Math.min(source.length-1,Math.floor(base))), b=Math.min(source.length-1,a+1), frac=base-a; data[i]=input[a]*(1-frac)+input[b]*frac; }
+    }
+    return out;
+  }
+  async function previewEditedSample(id){
+    stopUserSampleVoices(); ensureAudio();
+    const source = await loadUserSampleBuffer(id); if (!source) throw new Error("Couldn't decode that sample.");
+    const edited = processedSampleBuffer(source, sampleEdit, 0);
+    const src = audioCtx.createBufferSource(); src.buffer=edited; src.connect(currentDest()); trackUserSampleVoice(src); previewSampleId=id; src.start(audioNow());
+  }
+  async function saveEditedSample(id){
+    ensureAudio();
+    const source = await loadUserSampleBuffer(id); if (!source) throw new Error("Couldn't decode that sample.");
+    const original = userSampleById(id); const count=Math.max(1, Math.min(32, Math.round(Number(sampleEdit.slices)||1)));
+    const made=[], written=[];
+    try {
+      for(let i=0;i<count;i++){
+        const edited=processedSampleBuffer(source,sampleEdit,i), blob=audioBufferToWavBlob(edited);
+        const newId=Date.now().toString(36)+Math.floor(Math.random()*1e6).toString(36)+i;
+        await saveClipBlob(USER_SAMPLE_PREFIX+newId, blob); written.push(newId);
+        const suffix=count>1 ? " Slice " + (i+1) : " Edited";
+        const u={id:newId,name:cleanSampleName((original?original.name:"Sample")+suffix),dur:Math.round(edited.duration*1000),size:blob.size,added:Date.now(),format:"audio/wav",sourceId:id,edit:{start:sampleEdit.start,end:sampleEdit.end,speed:sampleEdit.speed,reverse:sampleEdit.reverse,slices:count}};
+        userSamples.push(u); userSampleBuffers.set(newId,edited); audioBufferCache.set(USER_SAMPLE_PREFIX+newId,edited); made.push(u);
+      }
+      if(!persistUserSamples()) throw new Error("Couldn't save the edited sample list.");
+      return made;
+    } catch(e){
+      for(const u of made){ userSamples=userSamples.filter(x=>x.id!==u.id); userSampleBuffers.delete(u.id); audioBufferCache.delete(USER_SAMPLE_PREFIX+u.id); }
+      for(const newId of written){ try{ await deleteClipBlob(USER_SAMPLE_PREFIX+newId); }catch(err){} }
+      throw e;
+    }
+  }
+
   function setSamplesNote(text, cls){
     samplesNote = { text: text || "", cls: cls || "" };
     if (samplesNoteEl){
@@ -10471,6 +10588,9 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
           setSamplesNote('Created loop "' + loop.name + '". Tap Play when you want to hear it.', "ok");
         } catch(e){ setSamplesNote((e && e.message) || "Couldn't create a loop from that sample.", "err"); }
       });
+      const editBtn = document.createElement("button");
+      editBtn.type = "button"; editBtn.className = "btn ghost sample-edit"; editBtn.textContent = samplesEditId === u.id ? "Close editor" : "Edit";
+      editBtn.addEventListener("click", () => { if (samplesEditId === u.id) { samplesEditId=null; } else { samplesEditId=u.id; sampleEdit=sampleEditDefaults(); } renderSamplesPanel(); });
       const renameBtn = document.createElement("button");
       renameBtn.type = "button"; renameBtn.className = "btn ghost sample-rename"; renameBtn.textContent = "Rename";
       renameBtn.addEventListener("click", () => { samplesRenameId = u.id; samplesPadPickId = null; renderSamplesPanel(); });
@@ -10486,8 +10606,18 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
           renderSamplesPanel();
         }, "Delete", "Cancel");
       });
-      actions.append(previewBtn, padBtn, loopBtn, renameBtn, delBtn);
+      actions.append(previewBtn, padBtn, loopBtn, editBtn, renameBtn, delBtn);
       card.append(nm, meta, actions);
+      if (samplesEditId === u.id){
+        const ed=document.createElement("div"); ed.className="sample-editor";
+        ed.innerHTML='<div class="sample-editor-grid"><label for="sampleEditStart">Start</label><input id="sampleEditStart" type="range" min="0" max="0.95" step="0.01" value="'+sampleEdit.start+'"><label for="sampleEditEnd">End</label><input id="sampleEditEnd" type="range" min="0.05" max="1" step="0.01" value="'+sampleEdit.end+'"><label for="sampleEditSpeed">Speed</label><input id="sampleEditSpeed" type="range" min="0.25" max="4" step="0.05" value="'+sampleEdit.speed+'"><label for="sampleEditSlices">Slices / chops</label><input id="sampleEditSlices" type="number" min="1" max="32" step="1" value="'+sampleEdit.slices+'"></div><label class="sample-editor-note"><input id="sampleEditReverse" type="checkbox" '+(sampleEdit.reverse?'checked':'')+'> Reverse each slice</label><div class="sample-editor-actions"><button type="button" class="btn ghost" id="sampleEditPreview">Preview edit</button><button type="button" class="btn primary" id="sampleEditSave">Save as new sample'+(sampleEdit.slices>1?'s':'')+'</button></div><div class="sample-editor-note">The original stays untouched. Speed changes duration; slices create separate library samples.</div>';
+        card.appendChild(ed);
+        const bind=(id,key,fn)=>{ const x=ed.querySelector(id); x.addEventListener("input",()=>{ sampleEdit[key]=fn(x.value); }); };
+        bind("#sampleEditStart","start",Number); bind("#sampleEditEnd","end",Number); bind("#sampleEditSpeed","speed",Number); bind("#sampleEditSlices","slices",v=>Math.max(1,Math.min(32,parseInt(v,10)||1)));
+        ed.querySelector("#sampleEditReverse").addEventListener("change",e=>sampleEdit.reverse=e.target.checked);
+        ed.querySelector("#sampleEditPreview").addEventListener("click",async()=>{ try{await previewEditedSample(u.id);setSamplesNote("Previewing the edit.","ok");}catch(e){setSamplesNote(e.message||"Couldn't preview the edit.","err");} renderSamplesPanel(); });
+        ed.querySelector("#sampleEditSave").addEventListener("click",async()=>{ try{const made=await saveEditedSample(u.id);samplesEditId=null;setSamplesNote("Created "+made.length+" new sample"+(made.length===1?"":"s")+"; the original is unchanged.","ok");}catch(e){setSamplesNote(e.message||"Couldn't save the edit.","err");} renderSamplesPanel(); });
+      }
       if (samplesPadPickId === u.id){
         const pick = document.createElement("div"); pick.className = "sample-pad-pick";
         visiblePadChoices().forEach(p => {
