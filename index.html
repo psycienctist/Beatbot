@@ -1076,7 +1076,7 @@ body.ov #confirmModal { z-index: 10050 !important; }
   </div>
 
   <div class="songs-panel audio-tools-panel" id="audioToolsPanel" style="display:none;">
-    <div class="songs-panel-row"><strong style="flex:1;font-size:0.85rem;">Stems & Audio-to-MIDI</strong><button class="btn ghost" id="audioToolsCloseBtn">✕</button></div>
+    <div class="songs-panel-row"><strong style="flex:1;font-size:0.85rem;">Stems &amp; Audio-to-MIDI</strong><button class="btn ghost" id="audioToolsCloseBtn">✕</button></div>
     <div class="tool-note">Create linked audio stems from manually separated files, or turn a clean monophonic audio track into an editable BeatBot instrument track. The original audio is preserved.</div>
     <div class="tool-section">
       <strong style="font-size:0.76rem;">Stem Creator</strong>
@@ -10182,7 +10182,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     parent.appendChild(b);
     return b;
   }
-  function escHtml(t){ return String(t).replace(/[&<>"]/g, function(c){ return { "&": "&", "<": "<", ">": ">", '"': """ }[c]; }); }
+  function escHtml(t){ return String(t).replace(/[&<>"]/g, function(c){ return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': """ }[c]; }); }
   function renderSectionBar(){
     if (!secState) return;
     var parts = secBar.querySelector("#sbParts"), song = secBar.querySelector("#sbSong");
