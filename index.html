@@ -1088,7 +1088,7 @@ body.ov #confirmModal { z-index: 10050 !important; }
       <label for="midiSourceSelect">Source audio loop</label>
       <select id="midiSourceSelect"></select>
       <label for="midiInstrumentSelect">Target instrument</label>
-      <select id="midiInstrumentSelect"><option value="piano">Piano</option><option value="classical">Classical Piano</option><option value="lead">Synth Lead</option><option value="pad">Synth Pad</option><option value="bass">Grimey Bass</option></select>
+      <select id="midiInstrumentSelect"><option value="piano">Piano</option><option value="classical">Classical Piano</option><option value="lead">Synth Lead</option><option value="pad">Synth Pad</option><option value="bass">Bass</option></select>
       <div class="tool-actions"><button class="btn primary" id="audioToMidiBtn">Analyze monophonic audio</button></div>
       <div class="tool-status" id="midiStatus" aria-live="polite"></div>
       <div class="tool-note">Best results come from a clean solo melody, bass line, or vocal. Full mixes and chords are intentionally treated as approximate.</div>
@@ -1213,7 +1213,7 @@ body.ov #confirmModal { z-index: 10050 !important; }
 
   <div class="zone zone-rightcol" id="zoneRightCol">
     <div class="zone-sound-controls" id="zoneSoundControls">
-      <div class="instrument-row" id="instrumentRow" data-help="Choose an instrument: Piano, Classical Piano, Synth Lead, Synth Pad, Grimey Bass, or Drums."></div>
+      <div class="instrument-row" id="instrumentRow" data-help="Choose an instrument: Piano, Classical Piano, Synth Lead, Synth Pad, Bass, or Drums."></div>
       <div class="preset-row" id="presetRow" data-help="Presets for the selected instrument, including a Custom slot you can shape yourself."></div>
       <div class="sound-edit-actions" id="soundEditActions">
         <span class="sound-edit-status" id="soundEditStatus" aria-live="polite">Select a synthesized track to edit its sound.</span>
@@ -1712,7 +1712,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     {id:"classical", label:"Classical Piano"},
     {id:"lead", label:"Synth Lead"},
     {id:"pad", label:"Synth Pad"},
-    {id:"grime", label:"Grimey Bass"},
+    {id:"grime", label:"Bass"},
     {id:"strings", label:"Strings"},
     {id:"horns", label:"Horns"},
     {id:"drums", label:"Drums"},
@@ -2135,11 +2135,13 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     ],
   };
   PARAM_SCHEMAS.classical = PARAM_SCHEMAS.piano;
-  PARAM_SCHEMAS.strings = PARAM_SCHEMAS.piano.concat([
+  // Strings and Horns have longer attacks than piano, so give them their own Attack range.
+  const sustainedPianoSchema = () => PARAM_SCHEMAS.piano.map(f => f.key === "attack" ? Object.assign({}, f, {min:0.01, max:1.5, step:0.01}) : f);
+  PARAM_SCHEMAS.strings = sustainedPianoSchema().concat([
     {key:"vibratoRate", label:"Vibrato Rate", type:"range", min:0, max:9, step:0.1},
     {key:"vibratoDepth", label:"Vibrato Depth", type:"range", min:0, max:35, step:1},
   ]);
-  PARAM_SCHEMAS.horns = PARAM_SCHEMAS.piano.concat([
+  PARAM_SCHEMAS.horns = sustainedPianoSchema().concat([
     {key:"growl", label:"Growl", type:"range", min:0, max:0.35, step:0.01},
   ]);
 
@@ -8446,7 +8448,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
         const c = cells[k]; if (!c) continue;
         c.classList.add("on");
         if (k === viewStart) c.classList.add("note-start"); else c.classList.add("note-tail");
-        if (k === end) c.classList.add("note-end");
+        if (k === viewEnd) c.classList.add("note-end");
         if (len > 1) c.classList.add("note-long");
         if (stretching) c.classList.add("stretching");
       }
@@ -10233,7 +10235,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     parent.appendChild(b);
     return b;
   }
-  function escHtml(t){ return String(t).replace(/[&<>"]/g, function(c){ return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function escHtml(t){ return String(t).replace(/[&<>"]/g, function(c){ return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "\u0026quot;" }[c]; }); }
   function renderSectionBar(){
     if (!secState) return;
     var parts = secBar.querySelector("#sbParts"), song = secBar.querySelector("#sbSong");
