@@ -10182,7 +10182,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     parent.appendChild(b);
     return b;
   }
-  function escHtml(t){ return String(t).replace(/[&<>"]/g, function(c){ return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&#34;" }[c]; }); }
+  function escHtml(t){ return String(t).replace(/[&<>"]/g, function(c){ return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "\u0026quot;" }[c]; }); }
   function renderSectionBar(){
     if (!secState) return;
     var parts = secBar.querySelector("#sbParts"), song = secBar.querySelector("#sbSong");
