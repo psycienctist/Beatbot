@@ -27,24 +27,25 @@ The founder's explicit approval of a defined scope authorizes the contributor to
 
 Approval is limited to the recorded scope. A materially different feature, an expanded scope, a new data-handling practice, a permission change, a new paid service, or another consequential decision requires separate approval.
 
-## 3. The one backup branch rule (founder decision, 2026-12-30, SB-014)
+## 3. The one backup branch rule and scripted recovery points (founder decision, 2026-12-30, SB-014)
 
 Beat Bot has exactly **one** backup branch: `backup`. Everyone (human or AI) uses it.
 
-- **Never create another backup branch or tag.** No dated, numbered, or per-feature backups (for example, no `backup/pre-something-2026-12-29`). Do not add backup files to the repo either.
+- **Never create another backup branch.** No dated, numbered, or per-feature backup branches (for example, no `backup/pre-something-2026-12-29`). The approved workflow may create immutable `known-good/` tags and dated literal snapshots when explicitly requested; these must never be overwritten.
 - `backup` always holds the version of `main` from right before the most recent update.
 - Do not commit work to `backup`. It is only ever overwritten with a copy of `main`.
 
 ### Every update to `main`, in this order
 
-**Step 1 — Copy current `main` into `backup`** (this replaces the old backup):
+**Step 1 — Run the pre-change backup command** (this replaces the old `backup` branch and creates a non-overwriting recovery tag):
 
 ```bash
-git fetch origin
-git push --force origin origin/main:refs/heads/backup
+./scripts/pre-change-backup.sh before-your-change
 ```
 
-**Step 2 — Confirm the backup matches `main`** (the two hashes must be identical):
+The command fetches `origin`, copies `origin/main` into `backup`, confirms the two hashes are identical, and creates an annotated `known-good/` tag. It refuses to proceed with a dirty working tree or a duplicate tag.
+
+**Step 2 — Confirm the backup matches `main`** (the two hashes must be identical). The script already performs this check; it can also be inspected manually:
 
 ```bash
 git fetch origin
@@ -72,14 +73,19 @@ git push origin main
 
 ### Rolling back
 
-If an update breaks the app, put `main` back to the backup:
+If an update breaks the app, first inspect the proposed rollback without changing anything:
 
 ```bash
-git fetch origin
-git push --force origin origin/backup:refs/heads/main
+./scripts/rollback-to-known-good.sh known-good/<tag-created-before-the-change>
 ```
 
-Then tell the founder exactly what was rolled back and why. Do not overwrite `backup` again until `main` is working, or the last good copy is lost.
+To perform the live rollback, explicit confirmation is required:
+
+```bash
+ROLLBACK_CONFIRM=YES ./scripts/rollback-to-known-good.sh known-good/<tag-created-before-the-change> --push
+```
+
+The command uses `--force-with-lease`, refuses dirty local work, and does not overwrite `backup`. Then tell the founder exactly what was rolled back and why. Do not overwrite `backup` again until `main` is working, or the last good copy is lost.
 
 ### The live app is served from `main`
 

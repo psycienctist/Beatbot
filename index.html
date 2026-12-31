@@ -137,6 +137,12 @@
   .inst-btn.active { background: var(--accent); color: #fff; }
   .inst-btn:active { transform: scale(0.96); }
   .preset-row { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 14px; }
+  .sound-edit-actions { display:flex; align-items:center; justify-content:center; gap:6px; flex-wrap:wrap; margin:0 0 8px; }
+  .sound-edit-status { color:var(--sub); font-size:0.68rem; min-height:1.2em; text-align:center; }
+  .sound-edit-status.dirty { color:var(--accent); font-weight:700; }
+  .sound-edit-status.ok { color:var(--accent2); }
+  .sound-edit-actions button { min-height:30px; padding:5px 9px; border-radius:8px; font-size:0.68rem; }
+  .sound-edit-actions button:disabled { opacity:0.45; cursor:default; }
   .preset-btn { padding: 6px 11px; font-size: 0.72rem; }
   .preset-btn.active { background: var(--accent2); color: #fff; }
 
@@ -429,6 +435,8 @@
   }
   .zone-sound-controls .instrument-row, .zone-sound-controls .preset-row { margin-bottom:8px; gap:5px; }
   .zone-sound-controls .inst-btn { padding:6px 9px; font-size:0.68rem; }
+  body.ov #ovPresetWheel .sound-edit-actions { flex:0 0 auto; margin:0; padding:2px 0 0; }
+  body.ov #ovPresetWheel .sound-edit-status { font-size:0.62rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:44%; }
   .zone-sound-controls .controls-row { gap:8px; margin-bottom:0; flex-direction:column; align-items:stretch; }
   .zone-sound-controls .octave-controls, .zone-sound-controls .vol-controls { justify-content:center; font-size:0.7rem; }
   .zone-loops { flex:1; overflow-y:auto; gap:4px; background:var(--card); border-radius:10px; padding:6px; border:1px solid var(--key-white-edge); min-height:0; }
@@ -1168,6 +1176,11 @@ body.ov #confirmModal { z-index: 10050 !important; }
     <div class="zone-sound-controls" id="zoneSoundControls">
       <div class="instrument-row" id="instrumentRow" data-help="Choose an instrument: Piano, Classical Piano, Synth Lead, Synth Pad, Grimey Bass, or Drums."></div>
       <div class="preset-row" id="presetRow" data-help="Presets for the selected instrument, including a Custom slot you can shape yourself."></div>
+      <div class="sound-edit-actions" id="soundEditActions">
+        <span class="sound-edit-status" id="soundEditStatus" aria-live="polite">Select a synthesized track to edit its sound.</span>
+        <button class="btn primary" id="soundEditSave" type="button" disabled>Save sound change</button>
+        <button class="btn ghost" id="soundEditRevert" type="button" disabled>Revert</button>
+      </div>
       <div class="drum-view-row" id="drumViewRow" style="display:none;"><button class="inst-btn preset-btn" id="viewPadsBtn" title="Six-pad layout">▦ Pads</button><button class="inst-btn preset-btn" id="viewKitBtn" title="Drawn drum kit layout">🥁 Kit</button></div>
       <div class="controls-row">
         <div class="octave-controls" id="octaveControls" data-help="Shift the on-screen keyboard up or down an octave.">
@@ -3206,7 +3219,10 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     const btn = document.createElement("button");
     btn.className = "inst-btn" + (inst.id === currentInstrument ? " active" : "");
     btn.textContent = inst.label; btn.dataset.id = inst.id;
-    btn.addEventListener("click", () => selectInstrument(inst.id));
+    btn.addEventListener("click", () => {
+      selectInstrument(inst.id);
+      stageSoundChoice(inst.id, currentPresets[inst.id] || 0);
+    });
     instrumentRow.appendChild(btn);
   });
 
@@ -3236,10 +3252,15 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       btn.className = "inst-btn preset-btn" + (en.value === activeIdx ? " active" : "");
       btn.textContent = en.label;
       btn.addEventListener("click", () => {
-        if (currentInstrument === "drums"){ selectDrumKit(en.value); return; }
+        if (currentInstrument === "drums"){
+          selectDrumKit(en.value);
+          stageSoundChoice(currentInstrument, en.value);
+          return;
+        }
         currentPresets[currentInstrument] = en.value;
         renderPresetRow();
         updatePanelVisibility();
+        stageSoundChoice(currentInstrument, en.value);
       });
       presetRow.appendChild(btn);
     });
@@ -7974,6 +7995,96 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
   let gridTargetLoopId = null;  // null = building a standalone "New Loop"
   let gridTargetTrackId = null; // null = "+ New Track" within the target loop
 
+  let soundDraft = null;
+  const soundEditStatus = document.getElementById("soundEditStatus");
+  const soundEditSave = document.getElementById("soundEditSave");
+  const soundEditRevert = document.getElementById("soundEditRevert");
+
+  function soundEditTarget(){
+    const loop = loops.find(l => l.id === gridTargetLoopId);
+    const track = loop && Array.isArray(loop.tracks) ? loop.tracks.find(t => t.id === gridTargetTrackId) : null;
+    return loop && track && track.type !== "audio" ? { loop, track } : null;
+  }
+  function soundEditReset(){
+    const target = soundEditTarget();
+    soundDraft = target ? {
+      loopId: target.loop.id, trackId: target.track.id,
+      persistedInstrument: target.track.instrument || "piano",
+      persistedPreset: target.track.preset || 0,
+      draftInstrument: target.track.instrument || "piano",
+      draftPreset: target.track.preset || 0
+    } : null;
+    refreshSoundEditUI();
+  }
+  function soundEditDirty(){
+    return !!soundDraft && (soundDraft.draftInstrument !== soundDraft.persistedInstrument || soundDraft.draftPreset !== soundDraft.persistedPreset);
+  }
+  function refreshSoundEditUI(statusText){
+    const target = soundEditTarget();
+    if (target && (!soundDraft || soundDraft.loopId !== target.loop.id || soundDraft.trackId !== target.track.id)) soundEditReset();
+    const dirty = soundEditDirty();
+    const label = target ? (target.loop.name || "Selected track") : "Select a synthesized track to edit its sound.";
+    const text = statusText || (target ? (dirty ? "Unsaved sound change" : "Saved · " + (soundDraft.persistedPreset != null ? "ready to edit" : "Saved")) : label);
+    document.querySelectorAll(".sound-edit-status").forEach(el => {
+      el.textContent = target && dirty ? text + " · " + label : text;
+      el.classList.toggle("dirty", !!(target && dirty));
+      el.classList.toggle("ok", !!(target && !dirty && !statusText));
+    });
+    document.querySelectorAll(".sound-edit-actions").forEach(el => el.hidden = !target);
+    document.querySelectorAll(".sound-edit-actions button[data-sound-action='save']").forEach(b => b.disabled = !dirty);
+    document.querySelectorAll(".sound-edit-actions button[data-sound-action='revert']").forEach(b => b.disabled = !dirty);
+    if (soundEditSave){ soundEditSave.disabled = !dirty; soundEditSave.dataset.soundAction = "save"; }
+    if (soundEditRevert){ soundEditRevert.disabled = !dirty; soundEditRevert.dataset.soundAction = "revert"; }
+  }
+  function stageSoundChoice(instrument, preset){
+    const target = soundEditTarget();
+    if (!target) return false;
+    if (!soundDraft || soundDraft.loopId !== target.loop.id || soundDraft.trackId !== target.track.id) soundEditReset();
+    soundDraft.draftInstrument = instrument;
+    soundDraft.draftPreset = preset;
+    currentPresets[instrument] = preset;
+    refreshSoundEditUI();
+    return true;
+  }
+  function commitSoundDraft(){
+    const target = soundEditTarget();
+    if (!target || !soundDraft || !soundEditDirty()) return false;
+    const previousEvents = target.track.events;
+    target.track.instrument = soundDraft.draftInstrument;
+    target.track.preset = soundDraft.draftPreset;
+    if (!persistLoops()){
+      target.track.instrument = soundDraft.persistedInstrument;
+      target.track.preset = soundDraft.persistedPreset;
+      refreshSoundEditUI("Couldn’t save sound change");
+      return false;
+    }
+    soundDraft.persistedInstrument = target.track.instrument;
+    soundDraft.persistedPreset = target.track.preset;
+    soundDraft.draftInstrument = target.track.instrument;
+    soundDraft.draftPreset = target.track.preset;
+    currentInstrument = target.track.instrument;
+    currentPresets[currentInstrument] = target.track.preset;
+    renderPresetRow(); updatePanelVisibility();
+    renderLoopList();
+    if (previousEvents !== target.track.events) console.warn("BeatBot sound edit replaced the event array");
+    refreshSoundEditUI("Saved " + (PRESET_LABELS[currentInstrument]?.[target.track.preset] || "sound") + " on " + (target.loop.name || "selected track"));
+    return true;
+  }
+  function revertSoundDraft(){
+    const target = soundEditTarget();
+    if (!target || !soundDraft || !soundEditDirty()) return false;
+    currentInstrument = soundDraft.persistedInstrument;
+    currentPresets[currentInstrument] = soundDraft.persistedPreset;
+    soundDraft.draftInstrument = soundDraft.persistedInstrument;
+    soundDraft.draftPreset = soundDraft.persistedPreset;
+    document.querySelectorAll(".inst-btn:not(.preset-btn)").forEach(b => b.classList.toggle("active", b.dataset.id === currentInstrument));
+    renderPresetRow(); updatePanelVisibility();
+    refreshSoundEditUI("Reverted sound change");
+    return true;
+  }
+  soundEditSave?.addEventListener("click", commitSoundDraft);
+  soundEditRevert?.addEventListener("click", revertSoundDraft);
+
   function stepDurationMs(){ return (60000 / currentBPM()) / (FINE_DIV / 4); } // 32nd notes
   function viewStepDurationMs(){ return (60000 / currentBPM()) / (GRID_DIV / 4); }
   function barDurationMs(bpm){ return 4 * (60000 / (bpm || currentBPM())); }
@@ -10420,6 +10531,8 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       selLoopId = id; renderCol();
       if (currentTab === "mix") focusMixFader(id);
       loadSelIntoGrid();
+      soundEditReset();
+      renderPresetWheel();
       if (currentTab === "mix") focusMixFader(id);
     }
 
@@ -10456,14 +10569,11 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     }
 
     function applyLoopSound(instrument, preset){
-      const loop = loops.find(l => l.id === selLoopId);
-      const track = loopTrack(loop);
-      if (!track || track.type === "audio") return;
+      const target = soundEditTarget();
+      if (!target) return;
       const drums = instrument === "drums";
-      if ((track.instrument === "drums") !== drums) return;
-      track.instrument = instrument;
-      track.preset = preset;
-      persistLoops(); renderLoopList();
+      if ((target.track.instrument === "drums") !== drums) return;
+      stageSoundChoice(instrument, preset);
     }
     function applyPresetToSelection(value){
       if (currentInstrument === "drums"){
@@ -10508,6 +10618,15 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
         addKit(presetRowEl, en.label, en.value === active, () => { applyPresetToSelection(en.value); closePresetWheel(); });
       });
       presetWheel.appendChild(presetRowEl);
+      const actions = mk("div", null);
+      actions.className = "sound-edit-actions";
+      const status = mk("span", null); status.className = "sound-edit-status"; status.setAttribute("aria-live", "polite");
+      const save = mk("button", null, "Save"); save.type = "button"; save.className = "btn primary"; save.dataset.soundAction = "save";
+      const revert = mk("button", null, "Revert"); revert.type = "button"; revert.className = "btn ghost"; revert.dataset.soundAction = "revert";
+      save.addEventListener("click", commitSoundDraft); revert.addEventListener("click", revertSoundDraft);
+      actions.append(status, save, revert);
+      presetWheel.appendChild(actions);
+      refreshSoundEditUI();
     }
     function openPresetWheel(){
       renderPresetWheel();

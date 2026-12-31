@@ -2,6 +2,30 @@
 
 > **Contributors (human or AI): read [CONTRIBUTING.md](./CONTRIBUTING.md) before changing anything.** There is one backup branch, `backup`. Before every update to `main`, copy `main` into `backup`, then push the change to `main`. Do not create any other backup branches. Pushing to `main` updates the live app at https://psycienctist.github.io/Beatbot/.
 
+## Pre-change backup and rollback commands
+
+Before beginning a material change, create a verified recovery point from the current remote `main`:
+
+```bash
+./scripts/pre-change-backup.sh before-preset-work
+```
+
+This updates the existing `backup` branch, verifies that it matches `origin/main`, and creates an annotated tag under `known-good/`. The command refuses to run with uncommitted changes or if the requested tag already exists. The requested literal baseline snapshot for 2026-12-30 is preserved at [`backups/main-2026-12-30/index.html`](./backups/main-2026-12-30/index.html).
+
+To inspect a rollback without changing anything, run:
+
+```bash
+./scripts/rollback-to-known-good.sh known-good/2026-12-30-before-preset-work
+```
+
+To perform a live rollback, use the exact tag and explicit confirmation. This force-updates `origin/main`, which updates the live GitHub Pages app:
+
+```bash
+ROLLBACK_CONFIRM=YES ./scripts/rollback-to-known-good.sh known-good/2026-12-30-before-preset-work --push
+```
+
+After a live rollback, verify the app and record the event in `SPEAKEASY.md`.
+
 ## Shared Audio & Sampling Architecture Specification
 
 **Version:** 0.1 — Initial technical specification  
