@@ -909,7 +909,17 @@ body.ov #hBar #hThumb::after { content: "Drums"; font-size: 9px; font-weight: 70
 body.ov.tab-synths #hBar #hThumb::after { content: "Keys"; }
 body.ov #hBar.h-armed #hThumb::after { content: "\\25C0 \\25B6"; font-size: 10px; font-weight: 400; letter-spacing: 2px; }
 body.ov #topTransport { position: fixed !important; right: 6px !important; bottom: 34px !important; top: auto !important; left: auto !important; width: auto !important; height: 66px !important; display: flex !important; flex-direction: row; align-items: center; gap: 6px; padding: 0 !important; background: none !important; border: none !important; box-shadow: none !important; z-index: 650; transform: none !important; }
-body.ov #topTransport > *:not(#playAllBtn):not(#recBtn):not(#ovSetBtn):not(#ovMixBtn) { display: none !important; }
+body.ov:not(.tempo-open) #topTransport > *:not(#playAllBtn):not(#recBtn):not(#ovSetBtn):not(#ovMixBtn):not(#ovTempoBtn),
+body.ov.tempo-open #topTransport > *:not(#playAllBtn):not(#recBtn):not(#ovSetBtn):not(#ovMixBtn):not(#ovTempoBtn):not(.tempo-editor) { display: none !important; }
+#ovTempoBtn { display: none; }
+body.ov #ovTempoBtn { display: flex; order: -3; flex-direction: column; align-items: center; justify-content: center; min-width: 44px; height: 44px; padding: 0 6px; border-radius: 10px; border: 1px solid var(--key-white-edge, #ccc); background: var(--card, #fff); color: var(--ink, #111); font-size: 0.78rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+body.ov #ovTempoBtn .u { font-size: 0.52rem; font-weight: 600; color: var(--sub, #777); }
+body.ov #ovTempoBtn.on { background: var(--accent, #2a7); border-color: var(--accent, #2a7); color: #fff; }
+body.ov #ovTempoBtn.on .u { color: #fff; }
+body.ov.tempo-open #topTransport > .tempo-editor { display: flex !important; position: fixed !important; right: 6px; bottom: 106px; z-index: 660; flex-direction: column; align-items: stretch; gap: 4px; padding: 8px; border: 1px solid var(--key-white-edge, #ccc); border-radius: 10px; background: var(--card, #fff); box-shadow: 0 6px 24px var(--shadow, rgba(0,0,0,.2)); }
+body.ov.tempo-open #topTransport > .tempo-editor .tempo-adjust { min-height: 0; gap: 6px; }
+body.ov.tempo-open #topTransport > .tempo-editor .tempo-readout { flex-direction: column; align-items: stretch; gap: 6px; }
+body.ov.tempo-open #topTransport > .tempo-editor #tempoLabel, body.ov.tempo-open #topTransport > .tempo-editor #tempoEntry { touch-action: none; min-width: 84px; }
 body.ov #playAllBtn, body.ov #recBtn { position: static !important; width: 58px !important; height: 58px !important; margin: 0 !important; }
 #ovSetBtn { display: none; }
 body.ov #ovSetBtn { display: flex; order: -2; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--key-white-edge, #ccc); background: var(--card, #fff); font-size: 1.2rem; padding: 0; }
@@ -1082,7 +1092,7 @@ body.ov #confirmModal { z-index: 10050 !important; }
       <label for="midiSourceSelect">Source audio loop</label>
       <select id="midiSourceSelect"></select>
       <label for="midiInstrumentSelect">Target instrument</label>
-      <select id="midiInstrumentSelect"><option value="piano">Piano</option><option value="classical">Classical Piano</option><option value="lead">Synth Lead</option><option value="pad">Synth Pad</option><option value="bass">Grimey Bass</option></select>
+      <select id="midiInstrumentSelect"><option value="piano">Piano</option><option value="classical">Classical Piano</option><option value="lead">Synth Lead</option><option value="pad">Synth Pad</option><option value="bass">Bass</option></select>
       <div class="tool-actions"><button class="btn primary" id="audioToMidiBtn">Analyze monophonic audio</button></div>
       <div class="tool-status" id="midiStatus" aria-live="polite"></div>
       <div class="tool-note">Best results come from a clean solo melody, bass line, or vocal. Full mixes and chords are intentionally treated as approximate.</div>
@@ -1207,7 +1217,7 @@ body.ov #confirmModal { z-index: 10050 !important; }
 
   <div class="zone zone-rightcol" id="zoneRightCol">
     <div class="zone-sound-controls" id="zoneSoundControls">
-      <div class="instrument-row" id="instrumentRow" data-help="Choose an instrument: Piano, Classical Piano, Synth Lead, Synth Pad, Grimey Bass, or Drums."></div>
+      <div class="instrument-row" id="instrumentRow" data-help="Choose an instrument: Piano, Classical Piano, Synth Lead, Synth Pad, Bass, or Drums."></div>
       <div class="preset-row" id="presetRow" data-help="Presets for the selected instrument, including a Custom slot you can shape yourself."></div>
       <div class="sound-edit-actions" id="soundEditActions">
         <span class="sound-edit-status" id="soundEditStatus" aria-live="polite">Select a synthesized track to edit its sound.</span>
@@ -1706,7 +1716,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     {id:"classical", label:"Classical Piano"},
     {id:"lead", label:"Synth Lead"},
     {id:"pad", label:"Synth Pad"},
-    {id:"grime", label:"Grimey Bass"},
+    {id:"grime", label:"Bass"},
     {id:"drums", label:"Drums"},
   ];
 
@@ -6320,9 +6330,9 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     const commit = () => {
       const value = Number(input.value);
       if (Number.isFinite(value) && value >= 40 && value <= 220) setExactTempo(value);
-      input.replaceWith(tempoLabel);
+      try { input.replaceWith(tempoLabel); } catch(e){}
     };
-    input.addEventListener("keydown", e => { if (e.key === "Enter") commit(); if (e.key === "Escape") input.replaceWith(tempoLabel); });
+    input.addEventListener("keydown", e => { if (e.key === "Enter") commit(); if (e.key === "Escape") try { input.replaceWith(tempoLabel); } catch(e){} });
     input.addEventListener("blur", commit);
   });
   tapTempoBtn.addEventListener("click", () => {
@@ -8234,6 +8244,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     soundDraft.draftPreset = preset;
     currentPresets[instrument] = preset;
     refreshSoundEditUI();
+    try { if (window.__bbOv && window.__bbOv.refreshPresetSelector) window.__bbOv.refreshPresetSelector(); } catch(e){}
     return true;
   }
   function commitSoundDraft(){
@@ -8256,6 +8267,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     currentPresets[currentInstrument] = target.track.preset;
     renderPresetRow(); updatePanelVisibility();
     renderLoopList();
+    try { if (window.__bbOv && window.__bbOv.refreshPresetSelector) window.__bbOv.refreshPresetSelector(); } catch(e){}
     if (previousEvents !== target.track.events) console.warn("BeatBot sound edit replaced the event array");
     refreshSoundEditUI("Saved " + (PRESET_LABELS[currentInstrument]?.[target.track.preset] || "sound") + " on " + (target.loop.name || "selected track"));
     return true;
@@ -8267,9 +8279,13 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     currentPresets[currentInstrument] = soundDraft.persistedPreset;
     soundDraft.draftInstrument = soundDraft.persistedInstrument;
     soundDraft.draftPreset = soundDraft.persistedPreset;
+    // Restore the instrument view and, for drums, the pads of the saved kit.
+    try { selectInstrument(currentInstrument); } catch(e){}
+    if (currentInstrument === "drums"){ try { renderAfterKitChange(); } catch(e){} }
     document.querySelectorAll(".inst-btn:not(.preset-btn)").forEach(b => b.classList.toggle("active", b.dataset.id === currentInstrument));
     renderPresetRow(); updatePanelVisibility();
     refreshSoundEditUI("Reverted sound change");
+    try { if (window.__bbOv && window.__bbOv.refreshPresetSelector) window.__bbOv.refreshPresetSelector(); } catch(e){}
     return true;
   }
   soundEditSave?.addEventListener("click", commitSoundDraft);
@@ -8379,7 +8395,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
         const c = cells[k]; if (!c) continue;
         c.classList.add("on");
         if (k === viewStart) c.classList.add("note-start"); else c.classList.add("note-tail");
-        if (k === end) c.classList.add("note-end");
+        if (k === viewEnd) c.classList.add("note-end");
         if (len > 1) c.classList.add("note-long");
         if (stretching) c.classList.add("stretching");
       }
@@ -10166,7 +10182,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     parent.appendChild(b);
     return b;
   }
-  function escHtml(t){ return String(t).replace(/[&<>"]/g, function(c){ return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function escHtml(t){ return String(t).replace(/[&<>"]/g, function(c){ return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "\u0026quot;" }[c]; }); }
   function renderSectionBar(){
     if (!secState) return;
     var parts = secBar.querySelector("#sbParts"), song = secBar.querySelector("#sbSong");
@@ -10579,7 +10595,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     expandBtn.addEventListener("click", () => setArrangeOpen(!B.classList.contains("arr-open")));
 
     const fileMenu = mk("div", "ovFileMenu");
-    [["💾 Save", "saveOnlyBtn"], ["📂 Load", "loadOnlyBtn"], ["✨ New", "newProjectBtn"], ["📥 Import", "importAudioBtn"], ["🎛 Samples", "samplesPanelBtn"], ["🎚 Mixdown", "mixdownBtn"], ["🕘 History", "stageHistoryBtn"]].forEach(([label, id]) => {
+    [["💾 Save", "saveOnlyBtn"], ["📂 Load", "loadOnlyBtn"], ["✨ New", "newProjectBtn"], ["📥 Import", "importAudioBtn"], ["🎛 Samples", "samplesPanelBtn"], ["🧩 Stems / MIDI", "audioToolsBtn"], ["🎚 Mixdown", "mixdownBtn"], ["🕘 History", "stageHistoryBtn"]].forEach(([label, id]) => {
       const b = mk("button", null, label); b.type = "button"; b.dataset.target = id;
       b.addEventListener("click", () => { fileMenu.classList.remove("show"); const t = $(id); if (t) t.click(); });
       fileMenu.appendChild(b);
@@ -10611,6 +10627,21 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
     mixBtn.title = "Mix";
     mixBtn.addEventListener("click", () => setTab(currentTab === "mix" ? (currentInstrument === "drums" ? "drums" : "synths") : "mix"));
     $("topTransport").append(setBtn, mixBtn);
+    const tempoBtn = mk("button", "ovTempoBtn"); tempoBtn.type = "button";
+    tempoBtn.title = "Tempo"; tempoBtn.setAttribute("aria-label", "Tempo"); tempoBtn.setAttribute("aria-expanded", "false");
+    const tempoBtnVal = mk("span"); const tempoBtnUnit = mk("span", null, "BPM"); tempoBtnUnit.className = "u";
+    tempoBtn.append(tempoBtnVal, tempoBtnUnit);
+    $("topTransport").appendChild(tempoBtn);
+    const syncTempoBtn = () => { tempoBtnVal.textContent = fmtBpm(currentBPM()); };
+    syncTempoBtn();
+    if (tempoLabel) new MutationObserver(syncTempoBtn).observe(tempoLabel, { childList: true, characterData: true, subtree: true });
+    function setTempoOpen(on){
+      B.classList.toggle("tempo-open", !!on);
+      tempoBtn.classList.toggle("on", !!on);
+      tempoBtn.setAttribute("aria-expanded", String(!!on));
+      syncTempoBtn();
+    }
+    tempoBtn.addEventListener("click", e => { e.stopPropagation(); setTempoOpen(!B.classList.contains("tempo-open")); });
     const tuneTime = mk("div", "ovTuneTime");
     tuneTime.appendChild($("tuneBadge"));
     tuneTime.appendChild($("elapsed"));
@@ -10633,6 +10664,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
         e.stopPropagation(); e.preventDefault(); return;
       }
       if (fileMenu.classList.contains("show") && !fileMenu.contains(e.target) && !fileBtn.contains(e.target)) fileMenu.classList.remove("show");
+      if (B.classList.contains("tempo-open") && !e.target.closest(".tempo-editor") && !tempoBtn.contains(e.target)) setTempoOpen(false);
       if (B.classList.contains("preset-open") && !presetWheel.contains(e.target) && !e.target.closest("#bendBar")) closePresetWheel();
     }, true);
 
@@ -11112,7 +11144,7 @@ a.length>D&&(D=a.length,p=0|1.25*D+7200,r=new Int8Array(p));a=u.lame_encode_buff
       syncUi();
     };
     try { placeSecBar(); } catch(e){}
-    window.__bbOv = { presetChanged: updatePresetLabel, selectLoop, commitGrid, get selLoopId(){ return selLoopId; }, applyPresetToSelection, shiftGridNotes, get currentBendSemi(){ return currentBendSemi; }, setBendAll };
+    window.__bbOv = { refreshPresetSelector: renderPresetWheel, presetChanged: updatePresetLabel, selectLoop, commitGrid, get selLoopId(){ return selLoopId; }, applyPresetToSelection, shiftGridNotes, get currentBendSemi(){ return currentBendSemi; }, setBendAll };
     window.__bbMix = {
       get mode(){ return mixAutoMode; },
       setMode: setMixAutoMode,
